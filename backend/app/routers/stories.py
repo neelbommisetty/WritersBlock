@@ -4,7 +4,7 @@ import json
 from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlmodel import Session, select
 
 from ..database import get_session
@@ -119,12 +119,16 @@ def trending_stories(
     )
 
 
-@router.post("/{story_id}/view", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/{story_id}/view",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+)
 def register_story_view(
     story_id: int,
     session: Session = Depends(get_session),
     current_user=Depends(get_current_user),
-) -> None:
+) -> Response:
     story = session.get(Story, story_id)
     if not story:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Story not found")
@@ -139,6 +143,7 @@ def register_story_view(
     view = StoryView(story_id=story.id)
     session.add(view)
     session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/{story_id}", response_model=StoryRead)
