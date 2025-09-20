@@ -130,6 +130,47 @@ class StoryRevisionRead(BaseModel):
         orm_mode = True
 
 
+class GenreFilter(BaseModel):
+    key: str
+    label: str
+    story_count: int
+
+
+class StoryExploreRead(BaseModel):
+    id: int
+    title: str
+    excerpt: str
+    author_id: int
+    author_name: str
+    genre_key: Optional[str]
+    genre_text: Optional[str]
+    language: str
+    created_at: datetime
+    updated_at: datetime
+    overall_score: Optional[float]
+    readability_score: Optional[float]
+    style_score: Optional[float]
+    grammar_score: Optional[float]
+    prompt_adherence_score: Optional[float]
+    subjective_score: Optional[float]
+    view_count: int
+
+
+class TrendingStoryRead(StoryExploreRead):
+    period_view_count: int
+
+
+class ExploreStoriesResponse(BaseModel):
+    items: list[StoryExploreRead]
+    available_genres: list[GenreFilter]
+
+
+class TrendingStoriesResponse(BaseModel):
+    day: list[TrendingStoryRead]
+    week: list[TrendingStoryRead]
+    month: list[TrendingStoryRead]
+
+
 class EvaluationScore(BaseModel):
     readability: float
     style: float
