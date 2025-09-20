@@ -37,10 +37,16 @@ class UserRead(BaseModel):
     display_name: str
     language: str
     reputation: float
+     allow_nsfw: bool
+     nsfw_confirmed_at: Optional[datetime]
     created_at: datetime
 
     class Config:
         orm_mode = True
+
+
+class UserSettingsUpdate(BaseModel):
+    allow_nsfw: Optional[bool]
 
 
 class PromptComponentRequest(BaseModel):
@@ -114,6 +120,8 @@ class StoryRead(BaseModel):
     content: str
     language: str
     is_public: bool
+    is_nsfw: bool
+    nsfw_confidence: float
     created_at: datetime
     updated_at: datetime
 
@@ -147,6 +155,7 @@ class StoryExploreRead(BaseModel):
     language: str
     created_at: datetime
     updated_at: datetime
+    is_nsfw: bool
     overall_score: Optional[float]
     readability_score: Optional[float]
     style_score: Optional[float]

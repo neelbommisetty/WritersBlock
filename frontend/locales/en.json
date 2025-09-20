@@ -54,5 +54,37 @@
     "authRequired": "Please sign in to continue.",
     "reviewOwn": "Authors cannot review their own story.",
     "general": "Something went wrong."
+  },
+  "explore": {
+    "error": {
+      "nsfwDisabled": "Enable NSFW mode in settings to view this story.",
+      "story": "Unable to load the selected story.",
+      "generic": "Unable to load stories. Please try again."
+    }
+  },
+  "settings": {
+    "title": "Account settings",
+    "subtitle": "Manage personalisation and safety preferences for your WritersBlock experience.",
+    "nsfw": {
+      "heading": "NSFW mode",
+      "description": "Hide or reveal stories that contain mature themes. Enabling NSFW mode confirms you are over 18 years old.",
+      "toggleLabel": "Enable NSFW mode",
+      "enabled": "NSFW mode is currently enabled.",
+      "disabled": "NSFW mode is currently disabled.",
+      "warning": "Warning: NSFW stories may include explicit sexual content or graphic violence."
+    },
+    "saveSuccessEnabled": "NSFW mode enabled. Age-restricted stories will now appear where available.",
+    "saveSuccessDisabled": "NSFW mode disabled. Age-restricted stories will remain hidden.",
+    "saveError": "We couldn't update your settings. Please try again."
+  },
+  "nsfw": {
+    "tag": "NSFW",
+    "prompt": {
+      "title": "Age-restricted story",
+      "body": "\"{{title}}\" contains mature themes. Confirm that you are over 18 years old before viewing.",
+      "warning": "Explicit sexual content, nudity, or graphic violence may be present.",
+      "cancel": "Cancel",
+      "confirm": "I am 18 or older"
+    }
   }
 }

@@ -22,6 +22,8 @@ class User(SQLModel, table=True):
     language: str = Field(default="en")
     external_provider: Optional[str] = Field(default=None, index=True)
     external_id: Optional[str] = Field(default=None, index=True)
+    allow_nsfw: bool = Field(default=False)
+    nsfw_confirmed_at: Optional[datetime] = Field(default=None)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     stories: list["Story"] = Relationship(back_populates="author")
 
@@ -64,6 +66,8 @@ class Story(SQLModel, table=True):
     content: str
     language: str = Field(default="en")
     is_public: bool = Field(default=False)
+    is_nsfw: bool = Field(default=False, index=True)
+    nsfw_confidence: float = Field(default=0.0)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
     author: Optional[User] = Relationship(back_populates="stories")

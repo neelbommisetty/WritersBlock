@@ -11,7 +11,14 @@ from ..config import get_settings
 from ..database import get_session
 from ..dependencies import get_current_user
 from ..models import AuthToken, User
-from ..schemas import SupabaseTokenExchange, TokenResponse, UserCreate, UserLogin, UserRead
+from ..schemas import (
+    SupabaseTokenExchange,
+    TokenResponse,
+    UserCreate,
+    UserLogin,
+    UserRead,
+    UserSettingsUpdate,
+)
 from ..services.supabase_auth import SupabaseAuthError, verify_supabase_token
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -123,4 +130,26 @@ def exchange_supabase_token(
 
 @router.get("/me", response_model=UserRead)
 def get_me(current_user: User = Depends(get_current_user)) -> User:
+    return current_user
+
+
+@router.patch("/me/settings", response_model=UserRead)
+def update_settings(
+    payload: UserSettingsUpdate,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> User:
+    updated = False
+
+    if payload.allow_nsfw is not None and current_user.allow_nsfw != payload.allow_nsfw:
+        current_user.allow_nsfw = payload.allow_nsfw
+        updated = True
+        if payload.allow_nsfw:
+            current_user.nsfw_confirmed_at = datetime.utcnow()
+
+    if updated:
+        session.add(current_user)
+        session.commit()
+        session.refresh(current_user)
+
     return current_user

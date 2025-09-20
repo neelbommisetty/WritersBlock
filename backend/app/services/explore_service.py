@@ -66,6 +66,7 @@ def _build_story_payload(
         "created_at": story.created_at,
         "updated_at": story.updated_at,
         "language": story.language,
+        "is_nsfw": story.is_nsfw,
         "overall_score": evaluation.overall_score if evaluation else None,
         "readability_score": evaluation.readability_score if evaluation else None,
         "style_score": evaluation.style_score if evaluation else None,
@@ -102,7 +103,9 @@ def _sort_items(items: list[StoryPayload], sort: str) -> list[StoryPayload]:
     )
 
 
-def _story_payload_map(session: Session, story_ids: Sequence[int]) -> dict[int, StoryPayload]:
+def _story_payload_map(
+    session: Session, story_ids: Sequence[int], include_nsfw: bool
+) -> dict[int, StoryPayload]:
     if not story_ids:
         return {}
 
@@ -112,6 +115,8 @@ def _story_payload_map(session: Session, story_ids: Sequence[int]) -> dict[int, 
         .join(Prompt, Story.prompt_id == Prompt.id, isouter=True)
         .where(Story.id.in_(story_ids), Story.is_public == True)
     )
+    if not include_nsfw:
+        stmt = stmt.where(Story.is_nsfw == False)
     rows = session.exec(stmt).all()
     evaluations = _latest_evaluations_map(session, story_ids)
     views = _view_counts_map(session, story_ids)
@@ -129,7 +134,7 @@ def _story_payload_map(session: Session, story_ids: Sequence[int]) -> dict[int, 
 
 
 def fetch_explore_payload(
-    session: Session, genre: Optional[str], sort: str
+    session: Session, genre: Optional[str], sort: str, include_nsfw: bool
 ) -> tuple[list[StoryPayload], list[dict[str, object]]]:
     genre_stmt = (
         select(Prompt.genre_key, Prompt.genre_text, func.count(Story.id))
@@ -138,6 +143,8 @@ def fetch_explore_payload(
         .where(Story.is_public == True)
         .group_by(Prompt.genre_key, Prompt.genre_text)
     )
+    if not include_nsfw:
+        genre_stmt = genre_stmt.where(Story.is_nsfw == False)
     genre_filters = [
         {
             "key": genre_key,
@@ -156,6 +163,8 @@ def fetch_explore_payload(
         .join(Prompt, Story.prompt_id == Prompt.id, isouter=True)
         .where(Story.is_public == True)
     )
+    if not include_nsfw:
+        stmt = stmt.where(Story.is_nsfw == False)
     if genre:
         stmt = stmt.where(Prompt.genre_key == genre)
 
@@ -180,7 +189,7 @@ def fetch_explore_payload(
 
 
 def fetch_trending_groups(
-    session: Session, limit: int = 5
+    session: Session, limit: int = 5, include_nsfw: bool = False
 ) -> dict[str, list[StoryPayload]]:
     periods = {
         "day": timedelta(days=1),
@@ -199,9 +208,11 @@ def fetch_trending_groups(
             .order_by(func.count(StoryView.id).desc())
             .limit(limit)
         )
+        if not include_nsfw:
+            stmt = stmt.where(Story.is_nsfw == False)
         rows = session.exec(stmt).all()
         story_ids = [story_id for story_id, _ in rows]
-        base_payload = _story_payload_map(session, story_ids)
+        base_payload = _story_payload_map(session, story_ids, include_nsfw=include_nsfw)
         ordered: list[StoryPayload] = []
         for story_id, period_views in rows:
             payload = base_payload.get(story_id)

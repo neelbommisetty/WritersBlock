@@ -29,8 +29,10 @@ function formatViews(count: number): string {
   return new Intl.NumberFormat().format(count);
 }
 
+const NSFW_STORAGE_KEY = "writersblock_nsfw_confirmed";
+
 export default function ExploreContent(): JSX.Element {
-  const { token, loading: authLoading } = useWritersBlock();
+  const { token, user, loading: authLoading } = useWritersBlock();
   const t = useTranslations();
 
   const [stories, setStories] = useState<StoryExploreItem[]>([]);
@@ -47,6 +49,21 @@ export default function ExploreContent(): JSX.Element {
   const [activeStory, setActiveStory] = useState<StoryRead | null>(null);
   const [storyError, setStoryError] = useState<string | null>(null);
   const [storyLoading, setStoryLoading] = useState(false);
+  const [pendingNsfwStory, setPendingNsfwStory] = useState<StoryExploreItem | null>(null);
+  const [showNsfwPrompt, setShowNsfwPrompt] = useState(false);
+  const [hasConfirmedNsfw, setHasConfirmedNsfw] = useState<boolean>(() => {
+    if (typeof window === "undefined") {
+      return false;
+    }
+    return window.localStorage.getItem(NSFW_STORAGE_KEY) === "true";
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    setHasConfirmedNsfw(window.localStorage.getItem(NSFW_STORAGE_KEY) === "true");
+  }, []);
 
   const sortOptions: SortOption[] = useMemo(
     () => [
@@ -76,7 +93,8 @@ export default function ExploreContent(): JSX.Element {
     try {
       const response = await fetchExploreStories(token, {
         genre: selectedGenre || undefined,
-        sort
+        sort,
+        include_nsfw: user?.allow_nsfw ?? false
       });
       setStories(response.items);
       setGenreFilters(response.available_genres);
@@ -90,7 +108,7 @@ export default function ExploreContent(): JSX.Element {
     } finally {
       setStoriesLoading(false);
     }
-  }, [token, selectedGenre, sort, t]);
+  }, [token, selectedGenre, sort, t, user?.allow_nsfw]);
 
   const loadTrending = useCallback(async () => {
     if (!token) {
@@ -98,14 +116,16 @@ export default function ExploreContent(): JSX.Element {
     }
     setTrendingLoading(true);
     try {
-      const data = await fetchTrendingStories(token);
+      const data = await fetchTrendingStories(token, {
+        include_nsfw: user?.allow_nsfw ?? false
+      });
       setTrending(data);
     } catch (err) {
       console.error("Failed to load trending stories", err);
     } finally {
       setTrendingLoading(false);
     }
-  }, [token]);
+  }, [token, user?.allow_nsfw]);
 
   useEffect(() => {
     void loadStories();
@@ -133,13 +153,17 @@ export default function ExploreContent(): JSX.Element {
     [t]
   );
 
-  const handleOpenStory = useCallback(
+  const nsfwLabel = useMemo(() => t("nsfw.tag", "NSFW"), [t]);
+
+  const openStory = useCallback(
     async (story: StoryExploreItem) => {
       if (!token) {
         return;
       }
 
       setPreviewStory(story);
+      setPendingNsfwStory(null);
+      setShowNsfwPrompt(false);
       setActiveStory(null);
       setStoryError(null);
       setStoryLoading(true);
@@ -161,17 +185,58 @@ export default function ExploreContent(): JSX.Element {
         void loadTrending();
       } catch (err) {
         console.error("Failed to open story", err);
-        setStoryError(
-          err instanceof Error
-            ? err.message
-            : t("explore.error.story", "Unable to load the selected story.")
-        );
+        const defaultMessage = t("explore.error.story", "Unable to load the selected story.");
+        if (err instanceof Error && /age restricted/i.test(err.message)) {
+          setStoryError(t("explore.error.nsfwDisabled", "Enable NSFW mode in settings to view this story."));
+        } else {
+          setStoryError(err instanceof Error ? err.message : defaultMessage);
+        }
       } finally {
         setStoryLoading(false);
       }
     },
     [loadTrending, t, token]
   );
+
+  const handleStoryClick = useCallback(
+    (story: StoryExploreItem) => {
+      if (!token) {
+        return;
+      }
+      setError(null);
+      if (story.is_nsfw && !user?.allow_nsfw) {
+        setError(t("explore.error.nsfwDisabled", "Enable NSFW mode in settings to view this story."));
+        setPreviewStory(null);
+        setActiveStory(null);
+        return;
+      }
+      if (story.is_nsfw && !hasConfirmedNsfw) {
+        setPendingNsfwStory(story);
+        setShowNsfwPrompt(true);
+        return;
+      }
+      void openStory(story);
+    },
+    [hasConfirmedNsfw, openStory, t, token, user?.allow_nsfw]
+  );
+
+  const confirmNsfwAccess = useCallback(() => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(NSFW_STORAGE_KEY, "true");
+    }
+    setHasConfirmedNsfw(true);
+    setShowNsfwPrompt(false);
+    const story = pendingNsfwStory;
+    setPendingNsfwStory(null);
+    if (story) {
+      void openStory(story);
+    }
+  }, [openStory, pendingNsfwStory]);
+
+  const cancelNsfwPrompt = useCallback(() => {
+    setShowNsfwPrompt(false);
+    setPendingNsfwStory(null);
+  }, []);
 
   const closeStory = useCallback(() => {
     setPreviewStory(null);
@@ -264,13 +329,20 @@ export default function ExploreContent(): JSX.Element {
                       <li key={`${period}-${story.id}`}>
                         <button
                           type="button"
-                          onClick={() => void handleOpenStory(story)}
+                          onClick={() => handleStoryClick(story)}
                           className="w-full rounded-2xl border border-transparent bg-slate-900/60 px-4 py-3 text-left transition hover:border-brand hover:bg-slate-900"
                         >
                           <div className="flex items-baseline justify-between gap-4">
-                            <span className="text-sm font-semibold text-white">
-                              {index + 1}. {story.title}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-semibold text-white">
+                                {index + 1}. {story.title}
+                              </span>
+                              {story.is_nsfw && (
+                                <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-rose-300">
+                                  {nsfwLabel}
+                                </span>
+                              )}
+                            </div>
                             <span className="text-xs font-medium uppercase tracking-wide text-brand">
                               {formatViews(story.period_view_count)} {t("explore.views", "views")}
                             </span>
@@ -321,13 +393,20 @@ export default function ExploreContent(): JSX.Element {
               <button
                 type="button"
                 key={story.id}
-                onClick={() => void handleOpenStory(story)}
+                onClick={() => handleStoryClick(story)}
                 className="group flex h-full flex-col gap-4 rounded-3xl border border-slate-800 bg-slate-900/50 p-6 text-left transition hover:border-brand hover:bg-slate-900"
               >
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="text-xl font-semibold text-white group-hover:text-brand-light">
-                    {story.title}
-                  </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xl font-semibold text-white group-hover:text-brand-light">
+                      {story.title}
+                    </h3>
+                    {story.is_nsfw && (
+                      <span className="rounded-full bg-rose-500/10 px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-rose-300">
+                        {nsfwLabel}
+                      </span>
+                    )}
+                  </div>
                   <span className="rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand">
                     {formatScore(story.overall_score)}
                     <span className="ml-1 text-[10px] text-slate-400">
@@ -393,9 +472,16 @@ export default function ExploreContent(): JSX.Element {
               {t("explore.close", "Close")}
             </button>
             <div className="space-y-3 border-b border-slate-800 bg-slate-900/60 px-6 py-6 pr-24">
-              <h3 className="text-2xl font-semibold text-white">
-                {activeStory?.title ?? previewStory?.title ?? t("explore.loadingStory", "Loading story…")}
-              </h3>
+              <div className="flex flex-wrap items-center gap-3">
+                <h3 className="text-2xl font-semibold text-white">
+                  {activeStory?.title ?? previewStory?.title ?? t("explore.loadingStory", "Loading story…")}
+                </h3>
+                {(activeStory?.is_nsfw || previewStory?.is_nsfw) && (
+                  <span className="rounded-full bg-rose-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-rose-300">
+                    {nsfwLabel}
+                  </span>
+                )}
+              </div>
               <p className="text-sm text-slate-400">
                 {previewStory
                   ? t("explore.byline", "by {{author}}").replace("{{author}}", previewStory.author_name)
@@ -428,8 +514,55 @@ export default function ExploreContent(): JSX.Element {
                     <span>{previewStory.genre_text}</span>
                   </>
                 )}
+                {previewStory.is_nsfw && (
+                  <>
+                    <span>•</span>
+                    <span className="text-rose-300">{nsfwLabel}</span>
+                  </>
+                )}
               </div>
             )}
+          </div>
+        </div>
+      )}
+      {showNsfwPrompt && pendingNsfwStory && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 px-4">
+          <div className="w-full max-w-lg space-y-4 rounded-3xl border border-slate-800 bg-slate-950 p-6 text-slate-200 shadow-2xl">
+            <h3 className="text-2xl font-semibold text-white">
+              {t("nsfw.prompt.title", "Age-restricted story")}
+            </h3>
+            <p className="text-sm text-slate-300">
+              {t(
+                "nsfw.prompt.body",
+                "\"{{title}}\" contains mature themes. Confirm that you are over 18 years old before viewing."
+              ).replace("{{title}}", pendingNsfwStory.title)}
+            </p>
+            <div className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-wide text-rose-300">
+              <span>{nsfwLabel}</span>
+              <span>•</span>
+              <span>
+                {t(
+                  "nsfw.prompt.warning",
+                  "Explicit sexual content, nudity, or graphic violence may be present."
+                )}
+              </span>
+            </div>
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={cancelNsfwPrompt}
+                className="rounded-full border border-slate-700 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-300 transition hover:border-brand hover:text-white"
+              >
+                {t("nsfw.prompt.cancel", "Cancel")}
+              </button>
+              <button
+                type="button"
+                onClick={confirmNsfwAccess}
+                className="rounded-full bg-brand px-5 py-2 text-xs font-semibold uppercase tracking-wide text-white shadow-lg shadow-brand/30 transition hover:bg-brand-light"
+              >
+                {t("nsfw.prompt.confirm", "I am 18 or older")}
+              </button>
+            </div>
           </div>
         </div>
       )}
