@@ -37,8 +37,8 @@ class UserRead(BaseModel):
     display_name: str
     language: str
     reputation: float
-     allow_nsfw: bool
-     nsfw_confirmed_at: Optional[datetime]
+    allow_nsfw: bool
+    nsfw_confirmed_at: Optional[datetime]
     created_at: datetime
 
     class Config:

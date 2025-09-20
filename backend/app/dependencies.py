@@ -11,11 +11,12 @@ from .database import get_session
 from .models import AuthToken, User
 
 
-TokenHeader = Annotated[str | None, Header(alias="X-Auth-Token", default=None)]
+TokenHeader = Annotated[str | None, Header(alias="X-Auth-Token")]
 
 
 async def get_current_user(
-    token: TokenHeader, session: Annotated[Session, Depends(get_session)]
+    session: Annotated[Session, Depends(get_session)],
+    token: TokenHeader = None,
 ) -> User:
     if not token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing token")
