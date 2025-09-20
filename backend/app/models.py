@@ -71,6 +71,7 @@ class Story(SQLModel, table=True):
     revisions: list["StoryRevision"] = Relationship(back_populates="story")
     evaluations: list["StoryEvaluation"] = Relationship(back_populates="story")
     reviews: list["Review"] = Relationship(back_populates="story")
+    views: list["StoryView"] = Relationship(back_populates="story")
 
 
 class StoryRevision(SQLModel, table=True):
@@ -109,3 +110,10 @@ class Review(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     story: Optional[Story] = Relationship(back_populates="reviews")
     reviewer: Optional[User] = Relationship()
+
+
+class StoryView(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    story_id: int = Field(foreign_key="story.id", index=True)
+    viewed_at: datetime = Field(default_factory=datetime.utcnow, index=True)
+    story: Optional[Story] = Relationship(back_populates="views")

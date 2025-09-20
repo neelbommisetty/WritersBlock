@@ -9,19 +9,24 @@ from sqlmodel import Session, select
 
 from ..database import get_session
 from ..dependencies import get_current_user
-from ..models import Prompt, Story, StoryEvaluation, StoryRevision
+from ..models import Prompt, Story, StoryEvaluation, StoryRevision, StoryView
 from ..schemas import (
     EvaluationResponse,
     EvaluationScore,
     EvaluationSuggestion,
+    ExploreStoriesResponse,
+    StoryExploreRead,
     ReviewRead,
     StoryAutosaveRequest,
     StoryCreate,
     StoryRead,
     StoryRevisionRead,
     StoryUpdate,
+    TrendingStoryRead,
+    TrendingStoriesResponse,
 )
 from ..services.evaluation_service import evaluate_story
+from ..services.explore_service import fetch_explore_payload, fetch_trending_groups
 
 router = APIRouter(prefix="/stories", tags=["stories"])
 
@@ -72,6 +77,55 @@ def list_stories(
         stmt = stmt.where((Story.is_public == True) | (Story.user_id == current_user.id))  # noqa: E712
     stmt = stmt.order_by(Story.updated_at.desc())
     return list(session.exec(stmt))
+
+
+@router.get("/explore", response_model=ExploreStoriesResponse)
+def explore_stories(
+    session: Session = Depends(get_session),
+    current_user=Depends(get_current_user),
+    genre: Optional[str] = Query(default=None),
+    sort: str = Query(default="objective"),
+) -> ExploreStoriesResponse:
+    allowed_sorts = {"objective", "views", "recent", "view_count", "updated"}
+    if sort.lower() not in allowed_sorts:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid sort option")
+
+    items, genres = fetch_explore_payload(session, genre, sort)
+    return ExploreStoriesResponse(
+        items=[StoryExploreRead(**item) for item in items],
+        available_genres=genres,
+    )
+
+
+@router.get("/trending", response_model=TrendingStoriesResponse)
+def trending_stories(
+    session: Session = Depends(get_session),
+    current_user=Depends(get_current_user),
+    limit: int = Query(default=5, ge=1, le=20),
+) -> TrendingStoriesResponse:
+    groups = fetch_trending_groups(session, limit=limit)
+    return TrendingStoriesResponse(
+        day=[TrendingStoryRead(**item) for item in groups.get("day", [])],
+        week=[TrendingStoryRead(**item) for item in groups.get("week", [])],
+        month=[TrendingStoryRead(**item) for item in groups.get("month", [])],
+    )
+
+
+@router.post("/{story_id}/view", status_code=status.HTTP_204_NO_CONTENT)
+def register_story_view(
+    story_id: int,
+    session: Session = Depends(get_session),
+    current_user=Depends(get_current_user),
+) -> None:
+    story = session.get(Story, story_id)
+    if not story:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Story not found")
+    if not story.is_public and story.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Story is private")
+
+    view = StoryView(story_id=story.id)
+    session.add(view)
+    session.commit()
 
 
 @router.get("/{story_id}", response_model=StoryRead)

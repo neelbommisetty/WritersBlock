@@ -1,11 +1,13 @@
 import type {
   EvaluationResponse,
+  ExploreStoriesResponse,
   PromptComponent,
   PromptResponse,
   ReviewAggregateResponse,
   ReviewRead,
   StoryRead,
   TokenResponse,
+  TrendingStoriesResponse,
   UserRead,
   UserStats
 } from "@/lib/types";
@@ -118,6 +120,27 @@ export async function listStories(token: string): Promise<StoryRead[]> {
   });
 }
 
+export async function fetchExploreStories(
+  token: string,
+  options: { genre?: string | null; sort?: string; limit?: number } = {}
+): Promise<ExploreStoriesResponse> {
+  const searchParams: Record<string, string | number | boolean | undefined> = {};
+  if (options.genre) {
+    searchParams.genre = options.genre;
+  }
+  if (options.sort) {
+    searchParams.sort = options.sort;
+  }
+  if (options.limit) {
+    searchParams.limit = options.limit;
+  }
+
+  return apiRequest<ExploreStoriesResponse>("/stories/explore", {
+    token,
+    searchParams
+  });
+}
+
 export async function createStory(
   token: string,
   payload: {
@@ -168,6 +191,21 @@ export async function fetchStory(token: string, storyId: number): Promise<StoryR
 
 export async function fetchReviews(token: string, storyId: number): Promise<ReviewRead[]> {
   return apiRequest<ReviewRead[]>(`/stories/${storyId}/reviews`, { token });
+}
+
+export async function recordStoryView(token: string, storyId: number): Promise<void> {
+  await apiRequest<void>(`/stories/${storyId}/view`, { method: "POST", token });
+}
+
+export async function fetchTrendingStories(
+  token: string,
+  limit?: number
+): Promise<TrendingStoriesResponse> {
+  const searchParams = limit ? { limit } : undefined;
+  return apiRequest<TrendingStoriesResponse>("/stories/trending", {
+    token,
+    searchParams
+  });
 }
 
 export async function submitReview(

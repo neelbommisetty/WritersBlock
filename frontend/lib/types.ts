@@ -29,6 +29,47 @@ export interface StoryRead {
   updated_at: string;
 }
 
+export interface GenreFilter {
+  key: string;
+  label: string;
+  story_count: number;
+}
+
+export interface StoryExploreItem {
+  id: number;
+  title: string;
+  excerpt: string;
+  author_id: number;
+  author_name: string;
+  genre_key: string | null;
+  genre_text: string | null;
+  language: string;
+  created_at: string;
+  updated_at: string;
+  overall_score?: number | null;
+  readability_score?: number | null;
+  style_score?: number | null;
+  grammar_score?: number | null;
+  prompt_adherence_score?: number | null;
+  subjective_score?: number | null;
+  view_count: number;
+}
+
+export interface TrendingStory extends StoryExploreItem {
+  period_view_count: number;
+}
+
+export interface ExploreStoriesResponse {
+  items: StoryExploreItem[];
+  available_genres: GenreFilter[];
+}
+
+export interface TrendingStoriesResponse {
+  day: TrendingStory[];
+  week: TrendingStory[];
+  month: TrendingStory[];
+}
+
 export interface EvaluationScore {
   readability: number;
   style: number;
