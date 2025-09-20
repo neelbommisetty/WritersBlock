@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     supabase_jwt_audience: str | None = None
     supabase_jwt_issuer: str | None = None
     supabase_default_language: str = "en"
+    ai_service_url: str | None = None
+    ai_service_api_key: str | None = None
+    ai_service_timeout_seconds: float = 10.0
 
 
 @lru_cache()

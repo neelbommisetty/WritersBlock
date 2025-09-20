@@ -53,6 +53,8 @@ class PromptGenerateRequest(BaseModel):
     genre_key: Optional[str]
     central_plot_key: Optional[str]
     setting_key: Optional[str]
+    use_ai: bool = Field(default=False)
+    user_id: Optional[int] = Field(default=None, ge=1)
 
 
 class PromptResponse(BaseModel):

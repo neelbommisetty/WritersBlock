@@ -35,5 +35,7 @@ def create_prompt(
         genre_key=payload.genre_key,
         central_plot_key=payload.central_plot_key,
         setting_key=payload.setting_key,
+        use_ai=payload.use_ai,
+        user_id=payload.user_id,
     )
     return prompt
