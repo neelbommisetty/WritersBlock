@@ -122,7 +122,7 @@ export async function listStories(token: string): Promise<StoryRead[]> {
 
 export async function fetchExploreStories(
   token: string,
-  options: { genre?: string | null; sort?: string; limit?: number } = {}
+  options: { genre?: string | null; sort?: string; limit?: number; include_nsfw?: boolean } = {}
 ): Promise<ExploreStoriesResponse> {
   const searchParams: Record<string, string | number | boolean | undefined> = {};
   if (options.genre) {
@@ -133,6 +133,9 @@ export async function fetchExploreStories(
   }
   if (options.limit) {
     searchParams.limit = options.limit;
+  }
+  if (options.include_nsfw !== undefined) {
+    searchParams.include_nsfw = options.include_nsfw;
   }
 
   return apiRequest<ExploreStoriesResponse>("/stories/explore", {
@@ -199,9 +202,15 @@ export async function recordStoryView(token: string, storyId: number): Promise<v
 
 export async function fetchTrendingStories(
   token: string,
-  limit?: number
+  options: { limit?: number; include_nsfw?: boolean } = {}
 ): Promise<TrendingStoriesResponse> {
-  const searchParams = limit ? { limit } : undefined;
+  const searchParams: Record<string, string | number | boolean | undefined> = {};
+  if (options.limit !== undefined) {
+    searchParams.limit = options.limit;
+  }
+  if (options.include_nsfw !== undefined) {
+    searchParams.include_nsfw = options.include_nsfw;
+  }
   return apiRequest<TrendingStoriesResponse>("/stories/trending", {
     token,
     searchParams
@@ -239,4 +248,15 @@ export async function reportReview(
 
 export async function fetchStats(token: string): Promise<UserStats> {
   return apiRequest<UserStats>("/stats/me", { token });
+}
+
+export async function updateUserSettings(
+  token: string,
+  payload: { allow_nsfw?: boolean }
+): Promise<UserRead> {
+  return apiRequest<UserRead>("/auth/me/settings", {
+    method: "PATCH",
+    token,
+    body: payload
+  });
 }

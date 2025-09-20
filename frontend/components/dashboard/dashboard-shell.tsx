@@ -56,6 +56,16 @@ export default function DashboardShell({ session, children }: Props) {
               Explore
             </Link>
             <Link
+              href="/dashboard/settings"
+              className={`rounded-full px-4 py-2 transition ${
+                pathname?.startsWith("/dashboard/settings")
+                  ? "bg-brand/80 text-white"
+                  : "hover:text-white"
+              }`}
+            >
+              Settings
+            </Link>
+            <Link
               href="/"
               className={`rounded-full px-4 py-2 transition ${
                 pathname === "/" ? "bg-slate-800 text-white" : "hover:text-white"

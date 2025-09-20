@@ -25,6 +25,8 @@ export interface StoryRead {
   content: string;
   language: string;
   is_public: boolean;
+  is_nsfw: boolean;
+  nsfw_confidence: number;
   created_at: string;
   updated_at: string;
 }
@@ -46,6 +48,7 @@ export interface StoryExploreItem {
   language: string;
   created_at: string;
   updated_at: string;
+  is_nsfw: boolean;
   overall_score?: number | null;
   readability_score?: number | null;
   style_score?: number | null;
@@ -121,6 +124,8 @@ export interface UserRead {
   display_name: string;
   language: string;
   reputation: number;
+  allow_nsfw: boolean;
+  nsfw_confirmed_at?: string | null;
   created_at: string;
 }
 

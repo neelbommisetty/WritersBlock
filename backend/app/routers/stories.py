@@ -27,6 +27,7 @@ from ..schemas import (
 )
 from ..services.evaluation_service import evaluate_story
 from ..services.explore_service import fetch_explore_payload, fetch_trending_groups
+from ..services.nsfw_service import detect_nsfw
 
 router = APIRouter(prefix="/stories", tags=["stories"])
 
@@ -52,6 +53,9 @@ def create_story(
         is_public=payload.is_public,
         updated_at=datetime.utcnow(),
     )
+    detection = detect_nsfw(story.title, story.content)
+    story.is_nsfw = detection.flagged
+    story.nsfw_confidence = detection.confidence
     session.add(story)
     session.commit()
     session.refresh(story)
@@ -75,6 +79,8 @@ def list_stories(
             stmt = stmt.where(Story.is_public == True)  # noqa: E712
     else:
         stmt = stmt.where((Story.is_public == True) | (Story.user_id == current_user.id))  # noqa: E712
+    if not current_user.allow_nsfw:
+        stmt = stmt.where((Story.is_nsfw == False) | (Story.user_id == current_user.id))  # noqa: E712
     stmt = stmt.order_by(Story.updated_at.desc())
     return list(session.exec(stmt))
 
@@ -85,12 +91,13 @@ def explore_stories(
     current_user=Depends(get_current_user),
     genre: Optional[str] = Query(default=None),
     sort: str = Query(default="objective"),
+    include_nsfw: bool = Query(default=False),
 ) -> ExploreStoriesResponse:
     allowed_sorts = {"objective", "views", "recent", "view_count", "updated"}
     if sort.lower() not in allowed_sorts:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid sort option")
 
-    items, genres = fetch_explore_payload(session, genre, sort)
+    items, genres = fetch_explore_payload(session, genre, sort, include_nsfw)
     return ExploreStoriesResponse(
         items=[StoryExploreRead(**item) for item in items],
         available_genres=genres,
@@ -102,8 +109,9 @@ def trending_stories(
     session: Session = Depends(get_session),
     current_user=Depends(get_current_user),
     limit: int = Query(default=5, ge=1, le=20),
+    include_nsfw: bool = Query(default=False),
 ) -> TrendingStoriesResponse:
-    groups = fetch_trending_groups(session, limit=limit)
+    groups = fetch_trending_groups(session, limit=limit, include_nsfw=include_nsfw)
     return TrendingStoriesResponse(
         day=[TrendingStoryRead(**item) for item in groups.get("day", [])],
         week=[TrendingStoryRead(**item) for item in groups.get("week", [])],
@@ -122,6 +130,11 @@ def register_story_view(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Story not found")
     if not story.is_public and story.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Story is private")
+    if story.is_nsfw and story.user_id != current_user.id and not current_user.allow_nsfw:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Story is age restricted. Enable NSFW mode in settings to continue.",
+        )
 
     view = StoryView(story_id=story.id)
     session.add(view)
@@ -139,6 +152,11 @@ def get_story(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Story not found")
     if not story.is_public and story.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Story is private")
+    if story.is_nsfw and story.user_id != current_user.id and not current_user.allow_nsfw:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Story is age restricted. Enable NSFW mode in settings to continue.",
+        )
     return story
 
 
@@ -155,12 +173,19 @@ def update_story(
     if story.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot edit another user's story")
 
+    should_recalculate_nsfw = False
     if payload.title is not None:
         story.title = payload.title
+        should_recalculate_nsfw = True
     if payload.content is not None:
         story.content = payload.content
+        should_recalculate_nsfw = True
     if payload.is_public is not None:
         story.is_public = payload.is_public
+    if should_recalculate_nsfw:
+        detection = detect_nsfw(story.title, story.content)
+        story.is_nsfw = detection.flagged
+        story.nsfw_confidence = detection.confidence
     story.updated_at = datetime.utcnow()
     session.add(story)
     session.commit()
@@ -183,6 +208,9 @@ def autosave_story(
 
     story.content = payload.content
     story.updated_at = datetime.utcnow()
+    detection = detect_nsfw(story.title, story.content)
+    story.is_nsfw = detection.flagged
+    story.nsfw_confidence = detection.confidence
     revision = StoryRevision(story_id=story.id, content=payload.content)
     session.add(story)
     session.add(revision)
@@ -263,4 +291,9 @@ def get_story_reviews(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Story not found")
     if not story.is_public and story.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Story is private")
+    if story.is_nsfw and story.user_id != current_user.id and not current_user.allow_nsfw:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Story is age restricted. Enable NSFW mode in settings to continue.",
+        )
     return story.reviews
