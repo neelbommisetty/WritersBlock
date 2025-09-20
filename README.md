@@ -2,7 +2,7 @@
 
 WritersBlock is a cross-platform writing assistant that combines inspiration tools, a focused drafting experience, automated feedback, and a peer review workflow. The repository contains two main parts:
 
-- **backend/** – a FastAPI application backed by SQLite/SQLModel that exposes prompt generation, story management, evaluation, peer review, and progress tracking endpoints. It now supports exchanging Supabase Auth access tokens for first-party API tokens.
+- **backend/** – a FastAPI application backed by PostgreSQL/SQLModel that exposes prompt generation, story management, evaluation, peer review, and progress tracking endpoints. It now supports exchanging Supabase Auth access tokens for first-party API tokens.
 - **frontend/** – a Next.js 14 React client styled with Tailwind CSS. The web app integrates with Supabase Auth for open-source, low-cost authentication and communicates with the backend through a typed API client.
 
 ## Backend overview
@@ -23,7 +23,7 @@ Key services provide the domain logic:
 - `services/stats_service.py` aggregates scores over time and surfaces recommendations.
 - `services/supabase_auth.py` validates Supabase JWTs (via JWKS) so they can be exchanged for WritersBlock API tokens without running custom auth infrastructure.
 
-The SQLModel data layer defines tables for users, prompts, stories, revisions, evaluations, reviews, and authentication tokens. During startup the app creates the SQLite schema and seeds prompt components from external JSON files, making it straightforward to add new languages.
+The SQLModel data layer defines tables for users, prompts, stories, revisions, evaluations, reviews, and authentication tokens. During startup the app creates the PostgreSQL schema (or whichever SQL database you point it at) and seeds prompt components from external JSON files, making it straightforward to add new languages.
 
 ### Running the API locally
 
@@ -36,17 +36,20 @@ The SQLModel data layer defines tables for users, prompts, stories, revisions, e
    pip install -r requirements.txt
    ```
 
-2. Configure environment variables (these can also be placed in a `.env` file that Pydantic will read):
+2. Start PostgreSQL and configure environment variables (these can also be placed in a `.env` file that Pydantic will read):
 
    ```bash
+   docker run --name writersblock-postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d postgres:16
+   docker exec writersblock-postgres createdb -U postgres writersblock
+   export DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5432/writersblock"
    export SUPABASE_JWKS_URL="https://your-project.supabase.co/auth/v1/keys"
    export SUPABASE_JWT_AUDIENCE="authenticated"
    export SUPABASE_JWT_ISSUER="https://your-project.supabase.co/auth/v1"
    export SUPABASE_DEFAULT_LANGUAGE="en"
-   # Optional: override database path, auth token TTL, etc.
+   # Optional: override auth token TTL, Supabase defaults, etc.
    ```
 
-   The JWKS endpoint is available whether you self-host Supabase (open source) or use the free tier.
+   Adjust the URL if you prefer to target an existing database instead. The JWKS endpoint is available whether you self-host Supabase (open source) or use the free tier.
 
 3. Start the FastAPI server:
 
@@ -56,7 +59,7 @@ The SQLModel data layer defines tables for users, prompts, stories, revisions, e
 
    The API will listen on `http://localhost:8000`.
 
-> **Tip:** If you created a database with an older schema, delete `writersblock.db` so SQLModel can recreate the tables with the new Supabase identity columns.
+> **Tip:** If you previously ran against SQLite, set `DATABASE_URL` to your PostgreSQL instance and drop/recreate the schema so SQLModel can rebuild the tables with the Supabase identity columns.
 
 ### Key endpoints
 
@@ -113,6 +116,6 @@ The frontend relies only on open-source services (Supabase Auth) and free toolin
 - Add additional prompt languages by dropping new JSON files into `backend/app/data/prompts/` and expanding the frontend locale files under `frontend/locales/`.
 - Configure more Supabase providers (OAuth, magic links, etc.) without changing the backend by pointing Supabase Auth at the same project; the `/auth/supabase` endpoint will continue to translate Supabase identities into API tokens.
 - Expand the evaluation heuristics by editing `services/evaluation_service.py` and surfacing new metrics in the frontend dashboard.
-- Swap SQLite for PostgreSQL or another production-ready database by updating the `database_url` setting in `config.py` and initialising the schema.
+- Point the app at a different SQL database (e.g., managed PostgreSQL) by updating the `database_url` setting in `config.py` and initialising the schema.
 
 The architecture is intentionally modular to support future mobile apps, richer analytics, and multilingual evaluation engines while keeping infrastructure costs low.
