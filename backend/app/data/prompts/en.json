@@ -1,0 +1,24 @@
+{
+  "language": "en",
+  "genres": {
+    "fantasy": "Fantasy",
+    "romance": "Romance",
+    "mystery": "Mystery",
+    "science_fiction": "Science fiction",
+    "historical_fiction": "Historical fiction"
+  },
+  "central_plots": {
+    "lost_relic": "A protagonist must recover a lost relic to save their community.",
+    "unlikely_alliance": "Rivals are forced into an uneasy alliance to face a greater threat.",
+    "identity_search": "Someone discovers a hidden identity that changes everything.",
+    "forbidden_love": "Two people fall in love despite powerful forces keeping them apart.",
+    "moral_dilemma": "The hero must choose between personal happiness and the greater good."
+  },
+  "settings": {
+    "floating_city": "A floating city that drifts above a storm-wracked ocean.",
+    "post_apocalyptic_market": "A bustling market in the ruins of a once advanced civilisation.",
+    "enchanted_forest": "An enchanted forest watched over by ancient spirits.",
+    "interstellar_outpost": "An interstellar outpost contested by humans and aliens.",
+    "clockwork_capital": "A clockwork capital where magic and machinery intertwine."
+  }
+}
