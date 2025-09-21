@@ -1,8 +1,9 @@
 # WritersBlock
 
-WritersBlock is a cross-platform writing assistant that combines inspiration tools, a focused drafting experience, automated feedback, and a peer review workflow. The repository contains two main parts:
+WritersBlock is a cross-platform writing assistant that combines inspiration tools, a focused drafting experience, automated feedback, and a peer review workflow. The repository contains three main parts:
 
 - **backend/** – a FastAPI application backed by PostgreSQL/SQLModel that exposes prompt generation, story management, evaluation, peer review, and progress tracking endpoints. It now supports exchanging Supabase Auth access tokens for first-party API tokens.
+- **backend-node/** – an Express + Prisma service backed by PostgreSQL that authenticates requests with Supabase JWTs. It ships with a minimal `Story` API and will grow as features migrate from Python to Node.js.
 - **frontend/** – a Next.js 14 React client styled with Tailwind CSS. The web app integrates with Supabase Auth for open-source, low-cost authentication and communicates with the backend through a typed API client.
 
 ## Backend overview
@@ -70,6 +71,39 @@ The SQLModel data layer defines tables for users, prompts, stories, revisions, e
 - `POST /stories/{id}/evaluate` – run the evaluation engine and persist the resulting metrics and suggestions.
 - `POST /reviews/story/{id}` – submit a weighted review (requires sufficient time-on-page and respects daily limits).
 - `GET /stats/me` – return aggregated scores, trends, and skill recommendations.
+
+## Node backend (preview)
+
+The `backend-node/` directory contains a companion Express server backed by Prisma/PostgreSQL and secured with Supabase JWTs. It starts with a focused feature set for managing stories so features can transition from the Python service over time while reusing the same Supabase project and database.
+
+### Running the Node API locally
+
+1. Install dependencies and create an environment file:
+
+   ```bash
+   cd backend-node
+   npm install
+   cp .env.example .env
+   ```
+
+2. Update `.env` with your Postgres connection string and Supabase JWKS/audience/issuer values. These mirror the settings used by the Python service.
+
+3. Generate Prisma types and run the initial migration:
+
+   ```bash
+   npm run prisma:generate
+   npm run prisma:migrate --name init
+   ```
+
+4. Start the dev server:
+
+   ```bash
+   npm run dev
+   ```
+
+   The Express app listens on `http://localhost:4000` by default and exposes `GET /health`, `GET /stories`, and `POST /stories`. Requests to `/stories` must include a Supabase access token in the `Authorization` header.
+
+The Node backend and FastAPI service can share the same PostgreSQL instance because both store Supabase UUIDs as primary keys. This makes it easy to migrate routes gradually or to run both stacks side by side.
 
 ## Frontend overview
 
