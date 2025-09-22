@@ -10,6 +10,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
+    "seed:prompts": "npm run prisma:migrate && tsx scripts/seed-prompts.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

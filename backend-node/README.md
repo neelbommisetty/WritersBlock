@@ -40,7 +40,13 @@ This package provides an Express + Prisma backend that integrates with Supabase 
    npm run prisma:migrate --name init
    ```
 
-4. Start the development server:
+4. Seed the prompt component data before exercising the `/prompts` routes. The script reapplies migrations to keep the database up to date and mirrors the FastAPI seed data loader:
+
+   ```bash
+   npm run seed:prompts
+   ```
+
+5. Start the development server:
 
    ```bash
    npm run dev
@@ -71,6 +77,7 @@ These routes are intentionally minimal and will grow as more of the Python backe
 - `npm start` – run the compiled server.
 - `npm run prisma:migrate` – apply a development migration.
 - `npm run prisma:deploy` – apply production migrations.
+- `npm run seed:prompts` – apply migrations and load prompt component JSON from the Python backend.
 - `npm run typecheck` – run TypeScript in `--noEmit` mode.
 
 ## Development notes
