@@ -24,6 +24,8 @@ model Story {
   updatedAt   DateTime @updatedAt
   authorId    String
   author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  promptId    Int?     @map("prompt_id")
+  prompt      Prompt?  @relation(fields: [promptId], references: [id])
 }
 
 enum PromptComponentType {
@@ -54,6 +56,8 @@ model Prompt {
   settingKey      String   @map("setting_key")
   settingText     String   @map("setting_text")
   createdAt       DateTime @default(now()) @map("created_at")
+
+  stories         Story[]
 
   @@map("prompt")
 }
