@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express from 'express';
 import { requireAuth } from './middleware/auth';
+import { promptsRouter } from './routes/prompts';
 import { storiesRouter } from './routes/stories';
 
 export const app = express();
@@ -12,4 +13,5 @@ app.get('/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 
+app.use('/prompts', requireAuth, promptsRouter);
 app.use('/stories', requireAuth, storiesRouter);
