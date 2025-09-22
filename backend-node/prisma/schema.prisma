@@ -25,3 +25,35 @@ model Story {
   authorId    String
   author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
 }
+
+enum PromptComponentType {
+  genre
+  central_plot
+  setting
+}
+
+model PromptComponent {
+  id            Int                 @id @default(autoincrement())
+  language      String
+  componentType PromptComponentType @map("component_type")
+  componentKey  String              @map("component_key")
+  text          String
+
+  @@index([language, componentType])
+  @@index([componentKey])
+  @@map("promptcomponent")
+}
+
+model Prompt {
+  id              Int      @id @default(autoincrement())
+  language        String
+  genreKey        String   @map("genre_key")
+  genreText       String   @map("genre_text")
+  centralPlotKey  String   @map("central_plot_key")
+  centralPlotText String   @map("central_plot_text")
+  settingKey      String   @map("setting_key")
+  settingText     String   @map("setting_text")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@map("prompt")
+}
