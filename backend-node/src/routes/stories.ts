@@ -8,15 +8,33 @@ type CreateStoryRequestBody = {
   prompt_id?: number | null;
 };
 
-type StoryResponse = Omit<Story, 'promptId'> & {
+type StoryResponse = {
+  id: number;
+  user_id: string;
   prompt_id: number | null;
+  title: string;
+  content: string;
+  language: string;
+  is_public: boolean;
+  is_nsfw: boolean;
+  nsfw_confidence: number;
+  created_at: string;
+  updated_at: string;
 };
 
 function toStoryResponse(story: Story): StoryResponse {
-  const { promptId, ...rest } = story;
   return {
-    ...rest,
-    prompt_id: promptId ?? null
+    id: story.id,
+    user_id: story.authorId,
+    prompt_id: story.promptId ?? null,
+    title: story.title,
+    content: story.content,
+    language: story.language,
+    is_public: story.isPublic,
+    is_nsfw: story.isNsfw,
+    nsfw_confidence: story.nsfwConfidence,
+    created_at: story.createdAt.toISOString(),
+    updated_at: story.updatedAt.toISOString()
   };
 }
 
