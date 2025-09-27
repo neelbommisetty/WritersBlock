@@ -11,6 +11,10 @@ model User {
   id          String   @id @db.Uuid
   email       String?  @unique
   displayName String?
+  language    String   @default("en")
+  allowNsfw   Boolean  @default(false)
+  nsfwConfirmedAt DateTime?
+  reputation  Float    @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   stories     Story[]
