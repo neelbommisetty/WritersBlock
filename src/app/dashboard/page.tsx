@@ -16,13 +16,15 @@ export default async function DashboardPage() {
         <strong>Dashboard</strong>
         <SignOutButton />
       </nav>
-      <h1>Hello, {session.user.name ?? session.user.email}</h1>
+      <h1>Hello, {session.user.name ?? session.user.email ?? session.user.id}</h1>
       <p>
-        This page is rendered on the server and only accessible if a valid session exists. You can
-        use the same session helper to protect API routes or other server components.
+        This page is rendered on the server and only accessible if a valid session exists. Use the
+        shared <code>getAuthSession</code> helper in any server component, route handler, or action
+        to guard access.
       </p>
       <p>
-        Try calling the example API route to see your current session reflected in JSON format.
+        The example below calls a protected API route that echoes the active session to demonstrate
+        how you can secure JSON endpoints for client-side data fetching.
       </p>
       <p>
         <Link href="/api/examples/protected" target="_blank">

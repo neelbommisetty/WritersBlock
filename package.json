@@ -10,11 +10,12 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "changeset": "changeset"
   },
   "dependencies": {
+    "@next-auth/prisma-adapter": "^1.0.7",
     "@prisma/client": "^5.14.0",
-    "@types/bcryptjs": "^2.4.2",
     "bcryptjs": "^2.4.3",
     "next": "^14.2.3",
     "next-auth": "^4.24.6",
@@ -23,6 +24,8 @@
     "zod": "^3.22.4"
   },
   "devDependencies": {
+    "@changesets/cli": "^2.27.7",
+    "@types/bcryptjs": "^2.4.2",
     "@types/node": "^20.12.12",
     "@types/react": "^18.2.43",
     "@types/react-dom": "^18.2.17",

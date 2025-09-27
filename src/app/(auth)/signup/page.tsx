@@ -17,35 +17,61 @@ export default function SignUpPage() {
     const form = new FormData(event.currentTarget);
     const payload = {
       name: form.get("name")?.toString() ?? "",
-      email: form.get("email")?.toString() ?? "",
+      email: form.get("email")?.toString().toLowerCase() ?? "",
       password: form.get("password")?.toString() ?? ""
     };
 
-    const response = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
+    try {
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
 
-    setLoading(false);
+      setLoading(false);
 
-    if (!response.ok) {
-      const data = await response.json();
-      setError(data.error ?? "Unable to create account");
-      return;
+      if (!response.ok) {
+        let data: unknown;
+        try {
+          data = await response.json();
+        } catch (error) {
+          console.error("Failed to parse error response", error);
+        }
+
+        const message =
+          typeof data === "object" && data && "error" in data ? (data as any).error : null;
+        setError(message ?? "Unable to create account");
+        return;
+      }
+
+      setMessage("Account created! You can sign in now.");
+      (event.currentTarget as HTMLFormElement).reset();
+    } catch (error) {
+      console.error("Failed to register", error);
+      setLoading(false);
+      setError("Unable to create account");
     }
-
-    setMessage("Account created! You can sign in now.");
-    (event.currentTarget as HTMLFormElement).reset();
   }
 
   return (
     <main>
-      <h1>Create an account</h1>
+      <nav>
+        <strong>Create an account</strong>
+        <Link href="/">Back home</Link>
+      </nav>
       <form onSubmit={onSubmit}>
-        <input name="name" type="text" placeholder="Your name" required />
-        <input name="email" type="email" placeholder="you@example.com" required />
-        <input name="password" type="password" placeholder="At least 6 characters" required />
+        <label>
+          <span>Name</span>
+          <input name="name" type="text" placeholder="Your name" required />
+        </label>
+        <label>
+          <span>Email</span>
+          <input name="email" type="email" placeholder="you@example.com" required />
+        </label>
+        <label>
+          <span>Password</span>
+          <input name="password" type="password" placeholder="At least 6 characters" required />
+        </label>
         <button type="submit" disabled={loading}>
           {loading ? "Creating account..." : "Sign up"}
         </button>

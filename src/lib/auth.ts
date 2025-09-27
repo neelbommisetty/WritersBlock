@@ -6,7 +6,7 @@ import prisma from "./prisma";
 import { z } from "zod";
 
 const credentialsSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().toLowerCase().email(),
   password: z.string().min(6)
 });
 
@@ -15,6 +15,7 @@ export const authOptions: NextAuthOptions = {
   session: {
     strategy: "database"
   },
+  secret: process.env.NEXTAUTH_SECRET,
   pages: {
     signIn: "/signin"
   },
