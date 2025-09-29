@@ -1,3 +1,5 @@
+import nlp from 'compromise';
+
 import { createLexicalContext, polishText } from './lexicalBlender';
 import { createRng } from './random';
 import { templates } from './templates';
@@ -13,13 +15,21 @@ function pickTemplateIndex(length: number, sample: () => number): number {
 }
 
 function ensureMinimumSentences(text: string): string {
-  const sentences = text.split(/(?<=[.!?])\s+/).filter((sentence) => sentence.trim().length > 0);
+  const doc = nlp(text);
+  const sentences = doc
+    .sentences()
+    .out('array')
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length > 0);
+
   if (sentences.length >= 2 && sentences.length <= 4) {
     return text;
   }
 
   if (sentences.length < 2 && sentences.length > 0) {
-    return `${text} ${sentences[0]}`.trim();
+    const firstSentence = sentences[0];
+    const augmented = `${text.trim()} ${firstSentence}`.trim();
+    return augmented;
   }
 
   if (sentences.length > 4) {

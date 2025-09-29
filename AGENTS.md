@@ -22,6 +22,7 @@
 - Configure ESLint + Prettier with default TypeScript presets once tooling is added.
 - Add Vitest or Jest coverage for the core prompt generator before expanding features.
 - Record user-facing changes with a changeset entry in `.changeset/`.
+- When common utility behaviour already exists in a well-supported package (e.g. casing, pluralisation, randomisation), depend on that library instead of introducing bespoke helpers.
 
 ## API & UI expectations
 - The API should provide endpoints for both deterministic and randomized prompt creation.

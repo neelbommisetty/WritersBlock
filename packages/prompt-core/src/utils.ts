@@ -1,3 +1,5 @@
+import startCase from 'lodash-es/startCase';
+
 import { Genre, WorldSetting } from './types';
 
 function normalise(value?: string): string | undefined {
@@ -14,7 +16,12 @@ function fallbackFromId(identifier: string | undefined, replacement: string): st
     return undefined;
   }
 
-  const humanised = identifier.replace(/[-_]+/g, ' ').trim();
+  const trimmed = identifier.trim();
+  if (trimmed.length === 0) {
+    return undefined;
+  }
+
+  const humanised = startCase(trimmed).trim();
   return humanised.length > 0 ? humanised : replacement;
 }
 
