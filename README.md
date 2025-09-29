@@ -14,12 +14,13 @@ Additional packages (UI, tooling, etc.) can be added under `packages/` once they
 ## Getting started
 
 Install dependencies once at the root and use the npm scripts to work with the repository. The workspace targets **Node.js 22**
-—use an environment manager such as `nvm` or `fnm` to pin the runtime before installing dependencies:
+—use an environment manager such as `nvm` or `fnm` to pin the runtime before installing dependencies. Each package bundles its
+TypeScript sources with Rollup so the published artefacts ship ready-to-consume ESM and declaration files:
 
 ```bash
 nvm use 22
 npm install
-npm run build      # Runs cached builds for every package via Turborepo
+npm run build      # Runs cached Rollup builds for every package via Turborepo
 npm test           # Executes each package's Vitest suite with caching
 npm run lint       # Runs ESLint in every workspace through Turborepo
 npm run format     # Applies Prettier formatting across the workspace
@@ -35,7 +36,7 @@ The workspace uses [Turborepo](https://turbo.build/) to coordinate package scrip
 e invoked from the repository root:
 
 ```bash
-# Build everything once and populate the cache
+# Build everything once and populate the cache (Rollup bundles are emitted to dist/)
 npm run build
 
 # Re-run only the API build by scoping with a filter
@@ -52,9 +53,9 @@ npm run lint -- --filter=@writersblock/api
 npm run dev:api
 ```
 
-Turborepo tracks the `dist/**` output from package builds so that subsequent runs can reuse cached artefacts whenever inputs ha
-ven't changed. Filter flags are especially helpful for iterating on one package without re-running scripts for the entire works
-pace.
+Turborepo tracks the `dist/**` output from the Rollup builds so that subsequent runs can reuse cached artefacts whenever inputs
+haven't changed. Filter flags are especially helpful for iterating on one package without re-running scripts for the entire wor
+kspace.
 
 ## WritersBlock API (`@writersblock/api`)
 
@@ -191,7 +192,7 @@ const prompt = render_prompt(
 The helper returns a natural 2–4 sentence prompt ready to display or store.
 
 `prompt-core` now bundles the seed JSON catalogs inside its published artefact.
-Run `npm run build -- --filter=prompt-core` to copy the files from `data/presets/` into the package’s `dist/presets/` directory so downstream consumers can load prompt catalogs without relying on repository-relative paths.
+The package’s Rollup build copies `data/presets/*.json` into `dist/presets/` so downstream consumers can load prompt catalogs without relying on repository-relative paths. Use `npm run build -- --filter=prompt-core` to regenerate the bundle when the catalog data changes.
 
 ## Prompt preset schema
 

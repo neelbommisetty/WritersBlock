@@ -138,5 +138,7 @@ npm run build
 npm test
 ```
 
-The build compiles TypeScript to `dist/`. Tests are defined with Vitest under `src/__tests__/` and
-exercise the rendering and batching behaviour.
+The build drives a Rollup pipeline that bundles the TypeScript entry point, emits `dist/index.js`
+plus `dist/index.d.ts`, and copies the JSON presets into `dist/presets/` for runtime loading.
+Tests are defined with Vitest under `src/__tests__/` and exercise the rendering and batching
+behaviour.
