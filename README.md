@@ -1,13 +1,79 @@
 # WritersBlock
 
-This repository has been reset to a clean slate so new work can begin from scratch.
+WritersBlock is a multi-package workspace focused on rebuilding the prompt generation experience from the ground up. The repo currently hosts the core prompt-construction engine alongside JSON catalogs that seed genres, plot points, and world settings.
 
-## Prompt seed data
+## Project structure
 
-Prompt catalogs live under [`data/presets/`](data/presets/) and are organized into separate JSON files so each collection can grow independently. The initial datasets are:
+- [`package.json`](./package.json) configures a Node.js + TypeScript workspace with shared tooling (TypeScript, ESLint, Prettier, Vitest).
+- [`packages/prompt-core/`](packages/prompt-core/) contains the reusable `render_prompt` engine and its unit tests.
+- [`data/presets/`](data/presets/) stores the seed catalogs that drive the generator, split into `genres.json`, `plot-points.json`, and `world-settings.json`.
 
-- [`genres.json`](data/presets/genres.json) – contains a `genres` array of high-level genres, each with `id`, `name`, `description`, and optional `subgenres` for extra specificity.
-- [`plot-points.json`](data/presets/plot-points.json) – exposes a `plotPoints` array of prompt beats with `id`, `plotPoint`, `premise`, `conflict`, and `novelty` fields for balancing familiar and experimental hooks.
-- [`world-settings.json`](data/presets/world-settings.json) – lists `worldSettings` entries describing settings and tonal anchors. Each entry includes an `id`, `name`, `description`, and metadata fields such as `worldTime`, `scale`, `worldType`, and `novelty` so future customizations can layer on additional context without breaking consumers.
+Additional applications (API, UI, etc.) can be added under `apps/` once they are scaffolded.
 
-Each catalog file wraps its entries in a single top-level object so future metadata (like filters) can be layered on without breaking consumers. Keep the schema lightweight and extend it cautiously so downstream services remain easy to maintain.
+## Getting started
+
+Install dependencies once at the root and use the npm scripts to work with the repository:
+
+```bash
+npm install
+npm run build      # Builds the prompt-core package
+npm test           # Executes Vitest in run mode across workspaces
+npm run lint       # Runs ESLint with the shared TypeScript config
+npm run format     # Applies Prettier formatting across the workspace
+```
+
+`npm run test:watch` starts Vitest in watch mode for faster feedback during development.
+
+## Prompt generator (`prompt-core`)
+
+The `prompt-core` package exposes a `render_prompt` helper that blends together a genre, plot point, and world setting into a short narrative-ready prompt. The generator:
+
+- Selects one of three micro-templates to structure the prose (scene-first, character lens, or atmospheric shift).
+- Samples tone hints from the supplied `voiceHints`, `motifs`, `texture`, and `placeKeywords` arrays when available.
+- Applies a lexical polish pass that fixes duplicate determiners, swaps repeated words with light synonyms, collapses extra whitespace, and prevents repeated setting titles at the top of the prompt.
+- Supports deterministic output via a numeric `seed`, enabling reproducible prompts for the same inputs.
+
+### Usage example
+
+```ts
+import { render_prompt } from 'prompt-core';
+
+const prompt = render_prompt(
+  {
+    genre: 'Mystery / Thriller',
+    voiceHints: ['tight', 'observant'],
+    motifs: ['secrets', 'alibis'],
+  },
+  {
+    id: 'plot_secret_past',
+    plotPoint: 'Secrets from the Past',
+    premise: 'A hidden history resurfaces unexpectedly.',
+    conflict: 'The revelation threatens relationships and stability.',
+    novelty: 'traditional',
+    stakes: 'If the truth spreads, reputations—and livelihoods—will fall.',
+  },
+  {
+    setting: 'Elite University Campus',
+    description: 'Ivy-choked halls, whispering libraries, and after-hours societies where ambition outlasts the lights.',
+    worldTime: 'Modern',
+    scale: 'Community / City',
+    worldType: 'Realistic',
+    texture: ['hushed', 'shadowed', 'orderly'],
+    placeKeywords: ['quad', 'archive', 'faculty row', 'ivy'],
+    worldRulesBlurb: 'Status counts as currency; silence costs extra.',
+  },
+  { seed: 7 },
+);
+```
+
+The helper returns a natural 2–4 sentence prompt ready to display or store.
+
+## Prompt preset schema
+
+The JSON catalogs were extended with optional descriptive fields to give the generator richer vocabulary:
+
+- **Genres** may now include `voiceHints` and `motifs` arrays alongside existing metadata, providing tonal adjectives and recurring themes.
+- **Plot points** optionally expose a `stakes` string for hinting at consequences in the final sentence.
+- **World settings** can provide `texture` adjectives, `placeKeywords` for concrete imagery, and a `worldRulesBlurb` summarizing how the location operates.
+
+All new fields are optional; when absent the generator falls back to safe defaults to avoid gaps in the prose. Remember to document further schema changes here as new catalogs or packages join the workspace.

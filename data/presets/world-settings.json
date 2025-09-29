@@ -25,7 +25,19 @@
       "worldType": "Realistic",
       "novelty": "traditional",
       "name": "Elite University Campus",
-      "description": "Libraries, lecture halls, and old societies; ambition and secrecy flourish after dark."
+      "description": "Libraries, lecture halls, and old societies; ambition and secrecy flourish after dark.",
+      "texture": [
+        "hushed",
+        "shadowed",
+        "orderly"
+      ],
+      "placeKeywords": [
+        "quad",
+        "archive",
+        "faculty row",
+        "ivy"
+      ],
+      "worldRulesBlurb": "Status counts as currency; silence costs extra."
     },
     {
       "id": "isolated_vacation_home",

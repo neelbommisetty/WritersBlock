@@ -136,28 +136,44 @@
         {
           "id": "mystery_thriller.detective",
           "name": "Detective Fiction",
-          "description": "Classic whodunnits where investigators solve crimes."
+          "description": "Investigators following clues to solve crimes."
         },
         {
           "id": "mystery_thriller.psychological",
           "name": "Psychological Thriller",
-          "description": "Intense stories focusing on mind games, paranoia, and unreliable narrators."
+          "description": "Suspense driven by mind games, unreliable narrators, and psychological tension."
         },
         {
           "id": "mystery_thriller.noir",
-          "name": "Noir / Hardboiled",
-          "description": "Gritty crime stories with morally ambiguous detectives and dark urban settings."
+          "name": "Noir",
+          "description": "Dark, morally gray tales featuring antiheroes navigating corruption."
         },
         {
           "id": "mystery_thriller.cozy",
           "name": "Cozy Mystery",
-          "description": "Lighthearted mysteries often featuring amateur sleuths and small communities."
+          "description": "Light-hearted whodunits set in close-knit communities with amateur sleuths."
         },
         {
           "id": "mystery_thriller.legal",
-          "name": "Legal / Political Thriller",
-          "description": "High-stakes tales set in the world of law, politics, or global conspiracies."
+          "name": "Legal Thriller",
+          "description": "Courtroom battles and legal intrigue where justice hangs in the balance."
+        },
+        {
+          "id": "mystery_thriller.procedural",
+          "name": "Police Procedural",
+          "description": "Crime-solving through official investigative work and procedure."
         }
+      ],
+      "voiceHints": [
+        "tight",
+        "observant",
+        "taut",
+        "cautious"
+      ],
+      "motifs": [
+        "secrets",
+        "alibis",
+        "false leads"
       ]
     },
     {

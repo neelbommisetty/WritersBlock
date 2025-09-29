@@ -25,21 +25,22 @@
       "id": "plot_betrayal_within",
       "plotPoint": "Betrayal from Within",
       "premise": "A trusted ally, friend, or family member harbors hidden motives.",
-      "conflict": "Their betrayal destabilizes the protagonist’s plans and forces painful choices about trust and loyalty.",
+      "conflict": "Their betrayal destabilizes the protagonist\u2019s plans and forces painful choices about trust and loyalty.",
       "novelty": "traditional"
     },
     {
       "id": "plot_secret_past",
       "plotPoint": "Secrets from the Past",
       "premise": "A hidden history, identity, or event resurfaces unexpectedly.",
-      "conflict": "The revelation threatens relationships or disrupts the protagonist’s sense of self and safety.",
-      "novelty": "traditional"
+      "conflict": "The revelation threatens relationships or disrupts the protagonist\u2019s sense of self and safety.",
+      "novelty": "traditional",
+      "stakes": "If the truth spreads, reputations\u2014and livelihoods\u2014will fall."
     },
     {
       "id": "plot_quest_artifact",
       "plotPoint": "Quest for a Lost Artifact",
       "premise": "The characters embark on a journey to recover a powerful or legendary object.",
-      "conflict": "Rival seekers, treacherous terrain, or the artifact’s own dangers complicate their mission.",
+      "conflict": "Rival seekers, treacherous terrain, or the artifact\u2019s own dangers complicate their mission.",
       "novelty": "traditional"
     },
     {
