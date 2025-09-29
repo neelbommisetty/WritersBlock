@@ -21,6 +21,7 @@
 - Use `npm` scripts to orchestrate builds and tests.
 - Configure ESLint + Prettier with default TypeScript presets once tooling is added.
 - Add Vitest or Jest coverage for the core prompt generator before expanding features.
+- Record user-facing changes with a changeset entry in `.changeset/`.
 
 ## API & UI expectations
 - The API should provide endpoints for both deterministic and randomized prompt creation.

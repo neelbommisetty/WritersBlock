@@ -22,6 +22,8 @@ interface BulkPromptRequestBody {
   mode?: unknown;
 }
 
+export const MAX_PROMPT_BATCH_SIZE = 1_000;
+
 function firstQueryValue(value: unknown): string | undefined {
   if (typeof value === 'string') {
     return value;
@@ -40,15 +42,31 @@ function parseOptionalInteger(value: unknown): number | undefined {
     return undefined;
   }
 
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return Math.trunc(value);
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value) || !Number.isInteger(value)) {
+      return undefined;
+    }
+
+    return value;
   }
 
-  if (typeof value === 'string' && value.trim().length > 0) {
-    const parsed = Number.parseInt(value, 10);
-    if (Number.isFinite(parsed)) {
-      return parsed;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed.length === 0) {
+      return undefined;
     }
+
+    const integerPattern = /^[+-]?\d+$/;
+    if (!integerPattern.test(trimmed)) {
+      return undefined;
+    }
+
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) {
+      return undefined;
+    }
+
+    return parsed;
   }
 
   return undefined;
@@ -59,11 +77,11 @@ function ensurePositiveInteger(value: number | undefined): number | undefined {
     return undefined;
   }
 
-  if (!Number.isFinite(value) || value < 0) {
+  if (!Number.isFinite(value) || !Number.isInteger(value) || value < 0) {
     return undefined;
   }
 
-  return Math.trunc(value);
+  return value;
 }
 
 function resolveByIds<T extends { id?: string }>(items: T[], ids?: string[]): { result: T[]; missing: string[] } {
@@ -275,6 +293,58 @@ function validateBatchOptions(body: BulkPromptRequestBody): BatchOptionsResult {
   };
 }
 
+function determineEffectiveBatchSize(
+  selections: PromptCatalogs,
+  options: PromptBatchOptions,
+): number {
+  const mode: PromptBatchMode = options.mode ?? 'random';
+  const requestedCount =
+    typeof options.count === 'number' && Number.isFinite(options.count)
+      ? Math.max(0, Math.trunc(options.count))
+      : undefined;
+
+  if (mode === 'cartesian') {
+    const total =
+      selections.genres.length *
+      selections.plotPoints.length *
+      selections.settings.length;
+
+    if (total <= 0) {
+      return 0;
+    }
+
+    if (typeof requestedCount === 'number') {
+      return Math.min(requestedCount, total);
+    }
+
+    return total;
+  }
+
+  if (typeof requestedCount === 'number') {
+    return requestedCount;
+  }
+
+  const fallback = Math.max(
+    selections.genres.length,
+    selections.plotPoints.length,
+    selections.settings.length,
+  );
+
+  return fallback > 0 ? fallback : 0;
+}
+
+function ensureBatchWithinLimit(
+  selections: PromptCatalogs,
+  options: PromptBatchOptions,
+): { ok: true; count: number } | { ok: false; count: number } {
+  const effectiveCount = determineEffectiveBatchSize(selections, options);
+  if (effectiveCount > MAX_PROMPT_BATCH_SIZE) {
+    return { ok: false, count: effectiveCount };
+  }
+
+  return { ok: true, count: effectiveCount };
+}
+
 export function createApp() {
   const app = express();
   app.use(express.json());
@@ -416,6 +486,13 @@ export function createApp() {
       return res.status(400).json({ error: batchOptions.error });
     }
 
+    const batchLimit = ensureBatchWithinLimit(selectionsResult.selections, batchOptions.options);
+    if (!batchLimit.ok) {
+      return res.status(400).json({
+        error: `Requested batch size exceeds the maximum allowed (${MAX_PROMPT_BATCH_SIZE}). Reduce the 'count' value or narrow your catalog filters.`,
+      });
+    }
+
     const batch = generatePromptBatch(selectionsResult.selections, batchOptions.options);
 
     const response: BulkPromptResponse = {
@@ -469,12 +546,20 @@ export function createApp() {
       });
     }
 
-    const count = batchOptions.options.count ?? 1;
-    const batch = generatePromptBatch(selectionsResult.selections, {
-      count,
-      seed: batchOptions.options.seed,
+    const randomOptions: PromptBatchOptions = {
+      ...batchOptions.options,
+      count: batchOptions.options.count ?? 1,
       mode: 'random',
-    });
+    };
+
+    const batchLimit = ensureBatchWithinLimit(selectionsResult.selections, randomOptions);
+    if (!batchLimit.ok) {
+      return res.status(400).json({
+        error: `Requested batch size exceeds the maximum allowed (${MAX_PROMPT_BATCH_SIZE}). Reduce the 'count' value or narrow your catalog filters.`,
+      });
+    }
+
+    const batch = generatePromptBatch(selectionsResult.selections, randomOptions);
 
     const response: BulkPromptResponse = {
       prompts: batch.map((item) => createPromptResponse(item)),
