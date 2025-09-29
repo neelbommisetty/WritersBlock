@@ -1,4 +1,4 @@
-import startCase from 'lodash-es/startCase';
+import { startCase } from 'lodash-es';
 
 import { Genre, WorldSetting } from './types';
 

@@ -146,7 +146,7 @@ export function polishText(text: string, rng: Rng, settingTitle?: string): strin
         const currentIndex = index - deletedTerms;
         const selection = termView.eq(currentIndex);
         if (selection.found) {
-          selection.delete();
+          selection.replaceWith('');
           deletedTerms += 1;
         }
       }
@@ -164,7 +164,7 @@ export function polishText(text: string, rng: Rng, settingTitle?: string): strin
   if (settingTitle) {
     let occurrences = 0;
     const escaped = settingTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    result = result.replace(new RegExp(escaped, 'g'), (match) => {
+    result = result.replace(new RegExp(escaped, 'g'), (match: string) => {
       occurrences += 1;
       if (occurrences <= 1) {
         return match;
