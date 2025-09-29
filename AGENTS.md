@@ -2,12 +2,12 @@
 
 ## Scope
 - This repository is rebuilding the "prompt generation" experience from scratch.
-- Prioritize a Node.js + TypeScript stack for all runtime code.
+- Use a Node.js 22 + TypeScript stack for all runtime code—avoid JavaScript-only modules.
 - Preserve a clear separation between the core prompt generator, the API surface, and any user interface.
 
 ## Project layout conventions
 - Place shared prompt logic in `packages/prompt-core/`.
-- The HTTP API should live in `apps/api/` and expose REST endpoints that wrap the core generator.
+- The HTTP API is published from `packages/api/` and exposes REST endpoints that wrap the core generator.
 - The front-end UI should live in `apps/web/` and consume the API.
 - Store prompt seed data under `data/presets/` with one JSON file per catalog (e.g., `genres.json`, `plot-points.json`, `world-settings.json`).
 

@@ -3,13 +3,16 @@
   "version": "0.1.0",
   "description": "Core prompt generation utilities for WritersBlock",
   "type": "module",
+  "engines": {
+    "node": ">=22.0.0 <23"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json"
+    "build": "tsc -p tsconfig.build.json && ts-node --esm ../../scripts/copy-presets.ts"
   },
   "exports": {
     ".": {

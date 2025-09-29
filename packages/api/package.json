@@ -1,0 +1,36 @@
+{
+  "name": "@writersblock/api",
+  "version": "0.1.0",
+  "description": "Express API for the WritersBlock prompt generator",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0 <23"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev": "ts-node --esm src/server.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/server.js"
+  },
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./server": {
+      "import": "./dist/server.js",
+      "types": "./dist/server.d.ts"
+    }
+  },
+  "dependencies": {
+    "express": "^4.21.1",
+    "prompt-core": "file:../prompt-core"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21"
+  }
+}
