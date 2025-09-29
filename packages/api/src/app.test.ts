@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
-import { createApp } from './app';
+import { MAX_PROMPT_BATCH_SIZE, createApp } from './app';
 import { getCatalogs } from './catalog';
 
 describe('POST /prompts/random-bulk', () => {
@@ -55,5 +55,69 @@ describe('POST /prompts/random-bulk', () => {
     expect(first.body.prompts).toEqual(second.body.prompts);
     expect(first.body.meta.seed).toBe(12345);
     expect(second.body.meta.seed).toBe(12345);
+  });
+
+  it('rejects requests that exceed the maximum allowed batch size', async () => {
+    const response = await request(app)
+      .post('/prompts/random-bulk')
+      .send({ count: MAX_PROMPT_BATCH_SIZE + 1 });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty('error');
+    expect(String(response.body.error)).toContain('maximum');
+  });
+
+  it('rejects requests when count is not an integer', async () => {
+    const response = await request(app)
+      .post('/prompts/random-bulk')
+      .send({ count: 2.5 });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty('error');
+    expect(String(response.body.error)).toContain('count');
+  });
+
+  it('rejects requests when seed is not an integer', async () => {
+    const response = await request(app)
+      .post('/prompts/random-bulk')
+      .send({ seed: '123abc' });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty('error');
+    expect(String(response.body.error)).toContain('seed');
+  });
+});
+
+describe('POST /prompts/bulk', () => {
+  const app = createApp();
+
+  it('rejects requests when the computed batch size would exceed the maximum', async () => {
+    const response = await request(app)
+      .post('/prompts/bulk')
+      .send({ count: MAX_PROMPT_BATCH_SIZE + 1 });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty('error');
+    expect(String(response.body.error)).toContain('maximum');
+  });
+
+  it('rejects cartesian requests without an explicit count when the cartesian product exceeds the maximum', async () => {
+    const response = await request(app)
+      .post('/prompts/bulk')
+      .send({ mode: 'cartesian' });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty('error');
+    expect(String(response.body.error)).toContain('maximum');
+  });
+
+  it('rejects requests when count is provided as a non-integer string', async () => {
+    const response = await request(app)
+      .post('/prompts/bulk')
+      .send({ count: '15items' });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty('error');
+    expect(String(response.body.error)).toContain('count');
   });
 });
