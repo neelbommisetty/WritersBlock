@@ -36,4 +36,11 @@ describe('polishText', () => {
     expect(first).toBe(second);
     expect(third).not.toBe(first);
   });
+
+  it('continues deduplicating after prior deletions shift term indexes', () => {
+    const input = 'Blargh blargh dark dark shadows linger.';
+    const result = polishText(input, createRng(9));
+    const darkMentions = result.match(/\bdark\b/gi)?.length ?? 0;
+    expect(darkMentions).toBeLessThanOrEqual(1);
+  });
 });

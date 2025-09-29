@@ -122,6 +122,7 @@ export function polishText(text: string, rng: Rng, settingTitle?: string): strin
   const termView = doc.terms();
   const termList = doc.termList();
   const lastSeen = new Map<string, number>();
+  let deletedTerms = 0;
 
   for (let index = 0; index < termList.length; index += 1) {
     const term = termList[index];
@@ -136,9 +137,18 @@ export function polishText(text: string, rng: Rng, settingTitle?: string): strin
       const synonymsForTerm = gatherSynonyms(normalized, term.tags);
       if (synonymsForTerm.length > 0) {
         const replacement = synonymsForTerm[Math.floor(rng() * synonymsForTerm.length)];
-        termView.eq(index).replaceWith(applySourceCasing(term.text, replacement));
+        const currentIndex = index - deletedTerms;
+        const selection = termView.eq(currentIndex);
+        if (selection.found) {
+          selection.replaceWith(applySourceCasing(term.text, replacement));
+        }
       } else {
-        termView.eq(index).delete();
+        const currentIndex = index - deletedTerms;
+        const selection = termView.eq(currentIndex);
+        if (selection.found) {
+          selection.delete();
+          deletedTerms += 1;
+        }
       }
     } else {
       lastSeen.set(normalized, index);
