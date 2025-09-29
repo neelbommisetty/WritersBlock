@@ -4,6 +4,7 @@
   "description": "Prompt generation workspace",
   "private": true,
   "type": "module",
+  "packageManager": "npm@11.4.2",
   "engines": {
     "node": ">=22.0.0 <23"
   },
@@ -11,14 +12,14 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build -w prompt-core",
-    "test": "npm run build -w prompt-core && vitest run",
-    "test:watch": "npm run build -w prompt-core && vitest watch",
-    "lint": "eslint \"**/*.{ts,tsx,js,jsx,cjs,mjs}\" --max-warnings=0",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "test:watch": "turbo run test -- --watch",
+    "lint": "turbo run lint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "dev:api": "npm run build -w prompt-core && npm run dev -w @writersblock/api",
-    "build:api": "npm run build -w @writersblock/api",
+    "dev:api": "turbo run dev --filter=@writersblock/api",
+    "build:api": "turbo run build --filter=@writersblock/api",
     "changeset": "changeset"
   },
   "keywords": [],
@@ -35,6 +36,7 @@
     "prettier": "^3.6.2",
     "supertest": "^7.0.0",
     "ts-node": "^10.9.2",
+    "turbo": "^2.5.8",
     "typescript": "^5.9.2",
     "typescript-eslint": "^8.45.0",
     "vitest": "^3.2.4"
