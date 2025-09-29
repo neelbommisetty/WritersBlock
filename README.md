@@ -23,7 +23,6 @@ npm run build      # Builds the prompt-core package
 npm test           # Executes Vitest in run mode across workspaces
 npm run lint       # Runs ESLint with the shared TypeScript config
 npm run format     # Applies Prettier formatting across the workspace
-npm run generate:prompts -- --count 25 --format csv  # Sample prompts for manual review
 npm run dev:api    # Starts the HTTP API in watch mode via ts-node
 npm run changeset  # Record release notes for modified packages
 ```
