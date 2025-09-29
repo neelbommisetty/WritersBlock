@@ -19,8 +19,8 @@ function ensureMinimumSentences(text: string): string {
   const sentences = doc
     .sentences()
     .out('array')
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence.length > 0);
+    .map((sentence: string) => sentence.trim())
+    .filter((sentence: string) => sentence.length > 0);
 
   if (sentences.length >= 2 && sentences.length <= 4) {
     return text;

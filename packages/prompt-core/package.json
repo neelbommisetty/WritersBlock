@@ -31,6 +31,7 @@
     "synonyms": "^1.0.1"
   },
   "devDependencies": {
-    "@types/lodash-es": "^4.17.12"
+    "@types/lodash-es": "^4.17.12",
+    "@types/seedrandom": "^3.0.8"
   }
 }
