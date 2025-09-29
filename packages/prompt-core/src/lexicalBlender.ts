@@ -1,3 +1,6 @@
+import nlp from 'compromise';
+import synonyms from 'synonyms';
+
 import { Genre, WorldSetting } from './types';
 import type { Rng } from './random';
 
@@ -9,16 +12,74 @@ export interface LexicalContext {
   placeKeyword?: string;
 }
 
-const SYNONYMS: Record<string, string[]> = {
-  dark: ['dim', 'shadowed'],
-  quiet: ['hushed', 'soft'],
-  old: ['worn', 'ancient'],
-  secret: ['hidden', 'veiled'],
-  city: ['metropolis', 'borough'],
-  danger: ['peril', 'risk'],
-};
-
 const STOP_WORDS = new Set(['the', 'a', 'an']);
+
+type TermTags = Set<string> | undefined;
+
+function applySourceCasing(source: string, candidate: string): string {
+  if (!candidate) {
+    return candidate;
+  }
+
+  if (source.toUpperCase() === source) {
+    return candidate.toUpperCase();
+  }
+
+  if (source[0]?.toUpperCase() === source[0]) {
+    return candidate[0]?.toUpperCase() + candidate.slice(1);
+  }
+
+  return candidate;
+}
+
+function gatherSynonyms(term: string, tags: TermTags): string[] {
+  const lookup = synonyms(term);
+  if (!lookup) {
+    return [];
+  }
+
+  const priorities: string[] = [];
+  const tagList = Array.from(tags ?? []);
+  if (tagList.includes('Adjective')) {
+    priorities.push('s', 'a');
+  }
+  if (tagList.includes('Verb')) {
+    priorities.push('v');
+  }
+  if (tagList.includes('Adverb')) {
+    priorities.push('r');
+  }
+  if (tagList.includes('Noun')) {
+    priorities.push('n');
+  }
+
+  const candidates = new Set<string>();
+  const pushEntries = (key: string) => {
+    const items = lookup[key];
+    if (!Array.isArray(items)) {
+      return;
+    }
+
+    for (const item of items) {
+      const lower = item.toLowerCase();
+      if (!lower || lower === term || STOP_WORDS.has(lower)) {
+        continue;
+      }
+
+      candidates.add(item);
+    }
+  };
+
+  for (const key of priorities) {
+    pushEntries(key);
+  }
+
+  for (const key of Object.keys(lookup)) {
+    pushEntries(key);
+  }
+
+  return Array.from(candidates);
+}
 
 function pickRandom<T extends string>(items: readonly T[] | undefined, rng: Rng): T | undefined {
   if (!items || items.length === 0) {
@@ -56,41 +117,35 @@ function cleanDuplicateDeterminers(text: string): string {
   return text.replace(/\b(the|a|an)\s+(the|a|an)\b/gi, '$1');
 }
 
-function normaliseToken(token: string): string {
-  return token
-    .toLowerCase()
-    .replace(/[^a-z]/g, '')
-    .trim();
-}
-
 export function polishText(text: string, rng: Rng, settingTitle?: string): string {
-  let result = text;
+  const doc = nlp(text);
+  const termView = doc.terms();
+  const termList = doc.termList();
+  const lastSeen = new Map<string, number>();
 
-  const tokens = result.split(/\s+/);
-  const lastSeen: Record<string, number> = {};
+  for (let index = 0; index < termList.length; index += 1) {
+    const term = termList[index];
+    const normalized = term.normal?.trim();
 
-  for (let i = 0; i < tokens.length; i += 1) {
-    const token = tokens[i];
-    const core = normaliseToken(token);
-
-    if (!core || STOP_WORDS.has(core)) {
+    if (!normalized || STOP_WORDS.has(normalized)) {
       continue;
     }
 
-    const previousIndex = lastSeen[core];
-    if (typeof previousIndex === 'number' && i - previousIndex <= 10) {
-      const synonymOptions = SYNONYMS[core];
-      if (synonymOptions && synonymOptions.length > 0) {
-        tokens[i] = synonymOptions[Math.floor(rng() * synonymOptions.length)];
+    const previousIndex = lastSeen.get(normalized);
+    if (typeof previousIndex === 'number' && index - previousIndex <= 10) {
+      const synonymsForTerm = gatherSynonyms(normalized, term.tags);
+      if (synonymsForTerm.length > 0) {
+        const replacement = synonymsForTerm[Math.floor(rng() * synonymsForTerm.length)];
+        termView.eq(index).replaceWith(applySourceCasing(term.text, replacement));
       } else {
-        tokens[i] = '';
+        termView.eq(index).delete();
       }
     } else {
-      lastSeen[core] = i;
+      lastSeen.set(normalized, index);
     }
   }
 
-  result = tokens.filter(Boolean).join(' ');
+  let result = doc.text();
   result = cleanDuplicateDeterminers(result);
   result = result.replace(/\s+([,.;!?])/g, '$1');
   result = result.replace(/([,.;!?])(?!\s|$)/g, '$1 ');
