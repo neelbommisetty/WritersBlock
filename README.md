@@ -19,15 +19,42 @@ Install dependencies once at the root and use the npm scripts to work with the r
 ```bash
 nvm use 22
 npm install
-npm run build      # Builds the prompt-core package
-npm test           # Executes Vitest in run mode across workspaces
-npm run lint       # Runs ESLint with the shared TypeScript config
+npm run build      # Runs cached builds for every package via Turborepo
+npm test           # Executes each package's Vitest suite with caching
+npm run lint       # Runs ESLint in every workspace through Turborepo
 npm run format     # Applies Prettier formatting across the workspace
-npm run dev:api    # Starts the HTTP API in watch mode via ts-node
+npm run dev:api    # Builds dependencies, then starts the API through Turbo filters
 npm run changeset  # Record release notes for modified packages
 ```
 
-`npm run test:watch` starts Vitest in watch mode for faster feedback during development.
+`npm run test:watch` proxies `--watch` to every package test runner for faster feedback during development.
+
+## Turborepo workflows
+
+The workspace uses [Turborepo](https://turbo.build/) to coordinate package scripts and share build caches. Common commands can b
+e invoked from the repository root:
+
+```bash
+# Build everything once and populate the cache
+npm run build
+
+# Re-run only the API build by scoping with a filter
+npm run build -- --filter=@writersblock/api
+
+# Execute package tests with caching
+npm test
+
+# Target a single package's tests or lint step
+npm test -- --filter=prompt-core
+npm run lint -- --filter=@writersblock/api
+
+# Start the API dev server with dependency builds handled automatically
+npm run dev:api
+```
+
+Turborepo tracks the `dist/**` output from package builds so that subsequent runs can reuse cached artefacts whenever inputs ha
+ven't changed. Filter flags are especially helpful for iterating on one package without re-running scripts for the entire works
+pace.
 
 ## WritersBlock API (`@writersblock/api`)
 
@@ -163,9 +190,8 @@ const prompt = render_prompt(
 
 The helper returns a natural 2–4 sentence prompt ready to display or store.
 
-`prompt-core` now bundles the seed JSON catalogs inside its published artefact. Running `npm run build -w prompt-core` copies the
-files from `data/presets/` into the package’s `dist/presets/` directory so downstream consumers can load prompt catalogs without
-reading from repository-relative paths.
+`prompt-core` now bundles the seed JSON catalogs inside its published artefact.
+Run `npm run build -- --filter=prompt-core` to copy the files from `data/presets/` into the package’s `dist/presets/` directory so downstream consumers can load prompt catalogs without relying on repository-relative paths.
 
 ## Prompt preset schema
 
