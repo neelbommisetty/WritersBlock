@@ -20,9 +20,27 @@ npm run build      # Builds the prompt-core package
 npm test           # Executes Vitest in run mode across workspaces
 npm run lint       # Runs ESLint with the shared TypeScript config
 npm run format     # Applies Prettier formatting across the workspace
+npm run generate:prompts -- --count 25 --format csv  # Sample prompts for manual review
 ```
 
 `npm run test:watch` starts Vitest in watch mode for faster feedback during development.
+
+### Generating review batches
+
+Use `npm run generate:prompts` to create large prompt samples for manual review or spreadsheet QA. The command
+reads the JSON catalogs under `data/presets/`, generates prompts with deterministic seeds, and supports
+multiple output formats:
+
+```bash
+# Generate 40 prompts with deterministic sampling and print a Markdown-friendly table
+npm run generate:prompts -- --count 40 --seed 123
+
+# Export a CSV batch ready for spreadsheet review
+npm run generate:prompts -- --count 100 --format csv > prompts.csv
+
+# Walk every combination of inputs exactly once
+npm run generate:prompts -- --mode cartesian
+```
 
 ## Prompt generator (`prompt-core`)
 
