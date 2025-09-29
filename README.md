@@ -7,23 +7,101 @@ WritersBlock is a multi-package workspace focused on rebuilding the prompt gener
 - [`package.json`](./package.json) configures a Node.js + TypeScript workspace with shared tooling (TypeScript, ESLint, Prettier, Vitest).
 - [`packages/prompt-core/`](packages/prompt-core/) contains the reusable `render_prompt` engine and its unit tests.
 - [`data/presets/`](data/presets/) stores the seed catalogs that drive the generator, split into `genres.json`, `plot-points.json`, and `world-settings.json`.
+- [`packages/api/`](packages/api/) publishes the WritersBlock HTTP API that wraps `prompt-core` for server consumption.
 
-Additional applications (API, UI, etc.) can be added under `apps/` once they are scaffolded.
+Additional packages (UI, tooling, etc.) can be added under `packages/` once they are scaffolded.
 
 ## Getting started
 
-Install dependencies once at the root and use the npm scripts to work with the repository:
+Install dependencies once at the root and use the npm scripts to work with the repository. The workspace targets **Node.js 22**
+—use an environment manager such as `nvm` or `fnm` to pin the runtime before installing dependencies:
 
 ```bash
+nvm use 22
 npm install
 npm run build      # Builds the prompt-core package
 npm test           # Executes Vitest in run mode across workspaces
 npm run lint       # Runs ESLint with the shared TypeScript config
 npm run format     # Applies Prettier formatting across the workspace
 npm run generate:prompts -- --count 25 --format csv  # Sample prompts for manual review
+npm run dev:api    # Starts the HTTP API in watch mode via ts-node
+npm run changeset  # Record release notes for modified packages
 ```
 
 `npm run test:watch` starts Vitest in watch mode for faster feedback during development.
+
+## WritersBlock API (`@writersblock/api`)
+
+The API wraps the `prompt-core` package so that future front-ends can request deterministic or random prompts over HTTP.
+
+### Running the API locally
+
+```bash
+npm run dev:api
+# The server listens on http://localhost:4000 by default.
+```
+
+Set the `PORT` and `HOST` environment variables to override the listener.
+
+### Available endpoints
+
+#### `GET /prompt`
+
+Generate a prompt from explicit catalog IDs. All three query parameters are required; `seed` is optional and defaults to a random seed that is returned in the payload.
+
+```
+/prompt?genreId=fantasy&plotPointId=plot_found_family&settingId=small_coastal_town&seed=42
+```
+
+Response:
+
+```json
+{
+  "prompt": "…",
+  "seed": 42,
+  "genre": { "id": "fantasy", "name": "Fantasy", … },
+  "plotPoint": { "id": "plot_found_family", … },
+  "setting": { "id": "small_coastal_town", … }
+}
+```
+
+#### `GET /random-prompt`
+
+Generate a prompt by randomly sampling the catalogs. Optional `genreId`, `plotPointId`, or `settingId` query parameters lock a category to a specific entry before sampling the rest. An optional `seed` makes the sampling deterministic.
+
+#### `POST /prompts/bulk`
+
+Create a batch of prompts in one request. Supply catalog filters and sampling options in the JSON body:
+
+```json
+{
+  "genreIds": ["fantasy", "mystery"],
+  "plotPointIds": ["plot_found_family"],
+  "mode": "random",
+  "count": 6,
+  "seed": 2025
+}
+```
+
+The response includes an array of prompt payloads plus metadata describing the batch size, mode, and seed that was used.
+
+#### `POST /prompts/random-bulk`
+
+Generate several random prompts in a single call. The JSON body mirrors `/prompts/bulk`, but the sampling strategy is locked to
+`random` and `count` defaults to one when omitted:
+
+```json
+{
+  "count": 5,
+  "seed": 99,
+  "genreIds": ["fantasy"],
+  "plotPointIds": ["plot_found_family"],
+  "settingIds": ["small_coastal_town"]
+}
+```
+
+The API returns prompt payloads plus metadata describing the actual batch size, sampling mode, and deterministic seed that was
+used.
 
 ### Generating review batches
 
@@ -85,6 +163,10 @@ const prompt = render_prompt(
 ```
 
 The helper returns a natural 2–4 sentence prompt ready to display or store.
+
+`prompt-core` now bundles the seed JSON catalogs inside its published artefact. Running `npm run build -w prompt-core` copies the
+files from `data/presets/` into the package’s `dist/presets/` directory so downstream consumers can load prompt catalogs without
+reading from repository-relative paths.
 
 ## Prompt preset schema
 

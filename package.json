@@ -4,28 +4,37 @@
   "description": "Prompt generation workspace",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.0.0 <23"
+  },
   "workspaces": [
     "packages/*"
   ],
   "scripts": {
     "build": "npm run build -w prompt-core",
-    "test": "vitest run",
-    "test:watch": "vitest watch",
+    "test": "npm run build -w prompt-core && vitest run",
+    "test:watch": "npm run build -w prompt-core && vitest watch",
     "lint": "eslint \"**/*.{ts,tsx,js,jsx,cjs,mjs}\" --max-warnings=0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "generate:prompts": "ts-node --esm scripts/generate-prompt-batch.ts"
+    "generate:prompts": "ts-node --esm scripts/generate-prompt-batch.ts",
+    "dev:api": "npm run build -w prompt-core && npm run dev -w @writersblock/api",
+    "build:api": "npm run build -w @writersblock/api",
+    "changeset": "changeset"
   },
   "keywords": [],
   "author": "",
   "license": "MIT",
   "devDependencies": {
+    "@changesets/cli": "^2.29.7",
     "@eslint/js": "^9.36.0",
     "@types/node": "^24.6.0",
+    "@types/supertest": "^6.0.2",
     "@typescript-eslint/eslint-plugin": "^8.45.0",
     "@typescript-eslint/parser": "^8.45.0",
     "eslint": "^9.36.0",
     "prettier": "^3.6.2",
+    "supertest": "^7.0.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.2",
     "typescript-eslint": "^8.45.0",
