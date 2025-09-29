@@ -13,7 +13,8 @@
     "test:watch": "vitest watch",
     "lint": "eslint \"**/*.{ts,tsx,js,jsx,cjs,mjs}\" --max-warnings=0",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "generate:prompts": "ts-node --esm scripts/generate-prompt-batch.ts"
   },
   "keywords": [],
   "author": "",
