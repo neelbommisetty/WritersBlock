@@ -1,4 +1,4 @@
-import { createApp } from './app';
+import { createApp } from './app.ts';
 
 const port = Number.parseInt(process.env.PORT ?? '4000', 10);
 const host = process.env.HOST ?? '0.0.0.0';
