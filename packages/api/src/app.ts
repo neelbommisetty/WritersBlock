@@ -3,7 +3,7 @@ import type { RequestHandler } from 'express';
 import { generatePromptBatch, render_prompt } from 'prompt-core';
 import type { Genre, PlotPoint, PromptBatchMode, PromptBatchOptions, WorldSetting } from 'prompt-core';
 
-import type { BulkPromptResponse, PromptResponse } from './types';
+import type { BulkPromptResponse, PromptResponse } from './types.ts';
 
 import {
   findGenreById,
@@ -11,7 +11,7 @@ import {
   findSettingById,
   getCatalogs,
   type PromptCatalogs,
-} from './catalog';
+} from './catalog.ts';
 
 interface BulkPromptRequestBody {
   genreIds?: unknown;

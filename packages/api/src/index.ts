@@ -1,7 +1,7 @@
-export { createApp } from './app';
+export { createApp } from './app.ts';
 export type {
   PromptResponse,
   PromptBatchMeta,
   BulkPromptResponse,
-} from './types';
-export { getCatalogs } from './catalog';
+} from './types.ts';
+export { getCatalogs } from './catalog.ts';

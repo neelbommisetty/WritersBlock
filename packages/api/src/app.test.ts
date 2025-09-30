@@ -1,8 +1,8 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
-import { MAX_PROMPT_BATCH_SIZE, createApp } from './app';
-import { getCatalogs } from './catalog';
+import { MAX_PROMPT_BATCH_SIZE, createApp } from './app.ts';
+import { getCatalogs } from './catalog.ts';
 
 describe('POST /prompts/random-bulk', () => {
   const app = createApp();
