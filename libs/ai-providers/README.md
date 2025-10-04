@@ -1,8 +1,8 @@
-# ai-providers
+# @writers-block/ai-providers
 
 Foundational provider adapters and routing utilities for the WritersBlock workspace. The
 package bridges vendor SDKs (OpenAI, Anthropic, and future providers) to the lightweight
-contracts defined in [`ai-core`](../ai-core/README.md) so every service can work with
+contracts defined in [`@writers-block/ai-core`](../ai-core/README.md) so every service can work with
 `BaseModel` instances instead of bespoke client wrappers.
 
 ## Purpose
@@ -33,7 +33,7 @@ Every provider exposes a `create<Model>Model` helper that returns a concrete `Ba
 call:
 
 ```ts
-import { createOpenAIModel, createAnthropicModel } from 'ai-providers';
+import { createOpenAIModel, createAnthropicModel } from '@writers-block/ai-providers';
 
 const textModel = createOpenAIModel('gpt-4o-mini');
 const jsonModel = createAnthropicModel('claude-3-5-sonnet-latest', { supportsJson: true });
@@ -42,11 +42,11 @@ const jsonModel = createAnthropicModel('claude-3-5-sonnet-latest', { supportsJso
 Factory arguments accept optional overrides to tune metadata (context window, `costTier`,
 `tags`, supported modes) and to supply custom SDK clients or options. Each adapter validates the
 requested mode before issuing SDK calls and converts response payloads back into the
-`ModelCallOutput` shape from `ai-core`.
+`ModelCallOutput` shape from `@writers-block/ai-core`.
 
 ## Model registry
 
-`ai-providers` exports a `ModelRegistry` singleton (`modelRegistry`) that stores
+`@writers-block/ai-providers` exports a `ModelRegistry` singleton (`modelRegistry`) that stores
 `ModelDefinition` entries. Definitions bundle a factory with metadata describing the model key,
 label, provider, capability fields, and release stage. Helper functions register a curated set of
 defaults when the module loads:
@@ -57,7 +57,7 @@ defaults when the module loads:
 You can register custom models at start-up:
 
 ```ts
-import { CostTier, ProviderId, createOpenAIModel, modelRegistry } from 'ai-providers';
+import { CostTier, ProviderId, createOpenAIModel, modelRegistry } from '@writers-block/ai-providers';
 
 modelRegistry.register({
   create: (options) =>
@@ -94,11 +94,11 @@ configs determine how a service should select a model at call time:
 - `capability` – filter the registry by metadata and pick the cheapest (by `costTier`) matching
   model, optionally narrowing the candidate set first.
 
-Middleware options (`retry`, `logging`) apply `ai-core`'s `withRetry` and `withLogging` wrappers to
+Middleware options (`retry`, `logging`) apply `@writers-block/ai-core`'s `withRetry` and `withLogging` wrappers to
 whatever concrete model the router returns.
 
 ```ts
-import { CostTier, getModelFor, registerServiceRoute } from 'ai-providers';
+import { CostTier, getModelFor, registerServiceRoute } from '@writers-block/ai-providers';
 
 registerServiceRoute('storyGenerator', {
   strategy: 'capability',
@@ -119,7 +119,7 @@ OpenAI `gpt-4o-mini` model first and Claude 3.5 Sonnet as a backup. Services tha
 workspace defaults can simply call:
 
 ```ts
-import { getModelFor } from 'ai-providers';
+import { getModelFor } from '@writers-block/ai-providers';
 
 const model = getModelFor('promptGen');
 ```

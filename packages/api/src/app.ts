@@ -1,7 +1,13 @@
 import express from 'express';
-import type { RequestHandler } from 'express';
-import { generatePromptBatch, render_prompt } from 'prompt-core';
-import type { Genre, PlotPoint, PromptBatchMode, PromptBatchOptions, WorldSetting } from 'prompt-core';
+import type { Express, RequestHandler } from 'express';
+import { generatePromptBatch, render_prompt } from '@writers-block/prompt-core';
+import type {
+  Genre,
+  PlotPoint,
+  PromptBatchMode,
+  PromptBatchOptions,
+  WorldSetting,
+} from '@writers-block/prompt-core';
 
 import type { BulkPromptResponse, PromptResponse } from './types.ts';
 
@@ -345,7 +351,7 @@ function ensureBatchWithinLimit(
   return { ok: true, count: effectiveCount };
 }
 
-export function createApp() {
+export function createApp(): Express {
   const app = express();
   app.use(express.json());
 

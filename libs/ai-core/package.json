@@ -1,5 +1,5 @@
 {
-  "name": "ai-core",
+  "name": "@writers-block/ai-core",
   "version": "0.1.0",
   "description": "Core AI schema and tooling utilities for WritersBlock",
   "type": "module",

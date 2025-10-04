@@ -1,4 +1,4 @@
-import type { BaseModel } from 'ai-core';
+import type { BaseModel } from '@writers-block/ai-core';
 
 import type {
   ModelDefinition,

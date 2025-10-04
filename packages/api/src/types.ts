@@ -3,7 +3,7 @@ import type {
   PlotPoint,
   PromptBatchMode,
   WorldSetting,
-} from 'prompt-core';
+} from '@writers-block/prompt-core';
 
 export interface PromptResponse {
   prompt: string;

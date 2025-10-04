@@ -21,8 +21,8 @@
     "typecheck": "turbo run typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "dev:api": "turbo run dev --filter=@writersblock/api",
-    "build:api": "turbo run build --filter=@writersblock/api",
+    "dev:api": "turbo run dev --filter=@writers-block/api",
+    "build:api": "turbo run build --filter=@writers-block/api",
     "changeset": "changeset"
   },
   "keywords": [],

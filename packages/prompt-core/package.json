@@ -1,5 +1,5 @@
 {
-  "name": "prompt-core",
+  "name": "@writers-block/prompt-core",
   "version": "0.1.0",
   "description": "Core prompt generation utilities for WritersBlock",
   "type": "module",

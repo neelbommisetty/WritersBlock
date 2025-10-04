@@ -3,7 +3,7 @@ import type {
   Response,
   ResponseCreateParamsNonStreaming,
 } from 'openai/resources/responses/responses';
-import type { BaseModel, ModelCallInput, ModelCallMode } from 'ai-core';
+import type { BaseModel, ModelCallInput, ModelCallMode } from '@writers-block/ai-core';
 
 import {
   CostTier,

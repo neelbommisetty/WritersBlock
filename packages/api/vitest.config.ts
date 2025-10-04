@@ -12,7 +12,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@writersblock/api': resolve(dir, 'src'),
+      '@writers-block/api': resolve(dir, 'src'),
     },
   },
 });

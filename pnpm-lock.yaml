@@ -99,7 +99,7 @@ importers:
       '@anthropic-ai/sdk':
         specifier: ^0.65.0
         version: 0.65.0(zod@3.25.76)
-      ai-core:
+      '@writers-block/ai-core':
         specifier: workspace:*
         version: link:../ai-core
       openai:
@@ -130,12 +130,12 @@ importers:
 
   packages/api:
     dependencies:
+      '@writers-block/prompt-core':
+        specifier: workspace:*
+        version: link:../prompt-core
       express:
         specifier: ^4.21.1
         version: 4.21.2
-      prompt-core:
-        specifier: workspace:*
-        version: link:../prompt-core
     devDependencies:
       '@types/express':
         specifier: ^4.17.21

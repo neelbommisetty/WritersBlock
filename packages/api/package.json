@@ -1,5 +1,5 @@
 {
-  "name": "@writersblock/api",
+  "name": "@writers-block/api",
   "version": "0.1.0",
   "description": "Express API for the WritersBlock prompt generator",
   "type": "module",
@@ -32,7 +32,7 @@
   },
   "dependencies": {
     "express": "^4.21.1",
-    "prompt-core": "workspace:*"
+    "@writers-block/prompt-core": "workspace:*"
   },
   "devDependencies": {
     "@types/express": "^4.17.21"

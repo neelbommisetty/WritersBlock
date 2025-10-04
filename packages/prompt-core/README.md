@@ -1,4 +1,4 @@
-# prompt-core
+# @writers-block/prompt-core
 
 Core prompt generation primitives for the WritersBlock workspace. The library combines
 structured catalog data (genres, plot points, and world settings) with lightweight
@@ -7,7 +7,7 @@ can be consumed from CLI scripts, HTTP APIs, or browser apps.
 
 > Looking to integrate an LLM or enforce structured responses? See [`libs/ai-core`](../../libs/ai-core/) for the shared model
 > contract and middleware, and [`libs/ai-providers`](../../libs/ai-providers/) for the provider adapters and router that return
-> ready-to-use models. `prompt-core` now focuses solely on prompt construction.
+> ready-to-use models. `@writers-block/prompt-core` now focuses solely on prompt construction.
 
 ## Installation
 
@@ -22,7 +22,7 @@ pnpm install
 When consumed from another workspace package:
 
 ```ts
-import { render_prompt, generatePromptBatch } from 'prompt-core';
+import { render_prompt, generatePromptBatch } from '@writers-block/prompt-core';
 ```
 
 ## Exports at a glance
@@ -38,8 +38,8 @@ import { render_prompt, generatePromptBatch } from 'prompt-core';
 ## Rendering a single prompt
 
 ```ts
-import { render_prompt } from 'prompt-core';
-import type { Genre, PlotPoint, WorldSetting } from 'prompt-core';
+import { render_prompt } from '@writers-block/prompt-core';
+import type { Genre, PlotPoint, WorldSetting } from '@writers-block/prompt-core';
 
 const genre: Genre = {
   id: 'mystery',
@@ -81,7 +81,7 @@ Use `generatePromptBatch` to produce multiple prompts in one call. Supply the av
 catalog entries and choose a sampling strategy through `PromptBatchOptions`.
 
 ```ts
-import { generatePromptBatch } from 'prompt-core';
+import { generatePromptBatch } from '@writers-block/prompt-core';
 
 const batch = generatePromptBatch(
   {

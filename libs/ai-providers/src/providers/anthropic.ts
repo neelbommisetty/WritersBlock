@@ -4,7 +4,7 @@ import type {
   Message,
   MessageCreateParamsNonStreaming,
 } from '@anthropic-ai/sdk/resources/messages/messages';
-import type { BaseModel, ModelCallInput, ModelCallMode } from 'ai-core';
+import type { BaseModel, ModelCallInput, ModelCallMode } from '@writers-block/ai-core';
 
 import {
   CostTier,

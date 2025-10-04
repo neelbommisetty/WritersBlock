@@ -7,9 +7,9 @@ WritersBlock is a multi-package workspace focused on rebuilding the prompt gener
 - [`package.json`](./package.json) configures a Node.js + TypeScript workspace with shared tooling (TypeScript, ESLint, Prettier, Vitest).
 - [`libs/ai-core/`](libs/ai-core/) defines the shared LLM contract, middleware wrappers, and JSON validation helpers.
 - [`libs/ai-providers/`](libs/ai-providers/) hosts vendor adapters, the shared model registry, and routing utilities that produce ready-to-call `BaseModel` instances.
-- [`packages/prompt-core/`](packages/prompt-core/) contains the reusable `render_prompt` engine and its unit tests.
+- [`packages/prompt-core/`](packages/prompt-core/) contains the reusable `render_prompt` engine and its unit tests published as `@writers-block/prompt-core`.
 - [`data/presets/`](data/presets/) stores the seed catalogs that drive the generator, split into `genres.json`, `plot-points.json`, and `world-settings.json`.
-- [`packages/api/`](packages/api/) publishes the WritersBlock HTTP API that wraps `prompt-core` for server consumption.
+- [`packages/api/`](packages/api/) publishes the WritersBlock HTTP API that wraps `@writers-block/prompt-core` for server consumption.
 - [`types/`](types/) stores workspace-wide ambient type declarations for third-party packages that ship without typings.
 
 Additional foundational libraries belong under `libs/`, while user-facing packages (UI, API surfaces, tooling CLIs) should be added under `packages/` once they are scaffolded.
@@ -49,19 +49,19 @@ e invoked from the repository root:
 pnpm build
 
 # Re-run only the API build by scoping with a filter
-pnpm run build -- --filter=@writersblock/api
+pnpm run build -- --filter=@writers-block/api
 
 # Build and type-check any workspace with dependency orchestration handled by Turbo
-pnpm turbo run build -- --filter=ai-providers
-pnpm turbo run typecheck -- --filter=prompt-core
-pnpm turbo run build -- --filter=@writersblock/api
+pnpm turbo run build -- --filter=@writers-block/ai-providers
+pnpm turbo run typecheck -- --filter=@writers-block/prompt-core
+pnpm turbo run build -- --filter=@writers-block/api
 
 # Execute package tests with caching
 pnpm test
 
 # Target a single package's tests or lint step
-pnpm run test -- --filter=prompt-core
-pnpm run lint -- --filter=@writersblock/api
+pnpm run test -- --filter=@writers-block/prompt-core
+pnpm run lint -- --filter=@writers-block/api
 
 # Start the API dev server with dependency builds handled automatically
 pnpm dev:api
@@ -75,13 +75,13 @@ kspace.
 
 Large language model integrations live under [`libs/ai-core`](./libs/ai-core/) and [`libs/ai-providers`](./libs/ai-providers/):
 
-- `ai-core` defines the lightweight [`BaseModel`](./libs/ai-core/src/core.ts) contract plus middleware such as retries, logging, and JSON schema helpers.
-- `ai-providers` adapts vendor SDKs (OpenAI, Anthropic, and future providers) into `BaseModel` factories, registers them in a shared [`ModelRegistry`](./libs/ai-providers/src/registry.ts), and exposes a configurable [`ModelRouter`](./libs/ai-providers/src/router.ts).
+- `@writers-block/ai-core` defines the lightweight [`BaseModel`](./libs/ai-core/src/core.ts) contract plus middleware such as retries, logging, and JSON schema helpers.
+- `@writers-block/ai-providers` adapts vendor SDKs (OpenAI, Anthropic, and future providers) into `BaseModel` factories, registers them in a shared [`ModelRegistry`](./libs/ai-providers/src/registry.ts), and exposes a configurable [`ModelRouter`](./libs/ai-providers/src/router.ts).
 
 Every service should obtain models through the router so failover and observability policies stay consistent across the workspace:
 
 ```ts
-import { getModelFor } from 'ai-providers';
+import { getModelFor } from '@writers-block/ai-providers';
 
 const model = getModelFor('promptGen');
 const result = await model.call({ prompt: 'Draft a mystery writing prompt.' });
@@ -89,9 +89,9 @@ const result = await model.call({ prompt: 'Draft a mystery writing prompt.' });
 
 The default `promptGen` route uses a failover chain (`openai.gpt-4o-mini` then `anthropic.claude-3.5-sonnet-latest`) with shared retry and logging middleware. Override the defaults by calling `registerServiceRoute('promptGen', …)` at service start-up or by passing an explicit model key to `getModelFor`. Environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) configure the bundled adapters when custom clients are not supplied.
 
-## WritersBlock API (`@writersblock/api`)
+## WritersBlock API (`@writers-block/api`)
 
-The API wraps the `prompt-core` package so that future front-ends can request deterministic or random prompts over HTTP.
+The API wraps the `@writers-block/prompt-core` package so that future front-ends can request deterministic or random prompts over HTTP.
 
 ### Running the API locally
 
@@ -179,9 +179,9 @@ pnpm run generate:prompts -- --count 100 --format csv > prompts.csv
 pnpm run generate:prompts -- --mode cartesian
 ```
 
-## Prompt generator (`prompt-core`)
+## Prompt generator (`@writers-block/prompt-core`)
 
-The `prompt-core` package exposes a `render_prompt` helper that blends together a genre, plot point, and world setting into a short narrative-ready prompt. The generator:
+The `@writers-block/prompt-core` package exposes a `render_prompt` helper that blends together a genre, plot point, and world setting into a short narrative-ready prompt. The generator:
 
 - Selects one of three micro-templates to structure the prose (scene-first, character lens, or atmospheric shift).
 - Samples tone hints from the supplied `voiceHints`, `motifs`, `texture`, and `placeKeywords` arrays when available.
@@ -191,7 +191,7 @@ The `prompt-core` package exposes a `render_prompt` helper that blends together 
 ### Usage example
 
 ```ts
-import { render_prompt } from 'prompt-core';
+import { render_prompt } from '@writers-block/prompt-core';
 
 const prompt = render_prompt(
   {
@@ -223,8 +223,8 @@ const prompt = render_prompt(
 
 The helper returns a natural 2–4 sentence prompt ready to display or store.
 
-`prompt-core` now bundles the seed JSON catalogs inside its published artefact.
-The package’s Rollup build copies `data/presets/*.json` into `dist/presets/` so downstream consumers can load prompt catalogs without relying on repository-relative paths. Use `pnpm run build -- --filter=prompt-core` to regenerate the bundle when the catalog data changes.
+`@writers-block/prompt-core` now bundles the seed JSON catalogs inside its published artefact.
+The package’s Rollup build copies `data/presets/*.json` into `dist/presets/` so downstream consumers can load prompt catalogs without relying on repository-relative paths. Use `pnpm run build -- --filter=@writers-block/prompt-core` to regenerate the bundle when the catalog data changes.
 
 ## Prompt preset schema
 
