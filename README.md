@@ -14,26 +14,26 @@ Additional foundational libraries belong under `libs/`, while user-facing packag
 
 ## Getting started
 
-Install dependencies once at the root and use the npm scripts to work with the repository. The workspace targets **Node.js 22**
-—use an environment manager such as `nvm` or `fnm` to pin the runtime before installing dependencies. Each package bundles its
-TypeScript sources with Rollup so the published artefacts ship ready-to-consume ESM and declaration files:
+Install dependencies once at the root with **pnpm** and use the workspace scripts to work with the repository. The workspace targets **Node.js 22**—use an environment manager such as `nvm` or `fnm` to pin the runtime before installing dependencies. Each package bundles its TypeScript sources with Rollup so the published artefacts ship ready-to-consume ESM and declaration files:
 
 ```bash
 nvm use 22
-npm install
-npm run build      # Runs cached Rollup builds for every package via Turborepo
-npm test           # Executes each package's Vitest suite with caching
-npm run lint       # Runs ESLint in every workspace through Turborepo
-npm run format     # Applies Prettier formatting across the workspace
-npm run dev:api    # Builds dependencies, then starts the API through Turbo filters
-npm run changeset  # Record release notes for modified packages
+pnpm install
+pnpm build        # Runs cached builds for every package via Turborepo
+pnpm test         # Executes each package's Vitest suite with caching
+pnpm lint         # Runs ESLint in every workspace through Turborepo
+pnpm typecheck    # Performs TypeScript checks across all workspaces
+pnpm format       # Applies Prettier formatting across the workspace
+pnpm dev          # Fans out each package's dev script in parallel through Turbo
+pnpm dev:api      # Builds dependencies, then starts the API through Turbo filters
+pnpm changeset    # Record release notes for modified packages
 ```
 
-`npm run test:watch` proxies `--watch` to every package test runner for faster feedback during development.
+`pnpm test:watch` proxies `--watch` to every package test runner for faster feedback during development.
 
 ### Changeset workflow
 
-Every commit that touches a package under `packages/` or a shared library under `libs/` must include a matching changeset so release notes stay aligned with the workspace history. Use `npm run changeset` to scaffold the entry, select each affected package scope, and commit the generated markdown alongside your code. If a change spans multiple packages, include each scope in the same changeset so the release automation can determine version bumps correctly.
+Every commit that touches a package under `packages/` or a shared library under `libs/` must include a matching changeset so release notes stay aligned with the workspace history. Use `pnpm changeset` to scaffold the entry, select each affected package scope, and commit the generated markdown alongside your code. If a change spans multiple packages, include each scope in the same changeset so the release automation can determine version bumps correctly.
 
 ## Turborepo workflows
 
@@ -42,20 +42,20 @@ e invoked from the repository root:
 
 ```bash
 # Build everything once and populate the cache (Rollup bundles are emitted to dist/)
-npm run build
+pnpm build
 
 # Re-run only the API build by scoping with a filter
-npm run build -- --filter=@writersblock/api
+pnpm run build -- --filter=@writersblock/api
 
 # Execute package tests with caching
-npm test
+pnpm test
 
 # Target a single package's tests or lint step
-npm test -- --filter=prompt-core
-npm run lint -- --filter=@writersblock/api
+pnpm run test -- --filter=prompt-core
+pnpm run lint -- --filter=@writersblock/api
 
 # Start the API dev server with dependency builds handled automatically
-npm run dev:api
+pnpm dev:api
 ```
 
 Turborepo tracks the `dist/**` output from the Rollup builds so that subsequent runs can reuse cached artefacts whenever inputs
@@ -69,7 +69,7 @@ The API wraps the `prompt-core` package so that future front-ends can request de
 ### Running the API locally
 
 ```bash
-npm run dev:api
+pnpm dev:api
 # The server listens on http://localhost:4000 by default.
 ```
 
@@ -137,19 +137,19 @@ used.
 
 ### Generating review batches
 
-Use `npm run generate:prompts` to create large prompt samples for manual review or spreadsheet QA. The command
+Use `pnpm run generate:prompts` to create large prompt samples for manual review or spreadsheet QA. The command
 reads the JSON catalogs under `data/presets/`, generates prompts with deterministic seeds, and supports
 multiple output formats:
 
 ```bash
 # Generate 40 prompts with deterministic sampling and print a Markdown-friendly table
-npm run generate:prompts -- --count 40 --seed 123
+pnpm run generate:prompts -- --count 40 --seed 123
 
 # Export a CSV batch ready for spreadsheet review
-npm run generate:prompts -- --count 100 --format csv > prompts.csv
+pnpm run generate:prompts -- --count 100 --format csv > prompts.csv
 
 # Walk every combination of inputs exactly once
-npm run generate:prompts -- --mode cartesian
+pnpm run generate:prompts -- --mode cartesian
 ```
 
 ## Prompt generator (`prompt-core`)
@@ -197,7 +197,7 @@ const prompt = render_prompt(
 The helper returns a natural 2–4 sentence prompt ready to display or store.
 
 `prompt-core` now bundles the seed JSON catalogs inside its published artefact.
-The package’s Rollup build copies `data/presets/*.json` into `dist/presets/` so downstream consumers can load prompt catalogs without relying on repository-relative paths. Use `npm run build -- --filter=prompt-core` to regenerate the bundle when the catalog data changes.
+The package’s Rollup build copies `data/presets/*.json` into `dist/presets/` so downstream consumers can load prompt catalogs without relying on repository-relative paths. Use `pnpm run build -- --filter=prompt-core` to regenerate the bundle when the catalog data changes.
 
 ## Prompt preset schema
 
