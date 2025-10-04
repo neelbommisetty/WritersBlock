@@ -15,6 +15,6 @@
     "types": ["node"],
     "typeRoots": ["./types", "./node_modules/@types"]
   },
-  "include": ["packages/**/*", "libs/**/*", "data/**/*", "scripts/**/*", "types/**/*"],
+  "include": ["packages/**/*", "libs/**/*", "scripts/**/*", "types/**/*"],
   "exclude": ["node_modules", "dist"]
 }

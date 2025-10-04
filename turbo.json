@@ -5,8 +5,7 @@
     "pnpm-lock.yaml",
     "tsconfig.base.json",
     "eslint.config.js",
-    "vitest.config.ts",
-    "data/presets/**"
+    "vitest.config.ts"
   ],
   "tasks": {
     "build": {

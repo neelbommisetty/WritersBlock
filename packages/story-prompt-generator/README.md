@@ -1,6 +1,11 @@
 # @writers-block/story-prompt-generator
 
-Story-focused prompt generation utilities layered on top of the shared AI router and prompt-core catalogs.
+Unified story prompt generation utilities for WritersBlock. The package owns:
+
+- The AI-backed `generatePrompt` workflow used by hosted prompt generation.
+- The curated preset catalogs (genres, plot points, world settings).
+
+Everything needed to build AI-backed prompts and manage curated presets now lives in a single dependency.
 
 ## Installation
 
@@ -8,7 +13,7 @@ Story-focused prompt generation utilities layered on top of the shared AI router
 pnpm add @writers-block/story-prompt-generator
 ```
 
-## Usage
+## Quick start
 
 ```ts
 import {
@@ -40,7 +45,7 @@ const payload: PromptGenInputType = {
   },
 };
 
-// Validate locally if desired
+// Optional local validation before calling the AI router
 const validated = PromptGenInput.parse(payload);
 
 const result = await generatePrompt(validated, {
@@ -51,23 +56,32 @@ const result = await generatePrompt(validated, {
 console.log(result.title);
 ```
 
-## API
+## Preset catalogs
 
-### `generatePrompt(input, options?)`
+Preset data ships with the package and is accessible at runtime. Each accessor returns cloned objects so callers can safely mutate the results without affecting subsequent reads.
 
-Validates the provided payload, builds an instruction prompt, and invokes the shared AI router targeting the `promptGen` service.
+```ts
+import {
+  listGenres,
+  listPlotPoints,
+  listWorldSettings,
+  getPresetCatalogs,
+  findGenreById,
+} from '@writers-block/story-prompt-generator';
 
-- `input` — Any value accepted by `PromptGenInput`. Invalid payloads throw a Zod error.
-- `options.providerOverride` — Optional `ModelKey` to force a specific model.
-- `options.temperature` — Numeric override forwarded to the model call (falls back to the payload field when omitted).
-- `options.signal` — Optional `AbortSignal` propagated to the underlying SDK request.
+const genres = listGenres();
+const preset = findGenreById('fantasy');
+const allCatalogs = getPresetCatalogs();
+```
 
-Returns a promise resolving to `{ title, prompt, hint }` per the `PromptGenOutput` schema.
+All catalog data is validated with Zod during module initialisation. Invalid JSON throws on import, preventing partial builds.
 
-### Schemas and types
+### Types
 
-- `PromptGenInput` / `PromptGenInputType` — Validates the structured genre, plot point, and setting payload used to seed the generator.
-- `PromptGenOutput` / `PromptGenOutputType` — Guards the AI response shape and is reused during inference.
+Key exported types:
+
+- `Genre`, `PlotPoint`, `WorldSetting`, and `PromptCatalogs` describe preset structures.
+- `PromptGenInput`, `PromptGenInputType`, `PromptGenOutput`, and `PromptGenOutputType` back the AI router workflow.
 
 ## Testing
 

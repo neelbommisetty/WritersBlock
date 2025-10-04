@@ -3,21 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mockCallJson = vi.fn();
 const mockGetModelFor = vi.fn();
 
-vi.mock(
-  '@writers-block/ai-core',
-  () => ({
-    callJson: (...args: unknown[]) => mockCallJson(...args),
-  }),
-  { virtual: true },
-);
+vi.mock('@writers-block/ai-core', () => ({
+  callJson: (...args: unknown[]) => mockCallJson(...args),
+}));
 
-vi.mock(
-  '@writers-block/ai-providers',
-  () => ({
-    getModelFor: (...args: unknown[]) => mockGetModelFor(...args),
-  }),
-  { virtual: true },
-);
+vi.mock('@writers-block/ai-providers', () => ({
+  getModelFor: (...args: unknown[]) => mockGetModelFor(...args),
+}));
 
 describe('generatePrompt', () => {
   beforeEach(() => {
