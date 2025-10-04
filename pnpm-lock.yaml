@@ -163,6 +163,18 @@ importers:
         specifier: ^3.0.8
         version: 3.0.8
 
+  packages/story-prompt-generator:
+    dependencies:
+      '@writers-block/ai-core':
+        specifier: workspace:*
+        version: link:../../libs/ai-core
+      '@writers-block/ai-providers':
+        specifier: workspace:*
+        version: link:../../libs/ai-providers
+      zod:
+        specifier: ^3.23.8
+        version: 3.25.76
+
 packages:
 
   '@anthropic-ai/sdk@0.65.0':
