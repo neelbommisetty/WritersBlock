@@ -1,5 +1,5 @@
-import type { Genre, PlotPoint, WorldSetting, PromptCatalogs as CorePromptCatalogs } from 'prompt-core';
-import { getPromptCatalogs as getCoreCatalogs } from 'prompt-core';
+import type { Genre, PlotPoint, WorldSetting, PromptCatalogs as CorePromptCatalogs } from '@writers-block/prompt-core';
+import { getPromptCatalogs as getCoreCatalogs } from '@writers-block/prompt-core';
 
 export type PromptCatalogs = CorePromptCatalogs;
 

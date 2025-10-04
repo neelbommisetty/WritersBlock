@@ -1,4 +1,4 @@
-import type { BaseModel, ModelCapabilities } from 'ai-core';
+import type { BaseModel, ModelCapabilities } from '@writers-block/ai-core';
 
 /**
  * Enumeration of third-party providers that can supply large language models.

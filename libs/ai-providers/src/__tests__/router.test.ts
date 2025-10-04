@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('ai-core', async () => {
-  const actual = await import('../../../ai-core/src/index.ts');
+vi.mock('@writers-block/ai-core', async () => {
+  const actual = await vi.importActual<typeof import('@writers-block/ai-core')>(
+    '@writers-block/ai-core',
+  );
   return actual;
 });
 
-import type { BaseModel, ModelCallInput, ModelCallMode } from 'ai-core';
+import type { BaseModel, ModelCallInput, ModelCallMode } from '@writers-block/ai-core';
 
 import { ModelRouter } from '../router.js';
 import { ModelRegistry } from '../registry.js';
@@ -180,7 +182,7 @@ describe('ModelRouter', () => {
 
     registerStubModel(registry, 'openai.resilient', {
       name: 'resilient-model',
-      call: async (input) => call(),
+      call: async (input) => call(input),
     });
 
     router.registerServiceRoute('static', {

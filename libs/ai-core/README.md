@@ -1,4 +1,4 @@
-# ai-core
+# @writers-block/ai-core
 
 Shared contracts and helpers for integrating large language models (LLMs) into the WritersBlock workspace. The package keeps the
 LLM surface area lightweight so higher-level packages can bring their own model clients while still benefiting from consistent
@@ -13,7 +13,7 @@ At the heart of the library is the [`BaseModel`](./src/core.ts) interface. Every
 - `call(input)`: an async method that accepts a [`ModelCallInput`](./src/core.ts) and resolves to a [`ModelCallOutput`](./src/core.ts).
 
 ```ts
-import type { BaseModel, ModelCallInput, ModelCallOutput } from 'ai-core';
+import type { BaseModel, ModelCallInput, ModelCallOutput } from '@writers-block/ai-core';
 
 class MyModel implements BaseModel {
   readonly name = 'my-llm';
@@ -42,23 +42,23 @@ While the base contract only requires a `name`, supported `modes`, and a `call` 
 
 | Field | Purpose | Typical usage |
 | --- | --- | --- |
-| `supportsJson` | Indicates whether the provider can reliably honour JSON-structured prompts when the `"json"` mode is requested. | [`callJson`](./src/json.ts) validates this flag before attempting structured responses and the [`ai-providers`](../ai-providers/) router avoids routing JSON workloads to models that cannot satisfy them. |
-| `maxOutputTokens` | Approximate ceiling for generated tokens. | `ai-providers` trims per-call budgets when building SDK requests and the router can pick higher-capacity models for longer generations. |
+| `supportsJson` | Indicates whether the provider can reliably honour JSON-structured prompts when the `"json"` mode is requested. | [`callJson`](./src/json.ts) validates this flag before attempting structured responses and the [`@writers-block/ai-providers`](../ai-providers/) router avoids routing JSON workloads to models that cannot satisfy them. |
+| `maxOutputTokens` | Approximate ceiling for generated tokens. | `@writers-block/ai-providers` trims per-call budgets when building SDK requests and the router can pick higher-capacity models for longer generations. |
 | `contextWindow` | Combined prompt + output token limit. | Capability-based routing can filter for models that accommodate large prompt payloads. |
 | `costTier` | Relative operating cost label (for example `"economy"`, `"standard"`, `"premium"`). | The router sorts candidate models to keep failover chains cost-aware and services can expose tier selectors in configuration. |
 | `tags` | Arbitrary descriptors describing domain strengths, safety guarantees, or compliance regimes. | Filters can target specialised models (for example `tags` including `"long-form"` or `"safety-high"`). |
 
-Because these values flow through every `BaseModel`, higher-level tooling such as the `ai-providers` registry can combine metadata
+Because these values flow through every `BaseModel`, higher-level tooling such as the `@writers-block/ai-providers` registry can combine metadata
 from multiple models to calculate shared capabilities for round-robin or failover routes. Populate as many fields as possible so the
 wider workspace can make intelligent routing decisions without hardcoding provider-specific knowledge.
 
 ## Middleware pipeline
 
-`ai-core` supplies composable middleware to decorate model calls without changing their implementations. Use [`applyMiddleware`](./src/middleware.ts)
+`@writers-block/ai-core` supplies composable middleware to decorate model calls without changing their implementations. Use [`applyMiddleware`](./src/middleware.ts)
 with one or more middleware factories to produce a wrapped model that still conforms to `BaseModel`:
 
 ```ts
-import { applyMiddleware, withLogging, withRetry, withTimeout } from 'ai-core';
+import { applyMiddleware, withLogging, withRetry, withTimeout } from '@writers-block/ai-core';
 
 const modelWithGuards = applyMiddleware(
   myModel,
@@ -88,7 +88,7 @@ When an LLM can honour structured responses, [`callJson`](./src/json.ts) bridges
 4. Parses the text response as JSON and validates it against the original Zod schema. Validation errors bubble up, giving callers precise feedback.
 
 ```ts
-import { callJson } from 'ai-core';
+import { callJson } from '@writers-block/ai-core';
 import { z } from 'zod';
 
 const schema = z.object({ title: z.string(), beats: z.array(z.string()) });

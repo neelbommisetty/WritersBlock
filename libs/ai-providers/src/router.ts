@@ -1,5 +1,5 @@
-import type { BaseModel, LoggingOptions, ModelCallInput, ModelCallMode } from 'ai-core';
-import { applyMiddleware, withLogging, withRetry, type RetryOptions } from 'ai-core';
+import type { BaseModel, LoggingOptions, ModelCallInput, ModelCallMode } from '@writers-block/ai-core';
+import { applyMiddleware, withLogging, withRetry, type RetryOptions } from '@writers-block/ai-core';
 
 import { modelRegistry, type ModelRegistry } from './registry.js';
 import { CostTier, type ModelKey, type ModelMetadata } from './types.js';
