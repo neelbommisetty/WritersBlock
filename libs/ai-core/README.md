@@ -9,7 +9,12 @@ error handling and JSON tooling.
 At the heart of the library is the [`BaseModel`](./src/core.ts) interface. Every concrete model adapter must expose:
 
 - `name`: a human-friendly identifier used for logging and error messages.
-- `caps`: a [`ModelCapabilities`](./src/core.ts) object that lists the supported call `modes` (currently `"text"` or `"json"`).
+- `caps`: a [`ModelCapabilities`](./src/core.ts) object that lists the supported call `modes` (currently `"text"` or `"json"`). The capabilities bag also carries optional metadata so callers can make smarter routing decisions:
+  - `supportsJson` – hints whether the provider has reliable JSON tooling (in addition to declaring the `"json"` mode).
+  - `maxOutputTokens` – the rough upper bound of tokens a single completion can emit.
+  - `contextWindow` – the total token window the model accepts (prompt + output).
+  - `costTier` – a free-form label describing the relative operating cost (e.g. `"economy"`, `"standard"`, `"premium"`).
+  - `tags` – arbitrary descriptors such as domain strengths or safety guarantees.
 - `call(input)`: an async method that accepts a [`ModelCallInput`](./src/core.ts) and resolves to a [`ModelCallOutput`](./src/core.ts).
 
 ```ts

@@ -19,11 +19,21 @@ const createModel = (
   callImpl: CallImplementation,
   overrides?: Partial<BaseModel>
 ): BaseModel => {
-  const call = vi.isMockFunction(callImpl) ? callImpl : vi.fn(callImpl);
+  const call: BaseModel['call'] = vi.isMockFunction(callImpl)
+    ? async (input) => callImpl(input)
+    : vi.fn(async (input: ModelCallInput) => callImpl(input));
 
   return {
     name: overrides?.name ?? 'test-model',
-    caps: overrides?.caps ?? { modes: ['text', 'json'] },
+    caps:
+      overrides?.caps ?? {
+        modes: ['text', 'json'],
+        supportsJson: true,
+        maxOutputTokens: 4_096,
+        contextWindow: 8_192,
+        costTier: 'standard',
+        tags: ['general-purpose'],
+      },
     call,
   };
 };
@@ -58,6 +68,23 @@ describe('applyMiddleware', () => {
       'first:after',
     ]);
     expect(baseCall).toHaveBeenCalledTimes(1);
+  });
+
+  it('retains capability metadata on wrapped models', () => {
+    const caps = {
+      modes: ['text'] as const,
+      supportsJson: false,
+      maxOutputTokens: 2_048,
+      contextWindow: 4_096,
+      costTier: 'economy',
+      tags: ['fallback', 'narration'] as const,
+    } satisfies BaseModel['caps'];
+
+    const baseCall = vi.fn<CallImplementation>(async () => ({ text: 'meta' }));
+    const model = createModel(baseCall, { caps });
+    const wrapped = applyMiddleware(model, withLogging());
+
+    expect(wrapped.caps).toEqual(caps);
   });
 });
 
