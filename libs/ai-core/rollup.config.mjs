@@ -5,11 +5,9 @@ import { builtinModules } from 'node:module';
 import commonjs from '@rollup/plugin-commonjs';
 import nodeResolve from '@rollup/plugin-node-resolve';
 import typescript from '@rollup/plugin-typescript';
-import copy from 'rollup-plugin-copy';
 import dts from 'rollup-plugin-dts';
 
 const packageDir = path.dirname(fileURLToPath(import.meta.url));
-const rootDir = path.resolve(packageDir, '..', '..');
 
 const external = (id) => {
   if (builtinModules.includes(id)) {
@@ -43,15 +41,6 @@ const jsConfig = {
         declarationMap: false,
         composite: false,
       },
-    }),
-    copy({
-      targets: [
-        {
-          src: path.join(rootDir, 'data/presets/*.json'),
-          dest: path.join(packageDir, 'dist/presets'),
-        },
-      ],
-      hook: 'writeBundle',
     }),
   ],
 };

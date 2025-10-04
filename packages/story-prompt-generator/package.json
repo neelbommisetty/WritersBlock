@@ -26,9 +26,8 @@
     }
   },
   "dependencies": {
-    "zod": "^3.23.8",
     "@writers-block/ai-core": "workspace:*",
-    "@writers-block/ai-providers": "workspace:*"
-  },
-  "devDependencies": {}
+    "@writers-block/ai-providers": "workspace:*",
+    "zod": "^3.23.8"
+  }
 }
