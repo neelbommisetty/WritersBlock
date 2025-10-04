@@ -31,6 +31,10 @@ npm run changeset  # Record release notes for modified packages
 
 `npm run test:watch` proxies `--watch` to every package test runner for faster feedback during development.
 
+### Changeset workflow
+
+Every commit that touches a package under `packages/` or a shared library under `libs/` must include a matching changeset so release notes stay aligned with the workspace history. Use `npm run changeset` to scaffold the entry, select each affected package scope, and commit the generated markdown alongside your code. If a change spans multiple packages, include each scope in the same changeset so the release automation can determine version bumps correctly.
+
 ## Turborepo workflows
 
 The workspace uses [Turborepo](https://turbo.build/) to coordinate package scripts and share build caches. Common commands can b
