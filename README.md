@@ -5,11 +5,12 @@ WritersBlock is a multi-package workspace focused on rebuilding the prompt gener
 ## Project structure
 
 - [`package.json`](./package.json) configures a Node.js + TypeScript workspace with shared tooling (TypeScript, ESLint, Prettier, Vitest).
+- [`libs/ai-core/`](libs/ai-core/) houses shared AI schema utilities and supporting build tooling.
 - [`packages/prompt-core/`](packages/prompt-core/) contains the reusable `render_prompt` engine and its unit tests.
 - [`data/presets/`](data/presets/) stores the seed catalogs that drive the generator, split into `genres.json`, `plot-points.json`, and `world-settings.json`.
 - [`packages/api/`](packages/api/) publishes the WritersBlock HTTP API that wraps `prompt-core` for server consumption.
 
-Additional packages (UI, tooling, etc.) can be added under `packages/` once they are scaffolded.
+Additional foundational libraries belong under `libs/`, while user-facing packages (UI, API surfaces, tooling CLIs) should be added under `packages/` once they are scaffolded.
 
 ## Getting started
 

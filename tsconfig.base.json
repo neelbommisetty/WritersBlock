@@ -13,6 +13,6 @@
     "sourceMap": true,
     "types": ["node"]
   },
-  "include": ["packages/**/*", "data/**/*", "scripts/**/*"],
+  "include": ["packages/**/*", "libs/**/*", "data/**/*", "scripts/**/*"],
   "exclude": ["node_modules", "dist"]
 }
