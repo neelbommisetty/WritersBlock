@@ -20,7 +20,8 @@
 - Document any schema updates in the README with usage notes.
 
 ## Tooling & quality
-- Use `npm` scripts to orchestrate builds and tests.
+- Use `pnpm` workspace scripts to orchestrate builds and tests.
+- After installing dependencies, run a full `pnpm build` from the repository root to ensure every package has emitted its artefacts before working within a sub-package.
 - Configure ESLint + Prettier with default TypeScript presets once tooling is added.
 - Add Vitest or Jest coverage for the core prompt generator before expanding features.
 - Record user-facing changes with a changeset entry in `.changeset/`.
