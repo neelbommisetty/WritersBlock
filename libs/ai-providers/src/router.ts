@@ -298,9 +298,8 @@ export class ModelRouter {
         let lastError: unknown;
         for (const key of route.models) {
           try {
-            const model = this.registry.create(key);
-            const wrapped = this.applyRouteMiddleware(model, route);
-            return await wrapped.call(input);
+            const model = this.instantiateModel(key, route);
+            return await model.call(input);
           } catch (error) {
             lastError = error;
             continue;
@@ -310,8 +309,7 @@ export class ModelRouter {
         throw lastError ?? new Error(`All models failed for service "${serviceName}".`);
       },
     };
-
-    return this.applyRouteMiddleware(base, route);
+    return base;
   }
 
   private createRoundRobinModel(
@@ -329,13 +327,11 @@ export class ModelRouter {
         const nextIndex = (currentIndex + 1) % route.models.length;
         this.roundRobinState.set(serviceName, nextIndex);
         const key = route.models[currentIndex];
-        const model = this.registry.create(key);
-        const wrapped = this.applyRouteMiddleware(model, route);
-        return wrapped.call(input);
+        const model = this.instantiateModel(key, route);
+        return model.call(input);
       },
     };
-
-    return this.applyRouteMiddleware(base, route);
+    return base;
   }
 
   private createCapabilityModel(
