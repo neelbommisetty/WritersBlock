@@ -62,6 +62,23 @@ const ensureOpenAIClient = (
   });
 };
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+const readOutputText = (value: unknown): string | undefined => {
+  if (!isObject(value)) {
+    return undefined;
+  }
+
+  const type = typeof value.type === 'string' ? value.type : undefined;
+  if (type !== 'output_text') {
+    return undefined;
+  }
+
+  const textValue = value.text;
+  return typeof textValue === 'string' ? textValue : undefined;
+};
+
 const extractResponseText = (response: Response): string => {
   const directText = response.output_text;
 
@@ -72,14 +89,20 @@ const extractResponseText = (response: Response): string => {
   const textChunks: string[] = [];
 
   for (const item of response.output ?? []) {
+    if (!isObject(item)) {
+      continue;
+    }
+
     if (item.type === 'message') {
-      for (const content of item.content ?? []) {
-        if (content.type === 'output_text' && typeof content.text === 'string') {
-          textChunks.push(content.text);
+      const contentEntries = Array.isArray(item.content) ? item.content : [];
+      for (const content of contentEntries) {
+        const text = readOutputText(content);
+        if (typeof text === 'string') {
+          textChunks.push(text);
         }
       }
-    } else if (item.type === 'output_text' && 'text' in item) {
-      const text = (item as { text?: string }).text;
+    } else {
+      const text = readOutputText(item);
       if (typeof text === 'string') {
         textChunks.push(text);
       }

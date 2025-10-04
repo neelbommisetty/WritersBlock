@@ -4,6 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "esModuleInterop": true,
+    "baseUrl": ".",
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
     "strict": true,
@@ -11,8 +12,9 @@
     "outDir": "dist",
     "resolveJsonModule": true,
     "sourceMap": true,
-    "types": ["node"]
+    "types": ["node"],
+    "typeRoots": ["./types", "./node_modules/@types"]
   },
-  "include": ["packages/**/*", "libs/**/*", "data/**/*", "scripts/**/*"],
+  "include": ["packages/**/*", "libs/**/*", "data/**/*", "scripts/**/*", "types/**/*"],
   "exclude": ["node_modules", "dist"]
 }

@@ -60,7 +60,7 @@
       "outputs": []
     },
     "typecheck": {
-      "dependsOn": ["^typecheck"],
+      "dependsOn": ["^build", "^typecheck"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "src/**",

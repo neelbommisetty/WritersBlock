@@ -6,5 +6,10 @@
     "composite": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src/**/*"]
+  "include": ["src/**/*"],
+  "references": [
+    { "path": "../prompt-core" },
+    { "path": "../../libs/ai-core" },
+    { "path": "../../libs/ai-providers" }
+  ]
 }
