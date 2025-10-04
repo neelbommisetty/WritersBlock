@@ -7,6 +7,8 @@
 
 ## Project layout conventions
 - Place shared prompt logic in `packages/prompt-core/`.
+- House low-level or shared core libraries under `libs/` (e.g., `libs/ai-core/`).
+- Reserve `packages/` for user-facing modules (APIs, CLIs, UI packages).
 - The HTTP API is published from `packages/api/` and exposes REST endpoints that wrap the core generator.
 - The front-end UI should live in `apps/web/` and consume the API.
 - Store prompt seed data under `data/presets/` with one JSON file per catalog (e.g., `genres.json`, `plot-points.json`, `world-settings.json`).
