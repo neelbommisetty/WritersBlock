@@ -9,12 +9,7 @@ error handling and JSON tooling.
 At the heart of the library is the [`BaseModel`](./src/core.ts) interface. Every concrete model adapter must expose:
 
 - `name`: a human-friendly identifier used for logging and error messages.
-- `caps`: a [`ModelCapabilities`](./src/core.ts) object that lists the supported call `modes` (currently `"text"` or `"json"`). The capabilities bag also carries optional metadata so callers can make smarter routing decisions:
-  - `supportsJson` – hints whether the provider has reliable JSON tooling (in addition to declaring the `"json"` mode).
-  - `maxOutputTokens` – the rough upper bound of tokens a single completion can emit.
-  - `contextWindow` – the total token window the model accepts (prompt + output).
-  - `costTier` – a free-form label describing the relative operating cost (e.g. `"economy"`, `"standard"`, `"premium"`).
-  - `tags` – arbitrary descriptors such as domain strengths or safety guarantees.
+- `caps`: a [`ModelCapabilities`](./src/core.ts) object that lists the supported call `modes` (currently `"text"` or `"json"`). The capabilities bag also carries optional metadata so callers can make smarter routing decisions.
 - `call(input)`: an async method that accepts a [`ModelCallInput`](./src/core.ts) and resolves to a [`ModelCallOutput`](./src/core.ts).
 
 ```ts
@@ -39,6 +34,23 @@ class MyModel implements BaseModel {
 
 Adapters can ignore unsupported modes by omitting them from `caps.modes`. Higher-level helpers such as `callJson` (documented below)
 will guard against invoking a model in an unsupported mode.
+
+### Capability metadata reference
+
+While the base contract only requires a `name`, supported `modes`, and a `call` implementation, the optional metadata fields on
+[`ModelCapabilities`](./src/core.ts) help downstream packages compose richer behaviours:
+
+| Field | Purpose | Typical usage |
+| --- | --- | --- |
+| `supportsJson` | Indicates whether the provider can reliably honour JSON-structured prompts when the `"json"` mode is requested. | [`callJson`](./src/json.ts) validates this flag before attempting structured responses and the [`ai-providers`](../ai-providers/) router avoids routing JSON workloads to models that cannot satisfy them. |
+| `maxOutputTokens` | Approximate ceiling for generated tokens. | `ai-providers` trims per-call budgets when building SDK requests and the router can pick higher-capacity models for longer generations. |
+| `contextWindow` | Combined prompt + output token limit. | Capability-based routing can filter for models that accommodate large prompt payloads. |
+| `costTier` | Relative operating cost label (for example `"economy"`, `"standard"`, `"premium"`). | The router sorts candidate models to keep failover chains cost-aware and services can expose tier selectors in configuration. |
+| `tags` | Arbitrary descriptors describing domain strengths, safety guarantees, or compliance regimes. | Filters can target specialised models (for example `tags` including `"long-form"` or `"safety-high"`). |
+
+Because these values flow through every `BaseModel`, higher-level tooling such as the `ai-providers` registry can combine metadata
+from multiple models to calculate shared capabilities for round-robin or failover routes. Populate as many fields as possible so the
+wider workspace can make intelligent routing decisions without hardcoding provider-specific knowledge.
 
 ## Middleware pipeline
 

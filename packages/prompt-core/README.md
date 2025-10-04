@@ -6,7 +6,8 @@ text-templating and lexical polishing utilities. It is intentionally framework-a
 can be consumed from CLI scripts, HTTP APIs, or browser apps.
 
 > Looking to integrate an LLM or enforce structured responses? See [`libs/ai-core`](../../libs/ai-core/) for the shared model
-> contract and middleware. `prompt-core` now focuses solely on prompt construction.
+> contract and middleware, and [`libs/ai-providers`](../../libs/ai-providers/) for the provider adapters and router that return
+> ready-to-use models. `prompt-core` now focuses solely on prompt construction.
 
 ## Installation
 
