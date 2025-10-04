@@ -1,26 +1,129 @@
 # ai-providers
 
-Foundational provider adapters for the WritersBlock workspace. The package focuses on bridging vendor SDKs (OpenAI, Anthropic,
-and future providers) to the lightweight contracts defined in [`ai-core`](../ai-core/README.md). All helpers are intentionally
-minimal so downstream packages can extend behaviour without inheriting runtime coupling to a specific provider.
+Foundational provider adapters and routing utilities for the WritersBlock workspace. The
+package bridges vendor SDKs (OpenAI, Anthropic, and future providers) to the lightweight
+contracts defined in [`ai-core`](../ai-core/README.md) so every service can work with
+`BaseModel` instances instead of bespoke client wrappers.
 
-## Goals
+## Purpose
 
-- Normalise SDK configuration (API keys, base URLs, custom HTTP clients) into predictable factory options.
-- Produce `BaseModel` instances from `ai-core` so higher-level packages can work with a consistent interface.
-- Centralise common provider concerns such as request retries, telemetry hooks, or safety filters.
+- Normalise SDK configuration (API keys, base URLs, retry policies) into predictable factory
+  options.
+- Publish metadata-rich `ModelDefinition` entries that describe each model's capabilities and
+  cost tier.
+- Provide a shared registry and router so higher-level packages can declare their model needs
+  without hardcoding provider-specific logic.
 
-The current implementation only ships scaffolding so new adapters can be filled in incrementally. Factories return descriptive
-errors until real integrations are added, keeping the package buildable and testable while feature work is in progress.
+## Environment configuration
 
-## Usage outline
+The adapter factories load credentials from environment variables when explicit options are not
+provided:
+
+- `OPENAI_API_KEY` – required for the OpenAI adapters unless a pre-configured `OpenAI` client is
+  supplied.
+- `ANTHROPIC_API_KEY` – required for the Anthropic adapters unless a pre-configured `Anthropic`
+  client is supplied.
+
+You can override credentials or inject mocked clients during tests by passing `apiKey` or
+`client` through the factory options.
+
+## Adapter factories
+
+Every provider exposes a `create<Model>Model` helper that returns a concrete `BaseModel` ready to
+call:
 
 ```ts
-import { createOpenAIProvider, registerProvider } from 'ai-providers';
+import { createOpenAIModel, createAnthropicModel } from 'ai-providers';
 
-const provider = createOpenAIProvider({ apiKey: process.env.OPENAI_API_KEY! });
-registerProvider(provider);
+const textModel = createOpenAIModel('gpt-4o-mini');
+const jsonModel = createAnthropicModel('claude-3-5-sonnet-latest', { supportsJson: true });
 ```
 
-Adapters should be lightweight wrappers that construct a `BaseModel` while delegating shared middleware, retries, or logging to
-`ai-core` utilities.
+Factory arguments accept optional overrides to tune metadata (context window, `costTier`,
+`tags`, supported modes) and to supply custom SDK clients or options. Each adapter validates the
+requested mode before issuing SDK calls and converts response payloads back into the
+`ModelCallOutput` shape from `ai-core`.
+
+## Model registry
+
+`ai-providers` exports a `ModelRegistry` singleton (`modelRegistry`) that stores
+`ModelDefinition` entries. Definitions bundle a factory with metadata describing the model key,
+label, provider, capability fields, and release stage. Helper functions register a curated set of
+defaults when the module loads:
+
+- `registerDefaultOpenAIModels()` adds GPT-4.1 Mini, GPT-4o Mini, and GPT-4o definitions.
+- `registerDefaultAnthropicModels()` adds the Claude 3.5 Sonnet definition.
+
+You can register custom models at start-up:
+
+```ts
+import { CostTier, ProviderId, createOpenAIModel, modelRegistry } from 'ai-providers';
+
+modelRegistry.register({
+  create: (options) =>
+    createOpenAIModel(
+      'gpt-4o',
+      { costTier: CostTier.Premium, supportsJson: true },
+      options,
+    ),
+  metadata: {
+    key: 'openai.gpt-4o-custom',
+    providerId: ProviderId.OpenAI,
+    label: 'OpenAI GPT-4o (custom limits)',
+    modes: ['text', 'json'],
+    supportsJson: true,
+    costTier: CostTier.Premium,
+  },
+});
+```
+
+Registry lookups return either metadata (`getMetadata`, `listMetadata`) or fully-instantiated
+models via `create` so downstream packages can bind routes without needing to know how the model
+is constructed.
+
+## Routing models
+
+The [`ModelRouter`](./src/router.ts) consumes the registry and exposes
+`registerServiceRoute(serviceName, config)` plus `getModelFor(serviceName, overrideKey?)`. Route
+configs determine how a service should select a model at call time:
+
+- `static` – always resolve the same model key.
+- `failover` – try models in order until one succeeds, deriving shared capability metadata (token
+  limits, supported modes) for the virtual route.
+- `round_robin` – cycle through a list of model keys for load distribution.
+- `capability` – filter the registry by metadata and pick the cheapest (by `costTier`) matching
+  model, optionally narrowing the candidate set first.
+
+Middleware options (`retry`, `logging`) apply `ai-core`'s `withRetry` and `withLogging` wrappers to
+whatever concrete model the router returns.
+
+```ts
+import { CostTier, getModelFor, registerServiceRoute } from 'ai-providers';
+
+registerServiceRoute('storyGenerator', {
+  strategy: 'capability',
+  filter: (meta) =>
+    meta.supportsJson === true &&
+    (meta.costTier === CostTier.Economy || meta.costTier === CostTier.Standard),
+  logging: { service: 'story-generator' },
+});
+
+const model = getModelFor('storyGenerator');
+const response = await model.call({ prompt: 'Generate a JSON outline…', mode: 'json' });
+```
+
+## Default `promptGen` route
+
+At module load, the router seeds a `promptGen` route with a failover strategy pointing at the
+OpenAI `gpt-4o-mini` model first and Claude 3.5 Sonnet as a backup. Services that only need the
+workspace defaults can simply call:
+
+```ts
+import { getModelFor } from 'ai-providers';
+
+const model = getModelFor('promptGen');
+```
+
+Override the behaviour by registering your own route during service start-up (call
+`registerServiceRoute('promptGen', …)` before the first lookup) or by passing an override model key
+into `getModelFor('promptGen', 'openai.gpt-4o')` when executing a request.

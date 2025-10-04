@@ -6,6 +6,7 @@ WritersBlock is a multi-package workspace focused on rebuilding the prompt gener
 
 - [`package.json`](./package.json) configures a Node.js + TypeScript workspace with shared tooling (TypeScript, ESLint, Prettier, Vitest).
 - [`libs/ai-core/`](libs/ai-core/) defines the shared LLM contract, middleware wrappers, and JSON validation helpers.
+- [`libs/ai-providers/`](libs/ai-providers/) hosts vendor adapters, the shared model registry, and routing utilities that produce ready-to-call `BaseModel` instances.
 - [`packages/prompt-core/`](packages/prompt-core/) contains the reusable `render_prompt` engine and its unit tests.
 - [`data/presets/`](data/presets/) stores the seed catalogs that drive the generator, split into `genres.json`, `plot-points.json`, and `world-settings.json`.
 - [`packages/api/`](packages/api/) publishes the WritersBlock HTTP API that wraps `prompt-core` for server consumption.
@@ -69,6 +70,24 @@ pnpm dev:api
 Turborepo tracks the `dist/**` output from the Rollup builds so that subsequent runs can reuse cached artefacts whenever inputs
 haven't changed. Filter flags are especially helpful for iterating on one package without re-running scripts for the entire wor
 kspace.
+
+## Model providers and routing
+
+Large language model integrations live under [`libs/ai-core`](./libs/ai-core/) and [`libs/ai-providers`](./libs/ai-providers/):
+
+- `ai-core` defines the lightweight [`BaseModel`](./libs/ai-core/src/core.ts) contract plus middleware such as retries, logging, and JSON schema helpers.
+- `ai-providers` adapts vendor SDKs (OpenAI, Anthropic, and future providers) into `BaseModel` factories, registers them in a shared [`ModelRegistry`](./libs/ai-providers/src/registry.ts), and exposes a configurable [`ModelRouter`](./libs/ai-providers/src/router.ts).
+
+Every service should obtain models through the router so failover and observability policies stay consistent across the workspace:
+
+```ts
+import { getModelFor } from 'ai-providers';
+
+const model = getModelFor('promptGen');
+const result = await model.call({ prompt: 'Draft a mystery writing prompt.' });
+```
+
+The default `promptGen` route uses a failover chain (`openai.gpt-4o-mini` then `anthropic.claude-3.5-sonnet-latest`) with shared retry and logging middleware. Override the defaults by calling `registerServiceRoute('promptGen', …)` at service start-up or by passing an explicit model key to `getModelFor`. Environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) configure the bundled adapters when custom clients are not supplied.
 
 ## WritersBlock API (`@writersblock/api`)
 
