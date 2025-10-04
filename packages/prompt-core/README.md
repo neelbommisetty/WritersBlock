@@ -10,12 +10,12 @@ can be consumed from CLI scripts, HTTP APIs, or browser apps.
 
 ## Installation
 
-The package is published as part of the WritersBlock monorepo and exposed through npm
+The package is published as part of the WritersBlock monorepo and exposed through pnpm
 workspaces.
 
 ```bash
 # from the repository root
-npm install
+pnpm install
 ```
 
 When consumed from another workspace package:
@@ -137,8 +137,8 @@ fields unlocks the richest output:
 ## Building & testing
 
 ```bash
-npm run build
-npm test
+pnpm build
+pnpm test
 ```
 
 The build drives a Rollup pipeline that bundles the TypeScript entry point, emits `dist/index.js`

@@ -13,11 +13,12 @@
   ],
   "scripts": {
     "dev": "ts-node --esm src/server.ts",
-    "build": "tsc --noEmit -p tsconfig.build.json && rollup -c",
+    "build": "pnpm run typecheck && rollup -c",
     "start": "node dist/server.js",
     "lint": "eslint \"src/**/*.{ts}\" --max-warnings=0",
     "test": "vitest run --config vitest.config.ts",
-    "test:watch": "vitest --config vitest.config.ts --watch"
+    "test:watch": "vitest --config vitest.config.ts --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.build.json"
   },
   "exports": {
     ".": {
