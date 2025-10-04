@@ -1,5 +1,9 @@
-import type OpenAI from 'openai';
-import type { BaseModel } from 'ai-core';
+import OpenAI, { type ClientOptions } from 'openai';
+import type {
+  Response,
+  ResponseCreateParamsNonStreaming,
+} from 'openai/resources/responses/responses';
+import type { BaseModel, ModelCallMode } from 'ai-core';
 
 import {
   CostTier,
@@ -8,28 +12,241 @@ import {
   type ModelFactoryOptions,
   ProviderId,
 } from '../types.js';
+import { modelRegistry, type ModelRegistry } from '../registry.js';
 
-export interface OpenAIModelFactoryOptions extends ModelFactoryOptions {
-  apiKey?: string;
-  client?: OpenAI;
-  clientOptions?: Record<string, unknown>;
+const DEFAULT_OPENAI_MODES: readonly ModelCallMode[] = ['text', 'json'];
+const DEFAULT_JSON_SCHEMA_NAME = 'response';
+
+export interface OpenAIModelOverrides {
+  readonly maxOutputTokens?: number;
+  readonly contextWindow?: number;
+  readonly costTier?: CostTier;
+  readonly tags?: readonly string[];
+  readonly modes?: readonly ModelCallMode[];
+  readonly supportsJson?: boolean;
+  readonly name?: string;
 }
 
-export const createOpenAIModel = (_options?: OpenAIModelFactoryOptions): BaseModel => {
-  throw new Error('OpenAI provider is not implemented yet.');
+export interface OpenAIModelFactoryOptions extends ModelFactoryOptions {
+  readonly apiKey?: string;
+  readonly client?: OpenAI;
+  readonly clientOptions?: ClientOptions;
+}
+
+export interface OpenAIModelDefinitionConfig extends OpenAIModelOverrides {
+  readonly key: `${ProviderId.OpenAI}.${string}`;
+  readonly modelId: string;
+  readonly label: string;
+  readonly description?: string;
+  readonly releaseStage?: 'experimental' | 'beta' | 'ga';
+}
+
+const ensureOpenAIClient = (
+  options?: OpenAIModelFactoryOptions,
+): OpenAI => {
+  if (options?.client) {
+    return options.client;
+  }
+
+  const apiKey = options?.apiKey ?? process.env.OPENAI_API_KEY;
+
+  if (!apiKey) {
+    throw new Error(
+      'OpenAI API key is not configured. Set the OPENAI_API_KEY environment variable to continue.',
+    );
+  }
+
+  return new OpenAI({
+    ...options?.clientOptions,
+    apiKey,
+  });
 };
 
-export const openAIPlaceholderModel: ModelDefinition = {
-  create: createOpenAIModel as ModelFactory,
-  metadata: {
-    key: 'openai.placeholder',
-    providerId: ProviderId.OpenAI,
-    label: 'OpenAI Placeholder',
-    description: 'Placeholder definition until concrete OpenAI models are implemented.',
-    modelId: 'placeholder',
-    modes: ['text'] as const,
-    supportsJson: false,
-    costTier: CostTier.Standard,
-    tags: ['placeholder'] as const,
-  },
+const extractResponseText = (response: Response): string => {
+  const directText = response.output_text;
+
+  if (typeof directText === 'string' && directText.length > 0) {
+    return directText;
+  }
+
+  const textChunks: string[] = [];
+
+  for (const item of response.output ?? []) {
+    if (item.type === 'message') {
+      for (const content of item.content ?? []) {
+        if (content.type === 'output_text' && typeof content.text === 'string') {
+          textChunks.push(content.text);
+        }
+      }
+    } else if (item.type === 'output_text' && 'text' in item) {
+      const text = (item as { text?: string }).text;
+      if (typeof text === 'string') {
+        textChunks.push(text);
+      }
+    }
+  }
+
+  if (textChunks.length === 0) {
+    throw new Error('OpenAI response did not include text content.');
+  }
+
+  return textChunks.join('');
 };
+
+export const createOpenAIModel = (
+  model: string,
+  overrides: OpenAIModelOverrides = {},
+  options?: OpenAIModelFactoryOptions,
+): BaseModel => {
+  const client = ensureOpenAIClient(options);
+  const resolvedModes = (overrides.modes ?? DEFAULT_OPENAI_MODES) as readonly ModelCallMode[];
+  const supportsJson = overrides.supportsJson ?? resolvedModes.includes('json');
+  const resolvedTags = overrides.tags ? [...overrides.tags] : undefined;
+  const maxOutputTokens = overrides.maxOutputTokens;
+
+  return {
+    name: overrides.name ?? model,
+    caps: {
+      modes: resolvedModes,
+      supportsJson,
+      maxOutputTokens,
+      contextWindow: overrides.contextWindow,
+      costTier: overrides.costTier,
+      tags: resolvedTags,
+    },
+    async call(input) {
+      const mode: ModelCallMode = input.mode ?? 'text';
+
+      if (!resolvedModes.includes(mode)) {
+        throw new Error(
+          `Mode "${mode}" is not supported by OpenAI model "${model}". Supported modes: ${resolvedModes.join(', ')}.`,
+        );
+      }
+
+      if (mode === 'json' && !supportsJson) {
+        throw new Error(`OpenAI model "${model}" is not configured to support JSON responses.`);
+      }
+
+      const request: ResponseCreateParamsNonStreaming = {
+        model,
+        input: input.prompt,
+      };
+
+      if (maxOutputTokens !== undefined) {
+        request.max_output_tokens = maxOutputTokens;
+      }
+
+      if (mode === 'json') {
+        const schema = (input.jsonSchema ?? { type: 'object' }) as Record<string, unknown>;
+        request.text = {
+          format: {
+            type: 'json_schema',
+            name: DEFAULT_JSON_SCHEMA_NAME,
+            schema,
+          },
+        };
+      }
+
+      const response = await client.responses.create(
+        request,
+        input.signal ? { signal: input.signal } : undefined,
+      );
+
+      const text = extractResponseText(response);
+
+      return { text };
+    },
+  };
+};
+
+const createOpenAIModelDefinition = (
+  config: OpenAIModelDefinitionConfig,
+): ModelDefinition => {
+  const resolvedModes = (config.modes ?? DEFAULT_OPENAI_MODES) as readonly ModelCallMode[];
+  const supportsJson = config.supportsJson ?? resolvedModes.includes('json');
+  const resolvedTags = config.tags ? [...config.tags] : undefined;
+
+  return {
+    metadata: {
+      key: config.key,
+      providerId: ProviderId.OpenAI,
+      label: config.label,
+      description: config.description,
+      modelId: config.modelId,
+      releaseStage: config.releaseStage,
+      modes: resolvedModes,
+      supportsJson,
+      maxOutputTokens: config.maxOutputTokens,
+      contextWindow: config.contextWindow,
+      costTier: config.costTier,
+      tags: resolvedTags,
+    },
+    create: ((options?: OpenAIModelFactoryOptions) =>
+      createOpenAIModel(
+        config.modelId,
+        {
+          maxOutputTokens: config.maxOutputTokens,
+          contextWindow: config.contextWindow,
+          costTier: config.costTier,
+          tags: resolvedTags,
+          modes: resolvedModes,
+          supportsJson,
+          name: config.label,
+        },
+        options,
+      )) as ModelFactory,
+  };
+};
+
+const DEFAULT_OPENAI_MODEL_CONFIGS: readonly OpenAIModelDefinitionConfig[] = [
+  {
+    key: 'openai.gpt-4.1-mini',
+    modelId: 'gpt-4.1-mini',
+    label: 'OpenAI GPT-4.1 Mini',
+    description: 'Fast, cost-efficient GPT-4.1 family model suitable for iterative prompt work.',
+    releaseStage: 'beta',
+    maxOutputTokens: 16384,
+    contextWindow: 128000,
+    costTier: CostTier.Economy,
+    tags: ['gpt-4.1', 'mini', 'responses'],
+  },
+  {
+    key: 'openai.gpt-4o-mini',
+    modelId: 'gpt-4o-mini',
+    label: 'OpenAI GPT-4o Mini',
+    description: 'Lightweight GPT-4o variant optimised for speed and structured outputs.',
+    releaseStage: 'beta',
+    maxOutputTokens: 16384,
+    contextWindow: 128000,
+    costTier: CostTier.Standard,
+    tags: ['gpt-4o', 'mini', 'responses'],
+  },
+  {
+    key: 'openai.gpt-4o',
+    modelId: 'gpt-4o',
+    label: 'OpenAI GPT-4o',
+    description: 'Flagship GPT-4o model balancing quality and multimodal reasoning.',
+    releaseStage: 'ga',
+    maxOutputTokens: 16384,
+    contextWindow: 128000,
+    costTier: CostTier.Premium,
+    tags: ['gpt-4o', 'responses'],
+  },
+];
+
+export const openAIDefaultModelDefinitions: readonly ModelDefinition[] =
+  DEFAULT_OPENAI_MODEL_CONFIGS.map(createOpenAIModelDefinition);
+
+export const registerDefaultOpenAIModels = (
+  registry: ModelRegistry = modelRegistry,
+): void => {
+  for (const definition of openAIDefaultModelDefinitions) {
+    if (registry.has(definition.metadata.key)) {
+      continue;
+    }
+
+    registry.register(definition);
+  }
+};
+
+registerDefaultOpenAIModels();
