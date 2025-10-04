@@ -3,7 +3,7 @@ import type {
   Response,
   ResponseCreateParamsNonStreaming,
 } from 'openai/resources/responses/responses';
-import type { BaseModel, ModelCallMode } from 'ai-core';
+import type { BaseModel, ModelCallInput, ModelCallMode } from 'ai-core';
 
 import {
   CostTier,
@@ -137,7 +137,7 @@ export const createOpenAIModel = (
       costTier: overrides.costTier,
       tags: resolvedTags,
     },
-    async call(input) {
+    async call(input: ModelCallInput) {
       const mode: ModelCallMode = input.mode ?? 'text';
 
       if (!resolvedModes.includes(mode)) {

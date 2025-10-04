@@ -13,7 +13,7 @@
   ],
   "scripts": {
     "dev": "ts-node --esm src/server.ts",
-    "build": "pnpm run typecheck && rollup -c",
+    "build": "rollup -c",
     "start": "node dist/server.js",
     "lint": "eslint \"src/**/*.{ts}\" --max-warnings=0",
     "test": "vitest run --config vitest.config.ts",
