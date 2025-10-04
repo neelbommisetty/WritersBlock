@@ -1,21 +1,57 @@
-import type { BaseModel } from 'ai-core';
+import type { BaseModel, ModelCapabilities } from 'ai-core';
 
-export interface ProviderFactoryOptions {
+/**
+ * Enumeration of third-party providers that can supply large language models.
+ */
+export enum ProviderId {
+  Anthropic = 'anthropic',
+  OpenAI = 'openai',
+}
+
+/**
+ * Normalised tiers describing the relative operating cost for a model.
+ */
+export enum CostTier {
+  Economy = 'economy',
+  Standard = 'standard',
+  Premium = 'premium',
+  Enterprise = 'enterprise',
+}
+
+/**
+ * Canonical identifier for a model definition in the registry.
+ */
+export type ModelKey = `${ProviderId}.${string}`;
+
+/**
+ * Capabilities for a model with a normalised cost tier.
+ */
+export type ModelCapabilityMetadata = Omit<ModelCapabilities, 'costTier'> & {
+  readonly costTier?: CostTier;
+};
+
+/**
+ * Metadata describing an individual model entry.
+ */
+export interface ModelMetadata extends ModelCapabilityMetadata {
+  readonly key: ModelKey;
+  readonly providerId: ProviderId;
+  readonly label: string;
+  readonly description?: string;
+  readonly modelId?: string;
+  readonly releaseStage?: 'experimental' | 'beta' | 'ga';
+}
+
+export interface ModelFactoryOptions {
   /**
    * Optional AbortSignal forwarded to SDK calls so upstream packages can enforce cancellation.
    */
-  signal?: AbortSignal;
+  readonly signal?: AbortSignal;
 }
 
-export type ProviderFactory = (options?: ProviderFactoryOptions) => BaseModel;
+export type ModelFactory = (options?: ModelFactoryOptions) => BaseModel;
 
-export interface RegisteredProvider {
-  name: string;
-  create: ProviderFactory;
-  /**
-   * Free-form metadata describing the provider (e.g. tags, environment requirements).
-   */
-  meta?: Record<string, unknown>;
+export interface ModelDefinition {
+  readonly create: ModelFactory;
+  readonly metadata: ModelMetadata;
 }
-
-export type ProviderRegistry = Map<string, RegisteredProvider>;
