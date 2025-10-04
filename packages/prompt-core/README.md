@@ -5,6 +5,9 @@ structured catalog data (genres, plot points, and world settings) with lightweig
 text-templating and lexical polishing utilities. It is intentionally framework-agnostic so it
 can be consumed from CLI scripts, HTTP APIs, or browser apps.
 
+> Looking to integrate an LLM or enforce structured responses? See [`libs/ai-core`](../../libs/ai-core/) for the shared model
+> contract and middleware. `prompt-core` now focuses solely on prompt construction.
+
 ## Installation
 
 The package is published as part of the WritersBlock monorepo and exposed through npm
