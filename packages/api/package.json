@@ -32,7 +32,7 @@
   },
   "dependencies": {
     "express": "^4.21.1",
-    "prompt-core": "file:../prompt-core"
+    "prompt-core": "workspace:*"
   },
   "devDependencies": {
     "@types/express": "^4.17.21"

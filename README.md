@@ -9,6 +9,7 @@ WritersBlock is a multi-package workspace focused on rebuilding the prompt gener
 - [`packages/prompt-core/`](packages/prompt-core/) contains the reusable `render_prompt` engine and its unit tests.
 - [`data/presets/`](data/presets/) stores the seed catalogs that drive the generator, split into `genres.json`, `plot-points.json`, and `world-settings.json`.
 - [`packages/api/`](packages/api/) publishes the WritersBlock HTTP API that wraps `prompt-core` for server consumption.
+- [`types/`](types/) stores workspace-wide ambient type declarations for third-party packages that ship without typings.
 
 Additional foundational libraries belong under `libs/`, while user-facing packages (UI, API surfaces, tooling CLIs) should be added under `packages/` once they are scaffolded.
 
@@ -28,6 +29,10 @@ pnpm dev          # Fans out each package's dev script in parallel through Turbo
 pnpm dev:api      # Builds dependencies, then starts the API through Turbo filters
 pnpm changeset    # Record release notes for modified packages
 ```
+
+Local packages are referenced with `workspace:*` specifiers so `pnpm` always links to the in-repo sources. Turborepo's pipeline now
+ensures that any package's `dev`, `test`, or `typecheck` run first builds and type-checks its dependencies, preventing
+"module not found" errors when declarations have not yet been emitted.
 
 `pnpm test:watch` proxies `--watch` to every package test runner for faster feedback during development.
 

@@ -26,6 +26,8 @@
 - Record user-facing changes with a changeset entry in `.changeset/`.
 - Ensure every commit that modifies a package or library includes an accompanying changeset scoped to the affected workspace (e.g. `@writersblock/api`, `prompt-core`, or `libs/*`).
 - When common utility behaviour already exists in a well-supported package (e.g. casing, pluralisation, randomisation), depend on that library instead of introducing bespoke helpers.
+- Reference internal packages with `workspace:*` specifiers so pnpm always links the local sources, and surface any shared ambient
+  types through the `/types` directory.
 
 ## API & UI expectations
 - The API should provide endpoints for both deterministic and randomized prompt creation.

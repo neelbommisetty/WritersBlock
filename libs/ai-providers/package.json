@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.65.0",
-    "ai-core": "^0.1.0",
+    "ai-core": "workspace:*",
     "openai": "^6.1.0"
   },
   "devDependencies": {
