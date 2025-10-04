@@ -11,9 +11,10 @@ export const applyMiddleware = (
   model: BaseModel,
   ...middlewares: Middleware[]
 ): BaseModel => {
+  const boundCall: BaseModel['call'] = model.call.bind(model);
   const call = middlewares.reduceRight<BaseModel['call']>(
     (next, middleware) => middleware(next, model),
-    model.call
+    boundCall
   );
 
   return {
