@@ -1,24 +1,71 @@
-import type { ProviderFactory, ProviderRegistry, RegisteredProvider } from './types.js';
+import type { BaseModel } from 'ai-core';
 
-const providers: ProviderRegistry = new Map();
+import type {
+  ModelDefinition,
+  ModelFactoryOptions,
+  ModelKey,
+  ModelMetadata,
+  ProviderId,
+} from './types.js';
 
-export const registerProvider = (registration: RegisteredProvider): void => {
-  providers.set(registration.name, registration);
-};
+export class ModelRegistry {
+  private readonly models = new Map<ModelKey, ModelDefinition>();
 
-export const getProvider = (name: string): RegisteredProvider | undefined => providers.get(name);
+  register(definition: ModelDefinition): void {
+    const { metadata } = definition;
 
-export const createModelFromProvider = (
-  name: string,
-  options?: Parameters<ProviderFactory>[0],
-) => {
-  const entry = providers.get(name);
+    if (this.models.has(metadata.key)) {
+      throw new Error(`Model "${metadata.key}" has already been registered.`);
+    }
 
-  if (!entry) {
-    throw new Error(`Provider \"${name}\" has not been registered.`);
+    this.models.set(metadata.key, {
+      ...definition,
+      metadata: { ...metadata },
+    });
   }
 
-  return entry.create(options);
-};
+  registerMany(definitions: Iterable<ModelDefinition>): void {
+    for (const definition of definitions) {
+      this.register(definition);
+    }
+  }
 
-export const listProviders = (): RegisteredProvider[] => Array.from(providers.values());
+  get(key: ModelKey): ModelDefinition | undefined {
+    return this.models.get(key);
+  }
+
+  getMetadata(key: ModelKey): ModelMetadata | undefined {
+    const entry = this.models.get(key);
+    return entry?.metadata;
+  }
+
+  getByProvider(providerId: ProviderId): ModelDefinition[] {
+    return Array.from(this.models.values()).filter(
+      (definition) => definition.metadata.providerId === providerId,
+    );
+  }
+
+  list(): ModelDefinition[] {
+    return Array.from(this.models.values());
+  }
+
+  listMetadata(): ModelMetadata[] {
+    return Array.from(this.models.values(), (definition) => definition.metadata);
+  }
+
+  has(key: ModelKey): boolean {
+    return this.models.has(key);
+  }
+
+  create(key: ModelKey, options?: ModelFactoryOptions): BaseModel {
+    const definition = this.models.get(key);
+
+    if (!definition) {
+      throw new Error(`Model "${key}" has not been registered.`);
+    }
+
+    return definition.create(options);
+  }
+}
+
+export const modelRegistry = new ModelRegistry();
