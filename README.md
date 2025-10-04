@@ -15,7 +15,7 @@ Additional foundational libraries belong under `libs/`, while user-facing packag
 
 ## Getting started
 
-Install dependencies once at the root with **pnpm** and use the workspace scripts to work with the repository. The workspace targets **Node.js 22**—use an environment manager such as `nvm` or `fnm` to pin the runtime before installing dependencies. After installing dependencies, run a full workspace build so each package emits its compiled outputs before you execute filtered commands or start a package dev server. Each package bundles its TypeScript sources with Rollup so the published artefacts ship ready-to-consume ESM and declaration files:
+Install dependencies once at the root with **pnpm** and lean on the Turborepo-backed workspace scripts to coordinate dependency builds. The workspace targets **Node.js 22**—use an environment manager such as `nvm` or `fnm` to pin the runtime before installing dependencies. After installing dependencies, run a full workspace build so Turbo can hydrate its cache and each package emits its compiled outputs before you execute filtered commands or start a package dev server. Each package bundles its TypeScript sources with Rollup so the published artefacts ship ready-to-consume ESM and declaration files:
 
 ```bash
 nvm use 22
@@ -30,10 +30,7 @@ pnpm dev:api      # Builds dependencies, then starts the API through Turbo filte
 pnpm changeset    # Record release notes for modified packages
 ```
 
-Local packages are referenced with `workspace:*` specifiers so `pnpm` always links to the in-repo sources. Turborepo's pipeline ensures
-that any package's `dev`, `test`, or `typecheck` target first builds and type-checks its dependencies, preventing "module not
-found" errors when declarations have not yet been emitted. Always prefer invoking package tasks through `pnpm turbo run …` so
-that dependency orchestration is respected.
+Local packages are referenced with `workspace:*` specifiers so `pnpm` always links to the in-repo sources. Turborepo's pipeline ensures that any package's `dev`, `test`, or `typecheck` target first builds and type-checks its dependencies, preventing "module not found" errors when declarations have not yet been emitted. Always prefer invoking package tasks through `pnpm turbo run …` so that Turbo coordinates dependency builds before the target package executes.
 
 `pnpm test:watch` proxies `--watch` to every package test runner for faster feedback during development.
 
