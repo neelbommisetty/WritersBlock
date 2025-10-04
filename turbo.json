@@ -2,7 +2,7 @@
   "$schema": "https://turbo.build/schema.json",
   "globalDependencies": [
     "package.json",
-    "package-lock.json",
+    "pnpm-lock.yaml",
     "tsconfig.base.json",
     "eslint.config.js",
     "vitest.config.ts",
@@ -10,20 +10,63 @@
   ],
   "tasks": {
     "build": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["typecheck", "^build", "^typecheck"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "src/**",
+        "public/**",
+        "index.html",
+        "vite.config.*",
+        "rollup.config.*",
+        "tsconfig*.json"
+      ],
       "outputs": ["dist/**"]
     },
+    "dev": {
+      "dependsOn": ["typecheck", "^build", "^typecheck"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "src/**",
+        "public/**",
+        "index.html",
+        "vite.config.*",
+        "rollup.config.*",
+        "tsconfig*.json"
+      ],
+      "outputs": [],
+      "cache": false,
+      "persistent": true
+    },
     "lint": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "src/**",
+        "tests/**",
+        "vitest.config.*",
+        "eslint.config.*",
+        "tsconfig*.json"
+      ],
       "outputs": []
     },
     "test": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["typecheck", "^build", "^typecheck"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "src/**",
+        "tests/**",
+        "vitest.config.*",
+        "tsconfig*.json"
+      ],
       "outputs": []
     },
-    "dev": {
-      "dependsOn": ["^build"],
-      "cache": false,
-      "persistent": true
+    "typecheck": {
+      "dependsOn": ["^typecheck"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "src/**",
+        "tsconfig*.json"
+      ],
+      "outputs": []
     }
   }
 }
