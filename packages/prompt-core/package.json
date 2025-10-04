@@ -12,7 +12,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "pnpm run typecheck && rollup -c",
+    "build": "rollup -c",
     "dev": "rollup -cw",
     "lint": "eslint \"src/**/*.{ts}\" --max-warnings=0",
     "test": "vitest run --config vitest.config.ts",

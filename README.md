@@ -30,9 +30,10 @@ pnpm dev:api      # Builds dependencies, then starts the API through Turbo filte
 pnpm changeset    # Record release notes for modified packages
 ```
 
-Local packages are referenced with `workspace:*` specifiers so `pnpm` always links to the in-repo sources. Turborepo's pipeline now
-ensures that any package's `dev`, `test`, or `typecheck` run first builds and type-checks its dependencies, preventing
-"module not found" errors when declarations have not yet been emitted.
+Local packages are referenced with `workspace:*` specifiers so `pnpm` always links to the in-repo sources. Turborepo's pipeline ensures
+that any package's `dev`, `test`, or `typecheck` target first builds and type-checks its dependencies, preventing "module not
+found" errors when declarations have not yet been emitted. Always prefer invoking package tasks through `pnpm turbo run …` so
+that dependency orchestration is respected.
 
 `pnpm test:watch` proxies `--watch` to every package test runner for faster feedback during development.
 
@@ -51,6 +52,11 @@ pnpm build
 
 # Re-run only the API build by scoping with a filter
 pnpm run build -- --filter=@writersblock/api
+
+# Build and type-check any workspace with dependency orchestration handled by Turbo
+pnpm turbo run build -- --filter=ai-providers
+pnpm turbo run typecheck -- --filter=prompt-core
+pnpm turbo run build -- --filter=@writersblock/api
 
 # Execute package tests with caching
 pnpm test
