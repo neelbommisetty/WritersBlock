@@ -3,6 +3,8 @@
   "compilerOptions": {
     "outDir": "dist",
     "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
     "paths": {
       "@writers-block/story-prompt-generator": [
         "packages/story-prompt-generator/src/index.ts"
