@@ -3,7 +3,12 @@
   "compilerOptions": {
     "composite": true,
     "outDir": "./dist",
-    "rootDir": "./src"
+    "rootDir": "./src",
+    "paths": {
+      "@writers-block/ai-core": ["../ai-core/dist/index.d.ts"],
+      "@writers-block/ai-providers": ["./src/index.ts"],
+      "@writers-block/story-prompt-generator": ["../../packages/story-prompt-generator/src/index.ts"]
+    }
   },
   "include": ["src/**/*"],
   "references": [
