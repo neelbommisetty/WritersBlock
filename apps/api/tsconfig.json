@@ -7,6 +7,12 @@
     "paths": {
       "@writers-block/story-prompt-generator": [
         "packages/story-prompt-generator/src/index.ts"
+      ],
+      "@writers-block/ai-core": [
+        "libs/ai-core/src/index.ts"
+      ],
+      "@writers-block/ai-providers": [
+        "libs/ai-providers/src/index.ts"
       ]
     }
   },
