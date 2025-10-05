@@ -13,6 +13,7 @@ catalogs and the AI-backed orchestration layer.
   ready-to-call `BaseModel` instances.
 - [`packages/story-prompt-generator/`](packages/story-prompt-generator/) publishes the preset catalogs and AI orchestration
   helpers as `@writers-block/story-prompt-generator`.
+- [`apps/api/`](./apps/api/) hosts the Hono-based HTTP API that exposes prompt generation and preset catalogs as `@writers-block/api`.
 - [`types/`](types/) stores workspace-wide ambient type declarations for third-party packages that ship without typings.
 
 Additional foundational libraries belong under `libs/`, while future user-facing packages (UI, APIs, tooling CLIs) should be added
@@ -116,6 +117,28 @@ Preset JSON lives alongside the package sources and is bundled into the publishe
 `listPlotPoints()`, `listWorldSettings()`, or `getPresetCatalogs()`.
 
 Refer to the [package README](./packages/story-prompt-generator/README.md) for detailed usage examples and exported types.
+
+## API server (`@writers-block/api`)
+
+The API workspace under [`apps/api/`](./apps/api/) exposes a Hono-powered HTTP surface around the story prompt generator. Use the shared Turbo scripts to develop and test the service:
+
+```bash
+pnpm dev --filter @writers-block/api        # Run the Hono dev server with ts-node
+pnpm test --filter @writers-block/api       # Execute the Vitest suite
+pnpm lint --filter @writers-block/api       # Lint the API sources
+pnpm typecheck --filter @writers-block/api  # Type-check the API
+```
+
+Set `PORT` to override the default `3000` listener when running locally. The server mounts the following routes:
+
+- `GET /genres` – returns `{ "genres": Genre[] }` using the preset accessor.
+- `GET /plot-points` – returns `{ "plotPoints": PlotPoint[] }`.
+- `GET /world-settings` – returns `{ "worldSettings": WorldSetting[] }`.
+- `POST /prompt` – accepts JSON `{ genreId, subgenreId, plotPointId, worldSettingId }` with optional `creativity`, `perspective`, `audience`, `includeHint`, and `temperature`. The endpoint validates each id, returning `400` errors with `{ error: { code, message } }` when lookups fail, and responds with `{ prompt, genre, plotPoint, worldSetting }` on success.
+- `GET /prompt/random` – samples a random genre + subgenre, plot point, and world setting before delegating to `generatePrompt`, returning the same payload shape as the deterministic route.
+
+Refer to [`apps/api/README.md`](./apps/api/README.md) for expanded examples or response payload samples as the service grows.
+
 
 ## Prompt preset schema
 

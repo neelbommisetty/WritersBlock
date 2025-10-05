@@ -10,7 +10,8 @@
   },
   "workspaces": [
     "packages/*",
-    "libs/*"
+    "libs/*",
+    "apps/*"
   ],
   "scripts": {
     "build": "turbo run build",

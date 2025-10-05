@@ -1,0 +1,114 @@
+# @writers-block/api
+
+The API package exposes a Hono-powered HTTP surface for the story prompt generator presets. It is intended to power the WritersBlock web experience and any future integrations that need prompt metadata.
+
+## Getting started
+
+Install dependencies from the workspace root and then run the package scripts through Turborepo filters:
+
+```bash
+pnpm install
+pnpm dev --filter @writers-block/api        # Start the Hono server with ts-node
+pnpm test --filter @writers-block/api       # Execute Vitest against the API routes
+pnpm lint --filter @writers-block/api       # Lint the API sources
+pnpm typecheck --filter @writers-block/api  # Type-check the API workspace
+```
+
+Set the `PORT` environment variable to change the default `3000` listener before launching `pnpm dev --filter @writers-block/api`.
+
+## Route reference
+
+All responses are JSON. Error payloads follow the `{ "error": { "code": string, "message": string } }` shape.
+
+### `GET /genres`
+
+Returns the curated genre catalog from `@writers-block/story-prompt-generator`:
+
+```json
+{
+  "genres": [
+    {
+      "id": "fantasy",
+      "name": "Fantasy",
+      "description": "Stories set in magical or imaginary worlds …",
+      "subgenres": [
+        {
+          "id": "fantasy.epic",
+          "name": "Epic Fantasy",
+          "description": "Sweeping quests and ancient prophecies."
+        }
+      ]
+    }
+  ]
+}
+```
+
+### `GET /plot-points`
+
+Returns `{ "plotPoints": PlotPoint[] }` from the preset helper.
+
+### `GET /world-settings`
+
+Returns `{ "worldSettings": WorldSetting[] }` from the preset helper.
+
+### `POST /prompt`
+
+Request body:
+
+```json
+{
+  "genreId": "fantasy",
+  "subgenreId": "fantasy.epic",
+  "plotPointId": "plot.call-to-adventure",
+  "worldSettingId": "setting.mystic-forest",
+  "creativity": "balanced",
+  "perspective": "third",
+  "audience": "Young adult readers",
+  "includeHint": true,
+  "temperature": 0.8
+}
+```
+
+If any ids fail validation the route responds with `400` and an error message describing the missing entry. A successful response looks like:
+
+```json
+{
+  "prompt": {
+    "title": "Shadows of the Canopy",
+    "prompt": "Write about a young mage charting the glowing forest.",
+    "hint": "Lean into sensory details that highlight the mystery."
+  },
+  "genre": {
+    "id": "fantasy",
+    "name": "Fantasy",
+    "description": "Stories set in magical or imaginary worlds …",
+    "subgenre": {
+      "id": "fantasy.epic",
+      "name": "Epic Fantasy",
+      "description": "Sweeping quests and ancient prophecies."
+    }
+  },
+  "plotPoint": {
+    "id": "plot.call-to-adventure",
+    "plotPoint": "Call to Adventure",
+    "premise": "A hero is summoned to leave their village.",
+    "conflict": "The path forward is full of unknown perils.",
+    "novelty": "traditional",
+    "stakes": "Their homeland will fall without intervention."
+  },
+  "worldSetting": {
+    "id": "setting.mystic-forest",
+    "name": "Mystic Forest",
+    "description": "An ancient forest humming with arcane energy.",
+    "worldTime": "Dusk",
+    "scale": "Regional",
+    "worldType": "Mythic Realm",
+    "placeKeywords": ["glade", "wisps"],
+    "texture": ["misty"]
+  }
+}
+```
+
+### `GET /prompt/random`
+
+Samples a random genre + subgenre, plot point, and world setting before calling `generatePrompt`. The response structure matches `POST /prompt`.
