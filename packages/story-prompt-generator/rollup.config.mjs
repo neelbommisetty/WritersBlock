@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { builtinModules } from 'node:module';
@@ -9,6 +10,15 @@ import copy from 'rollup-plugin-copy';
 import dts from 'rollup-plugin-dts';
 
 const packageDir = path.dirname(fileURLToPath(import.meta.url));
+const packageJson = JSON.parse(
+  fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8'),
+);
+const externalDependencies = Array.from(
+  new Set([
+    ...Object.keys(packageJson.dependencies ?? {}),
+    ...Object.keys(packageJson.peerDependencies ?? {}),
+  ]),
+);
 const presetsDir = path.join(packageDir, 'src', 'presets');
 
 const external = (id) => {
@@ -17,6 +27,14 @@ const external = (id) => {
   }
 
   if (id.startsWith('node:')) {
+    return true;
+  }
+
+  if (externalDependencies.includes(id)) {
+    return true;
+  }
+
+  if (externalDependencies.some((dependency) => id.startsWith(`${dependency}/`))) {
     return true;
   }
 
