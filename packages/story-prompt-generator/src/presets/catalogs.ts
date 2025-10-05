@@ -29,10 +29,24 @@ function cloneValue<T>(value: T): T {
 }
 
 function readPresetFile<T>({ fileName, parser }: FileParser<T>): T {
-  const fileUrl = new URL(`./${fileName}`, import.meta.url);
-  const fileContents = readFileSync(fileUrl, 'utf-8');
-  const rawData = JSON.parse(fileContents) as unknown;
-  return parser(rawData);
+  const candidateUrls = [
+    new URL(`./${fileName}`, import.meta.url),
+    new URL(`./presets/${fileName}`, import.meta.url),
+  ];
+
+  for (const fileUrl of candidateUrls) {
+    try {
+      const fileContents = readFileSync(fileUrl, 'utf-8');
+      const rawData = JSON.parse(fileContents) as unknown;
+      return parser(rawData);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException | undefined)?.code !== 'ENOENT') {
+        throw error;
+      }
+    }
+  }
+
+  throw new Error(`Unable to locate preset file "${fileName}" relative to ${import.meta.url}.`);
 }
 
 function cloneList<T>(items: readonly T[]): T[] {
