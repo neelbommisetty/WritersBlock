@@ -13,6 +13,7 @@ import {
   ProviderId,
 } from '../types.js';
 import { modelRegistry, type ModelRegistry } from '../registry.js';
+import { getOpenAIDefaults } from '../config.js';
 
 const DEFAULT_OPENAI_MODES: readonly ModelCallMode[] = ['text', 'json'];
 const DEFAULT_JSON_SCHEMA_NAME = 'response';
@@ -44,22 +45,33 @@ export interface OpenAIModelDefinitionConfig extends OpenAIModelOverrides {
 const ensureOpenAIClient = (
   options?: OpenAIModelFactoryOptions,
 ): OpenAI => {
+  const defaults = getOpenAIDefaults();
+
   if (options?.client) {
     return options.client;
   }
 
-  const apiKey = options?.apiKey ?? process.env.OPENAI_API_KEY;
+  if (defaults?.client) {
+    return defaults.client;
+  }
+
+  const clientOptions: ClientOptions = {
+    ...(defaults?.clientOptions ?? {}),
+    ...(options?.clientOptions ?? {}),
+  };
+
+  const apiKey =
+    options?.apiKey ?? clientOptions.apiKey ?? defaults?.apiKey ?? defaults?.clientOptions?.apiKey;
 
   if (!apiKey) {
     throw new Error(
-      'OpenAI API key is not configured. Set the OPENAI_API_KEY environment variable to continue.',
+      'OpenAI API key is not configured. Provide credentials when creating the model or call setOpenAIDefaults() before registering models.',
     );
   }
 
-  return new OpenAI({
-    ...options?.clientOptions,
-    apiKey,
-  });
+  clientOptions.apiKey = apiKey;
+
+  return new OpenAI(clientOptions);
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>

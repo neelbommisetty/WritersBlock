@@ -14,6 +14,7 @@ import {
   ProviderId,
 } from '../types.js';
 import { modelRegistry, type ModelRegistry } from '../registry.js';
+import { getAnthropicDefaults } from '../config.js';
 
 const DEFAULT_ANTHROPIC_MODES: readonly ModelCallMode[] = ['text', 'json'];
 const DEFAULT_JSON_SCHEMA_NAME = 'response';
@@ -110,22 +111,31 @@ type AnthropicMessageRequest = MessageCreateParamsNonStreaming & {
 const ensureAnthropicClient = (
   options?: AnthropicModelFactoryOptions,
 ): Anthropic => {
+  const defaults = getAnthropicDefaults();
+
   if (options?.client) {
     return options.client;
   }
 
-  const apiKey = options?.apiKey ?? process.env.ANTHROPIC_API_KEY;
-
-  if (!apiKey) {
-    throw new Error(
-      'Anthropic API key is not configured. Set the ANTHROPIC_API_KEY environment variable to continue.',
-    );
+  if (defaults?.client) {
+    return defaults.client;
   }
 
   const clientOptions: ClientOptions = {
-    ...options?.clientOptions,
-    apiKey,
+    ...(defaults?.clientOptions ?? {}),
+    ...(options?.clientOptions ?? {}),
   };
+
+  const apiKey =
+    options?.apiKey ?? clientOptions.apiKey ?? defaults?.apiKey ?? defaults?.clientOptions?.apiKey;
+
+  if (!apiKey) {
+    throw new Error(
+      'Anthropic API key is not configured. Provide credentials when creating the model or call setAnthropicDefaults() before registering models.',
+    );
+  }
+
+  clientOptions.apiKey = apiKey;
 
   clientOptions.defaultHeaders = ensureResponseFormatBetaHeader(
     clientOptions.defaultHeaders as HeadersInput | undefined,

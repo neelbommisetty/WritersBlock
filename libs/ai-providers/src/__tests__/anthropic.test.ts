@@ -8,33 +8,27 @@ vi.mock('@anthropic-ai/sdk', () => ({
 import Anthropic from '@anthropic-ai/sdk';
 import type { default as AnthropicClient } from '@anthropic-ai/sdk';
 import { createAnthropicModel } from '../providers/anthropic.js';
-
-const originalEnv = process.env.ANTHROPIC_API_KEY;
+import { resetProviderDefaults, setAnthropicDefaults } from '../config.js';
 const MockAnthropic = Anthropic as unknown as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetProviderDefaults();
 });
 
 afterEach(() => {
-  if (originalEnv === undefined) {
-    delete process.env.ANTHROPIC_API_KEY;
-  } else {
-    process.env.ANTHROPIC_API_KEY = originalEnv;
-  }
+  resetProviderDefaults();
 });
 
 describe('createAnthropicModel', () => {
   it('throws when no API key is configured', () => {
-    delete process.env.ANTHROPIC_API_KEY;
-
     expect(() => createAnthropicModel('claude-test')).toThrow(
-      'Anthropic API key is not configured. Set the ANTHROPIC_API_KEY environment variable to continue.',
+      'Anthropic API key is not configured. Provide credentials when creating the model or call setAnthropicDefaults() before registering models.',
     );
   });
 
   it('ensures the response-format beta header is included when instantiating a client', () => {
-    process.env.ANTHROPIC_API_KEY = 'test-key';
+    setAnthropicDefaults({ apiKey: 'test-key' });
 
     MockAnthropic.mockReturnValue({
       messages: {
@@ -55,7 +49,7 @@ describe('createAnthropicModel', () => {
   });
 
   it('appends the beta header when default headers already exist', () => {
-    process.env.ANTHROPIC_API_KEY = 'test-key';
+    setAnthropicDefaults({ apiKey: 'test-key' });
 
     MockAnthropic.mockReturnValue({
       messages: {
