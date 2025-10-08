@@ -12,6 +12,7 @@
     "dist"
   ],
   "scripts": {
+    "prebuild": "pnpm --filter @writers-block/ai-core build",
     "build": "rollup -c",
     "dev": "rollup -cw",
     "lint": "eslint \"src/**/*.{ts}\" --max-warnings=0",

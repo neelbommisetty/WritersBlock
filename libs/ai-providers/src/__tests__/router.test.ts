@@ -182,7 +182,7 @@ describe('ModelRouter', () => {
 
     registerStubModel(registry, 'openai.resilient', {
       name: 'resilient-model',
-      call: async (input) => call(input),
+      call: async (input: ModelCallInput) => call(input),
     });
 
     router.registerServiceRoute('static', {
