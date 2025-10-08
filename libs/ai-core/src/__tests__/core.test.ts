@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { z, ZodError } from 'zod';
+import { z, ZodError, type ZodType } from 'zod';
 
 import type { BaseModel, ModelCallInput, ModelCallOutput } from '../core.js';
 import { callJson } from '../json.js';
@@ -239,6 +239,38 @@ describe('callJson', () => {
     const result = await callJson(model, { prompt: 'hi', schema });
 
     expect(result).toEqual({ message: 'hello' });
+    expect(baseCall).toHaveBeenCalledTimes(1);
+  });
+
+  it('retains nested $ref entries for recursive schemas', async () => {
+    type Tree = { label: string; children?: Tree[] };
+    const schema: ZodType<Tree> = z.object({
+      label: z.string(),
+      children: z.array(z.lazy(() => schema)).optional(),
+    });
+
+    const baseCall = vi.fn<CallImplementation>(async (input) => {
+      expect(input.mode).toBe('json');
+      expect(input.jsonSchema).toBeDefined();
+      const rootType =
+        typeof input.jsonSchema === 'object' &&
+        input.jsonSchema !== null &&
+        'type' in input.jsonSchema
+          ? (input.jsonSchema as { type?: unknown }).type
+          : undefined;
+
+      expect(rootType).toBe('object');
+      expect(input.jsonSchema).not.toHaveProperty('$ref');
+      expect(JSON.stringify(input.jsonSchema)).toContain('"$ref"');
+
+      return { text: JSON.stringify({ label: 'root' }) };
+    });
+
+    const model = createModel(baseCall);
+
+    const result = await callJson(model, { prompt: 'hi', schema });
+
+    expect(result).toEqual({ label: 'root' });
     expect(baseCall).toHaveBeenCalledTimes(1);
   });
 
