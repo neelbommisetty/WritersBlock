@@ -19,9 +19,7 @@ export async function callJson<TSchema extends z.ZodTypeAny>(
   }
 
   const { prompt, schema, ...rest } = params;
-  const jsonSchema = zodToJsonSchema(schema, {
-    $refStrategy: 'none',
-  });
+  const jsonSchema = zodToJsonSchema(schema);
 
   const schemaType =
     typeof jsonSchema === 'object' &&
