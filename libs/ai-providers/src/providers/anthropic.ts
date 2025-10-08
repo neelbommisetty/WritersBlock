@@ -18,6 +18,58 @@ import { modelRegistry, type ModelRegistry } from '../registry.js';
 const DEFAULT_ANTHROPIC_MODES: readonly ModelCallMode[] = ['text', 'json'];
 const DEFAULT_JSON_SCHEMA_NAME = 'response';
 const DEFAULT_MAX_OUTPUT_TOKENS = 1024;
+const ANTHROPIC_BETA_HEADER = 'anthropic-beta';
+const RESPONSE_FORMAT_BETA = 'response-format-1';
+
+type HeaderTuple = readonly [string, string];
+type HeaderObject = Record<string, string>;
+type HeadersInput = HeaderObject | readonly HeaderTuple[] | Headers;
+type HeadersOutput = HeaderObject | Headers;
+
+const ensureBetaHeaderValue = (value?: string): string => {
+  const tokens = typeof value === 'string' ? value.split(',') : [];
+  const values = tokens
+    .map((token) => token.trim())
+    .filter((token): token is string => token.length > 0);
+
+  if (!values.some((token) => token.toLowerCase() === RESPONSE_FORMAT_BETA)) {
+    values.push(RESPONSE_FORMAT_BETA);
+  }
+
+  return values.join(', ');
+};
+
+const ensureResponseFormatBetaHeader = (headers?: HeadersInput): HeadersOutput => {
+  if (headers instanceof Headers) {
+    const existing = headers.get(ANTHROPIC_BETA_HEADER) ?? undefined;
+    headers.set(ANTHROPIC_BETA_HEADER, ensureBetaHeaderValue(existing));
+    return headers;
+  }
+
+  const resolvedEntries: HeaderTuple[] = Array.isArray(headers)
+    ? [...headers]
+    : headers
+      ? Object.entries(headers)
+      : [];
+
+  let hasBetaHeader = false;
+  const resolvedObject: HeaderObject = {};
+
+  for (const [key, value] of resolvedEntries) {
+    if (key.toLowerCase() === ANTHROPIC_BETA_HEADER) {
+      hasBetaHeader = true;
+      resolvedObject[key] = ensureBetaHeaderValue(value);
+    } else {
+      resolvedObject[key] = value;
+    }
+  }
+
+  if (!hasBetaHeader) {
+    resolvedObject[ANTHROPIC_BETA_HEADER] = RESPONSE_FORMAT_BETA;
+  }
+
+  return resolvedObject;
+};
 
 export interface AnthropicModelOverrides {
   readonly maxOutputTokens?: number;
@@ -70,10 +122,16 @@ const ensureAnthropicClient = (
     );
   }
 
-  return new Anthropic({
+  const clientOptions: ClientOptions = {
     ...options?.clientOptions,
     apiKey,
-  });
+  };
+
+  clientOptions.defaultHeaders = ensureResponseFormatBetaHeader(
+    clientOptions.defaultHeaders as HeadersInput | undefined,
+  );
+
+  return new Anthropic(clientOptions);
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -227,7 +285,14 @@ export const createAnthropicModel = (
 
       const response = await client.messages.create(
         request,
-        input.signal ? { signal: input.signal } : undefined,
+        mode === 'json' || input.signal
+          ? {
+              ...(input.signal ? { signal: input.signal } : {}),
+              ...(mode === 'json'
+                ? { headers: ensureResponseFormatBetaHeader(undefined) }
+                : {}),
+            }
+          : undefined,
       );
 
       const text = extractResponseText(response);
