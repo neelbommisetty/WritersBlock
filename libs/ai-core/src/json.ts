@@ -19,7 +19,24 @@ export async function callJson<TSchema extends z.ZodTypeAny>(
   }
 
   const { prompt, schema, ...rest } = params;
-  const jsonSchema = zodToJsonSchema(schema, `${model.name}-response`);
+  const jsonSchema = zodToJsonSchema(schema, {
+    $refStrategy: 'none',
+  });
+
+  const schemaType = jsonSchema.type;
+  const hasObjectRoot =
+    schemaType === 'object' ||
+    (Array.isArray(schemaType) && schemaType.includes('object'));
+
+  if (!hasObjectRoot) {
+    const renderedType = Array.isArray(schemaType)
+      ? schemaType.join(', ')
+      : schemaType ?? 'undefined';
+
+    throw new Error(
+      `callJson requires schemas to resolve to an object root type. Received: ${renderedType}.`,
+    );
+  }
 
   const result = await model.call({
     ...rest,
