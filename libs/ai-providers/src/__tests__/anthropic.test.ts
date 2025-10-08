@@ -10,7 +10,7 @@ import type { default as AnthropicClient } from '@anthropic-ai/sdk';
 import { createAnthropicModel } from '../providers/anthropic.js';
 
 const originalEnv = process.env.ANTHROPIC_API_KEY;
-const MockAnthropic = Anthropic as unknown as vi.Mock;
+const MockAnthropic = Anthropic as unknown as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.clearAllMocks();
