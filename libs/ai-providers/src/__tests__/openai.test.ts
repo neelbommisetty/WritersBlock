@@ -7,27 +7,21 @@ vi.mock('openai', () => ({
 
 import type OpenAI from 'openai';
 import { createOpenAIModel } from '../providers/openai.js';
-
-const originalEnv = process.env.OPENAI_API_KEY;
+import { resetProviderDefaults, setOpenAIDefaults } from '../config.js';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetProviderDefaults();
 });
 
 afterEach(() => {
-  if (originalEnv === undefined) {
-    delete process.env.OPENAI_API_KEY;
-  } else {
-    process.env.OPENAI_API_KEY = originalEnv;
-  }
+  resetProviderDefaults();
 });
 
 describe('createOpenAIModel', () => {
   it('throws when no API key is configured', () => {
-    delete process.env.OPENAI_API_KEY;
-
     expect(() => createOpenAIModel('gpt-test')).toThrow(
-      'OpenAI API key is not configured. Set the OPENAI_API_KEY environment variable to continue.',
+      'OpenAI API key is not configured. Provide credentials when creating the model or call setOpenAIDefaults() before registering models.',
     );
   });
 
@@ -60,6 +54,8 @@ describe('createOpenAIModel', () => {
       },
       required: ['message'],
     } as const;
+    setOpenAIDefaults({ apiKey: 'test-key' });
+
     const model = createOpenAIModel('gpt-json', {}, { client });
 
     const result = await model.call({
