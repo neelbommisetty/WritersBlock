@@ -5,10 +5,12 @@ vi.mock('@anthropic-ai/sdk', () => ({
   default: vi.fn(),
 }));
 
-import type Anthropic from '@anthropic-ai/sdk';
+import Anthropic from '@anthropic-ai/sdk';
+import type { default as AnthropicClient } from '@anthropic-ai/sdk';
 import { createAnthropicModel } from '../providers/anthropic.js';
 
 const originalEnv = process.env.ANTHROPIC_API_KEY;
+const MockAnthropic = Anthropic as unknown as vi.Mock;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -31,6 +33,51 @@ describe('createAnthropicModel', () => {
     );
   });
 
+  it('ensures the response-format beta header is included when instantiating a client', () => {
+    process.env.ANTHROPIC_API_KEY = 'test-key';
+
+    MockAnthropic.mockReturnValue({
+      messages: {
+        create: vi.fn(),
+      },
+    } as unknown as AnthropicClient);
+
+    createAnthropicModel('claude-beta');
+
+    expect(MockAnthropic).toHaveBeenCalledWith(
+      expect.objectContaining({
+        apiKey: 'test-key',
+        defaultHeaders: expect.objectContaining({
+          'anthropic-beta': 'response-format-1',
+        }),
+      }),
+    );
+  });
+
+  it('appends the beta header when default headers already exist', () => {
+    process.env.ANTHROPIC_API_KEY = 'test-key';
+
+    MockAnthropic.mockReturnValue({
+      messages: {
+        create: vi.fn(),
+      },
+    } as unknown as AnthropicClient);
+
+    createAnthropicModel(
+      'claude-beta',
+      {},
+      { clientOptions: { defaultHeaders: { 'anthropic-beta': 'prompt-caching-beta' } } },
+    );
+
+    expect(MockAnthropic).toHaveBeenCalledWith(
+      expect.objectContaining({
+        defaultHeaders: {
+          'anthropic-beta': 'prompt-caching-beta, response-format-1',
+        },
+      }),
+    );
+  });
+
   it('sends JSON schema requests in JSON mode and returns parsed text', async () => {
     const messagesCreate = vi
       .fn()
@@ -46,7 +93,7 @@ describe('createAnthropicModel', () => {
       messages: {
         create: messagesCreate,
       },
-    } as unknown as Anthropic;
+    } as unknown as AnthropicClient;
     const schema = {
       type: 'object',
       properties: {
@@ -81,7 +128,11 @@ describe('createAnthropicModel', () => {
           },
         },
       }),
-      undefined,
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          'anthropic-beta': 'response-format-1',
+        }),
+      }),
     );
     expect(result.text).toBe('{"message":"ok"}');
   });
