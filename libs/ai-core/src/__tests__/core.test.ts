@@ -222,7 +222,15 @@ describe('callJson', () => {
     const baseCall = vi.fn<CallImplementation>(async (input) => {
       expect(input.mode).toBe('json');
       expect(input.jsonSchema).toBeDefined();
-      expect(input.jsonSchema?.type).toBe('object');
+
+      const schemaType =
+        typeof input.jsonSchema === 'object' &&
+        input.jsonSchema !== null &&
+        'type' in input.jsonSchema
+          ? (input.jsonSchema as { type?: unknown }).type
+          : undefined;
+
+      expect(schemaType).toBe('object');
       expect(input.jsonSchema).not.toHaveProperty('$ref');
       return { text: JSON.stringify({ message: 'hello' }) };
     });

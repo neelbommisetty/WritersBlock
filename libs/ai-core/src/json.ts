@@ -23,7 +23,13 @@ export async function callJson<TSchema extends z.ZodTypeAny>(
     $refStrategy: 'none',
   });
 
-  const schemaType = jsonSchema.type;
+  const schemaType =
+    typeof jsonSchema === 'object' &&
+    jsonSchema !== null &&
+    'type' in jsonSchema
+      ? (jsonSchema as { type?: unknown }).type
+      : undefined;
+
   const hasObjectRoot =
     schemaType === 'object' ||
     (Array.isArray(schemaType) && schemaType.includes('object'));
