@@ -70,6 +70,10 @@ const assertDefined = <T>(value: T | undefined, message: string): asserts value 
   }
 };
 
+vi.mock('../bootstrapProviders.js', () => ({
+  configureProviderDefaults: vi.fn(),
+}));
+
 vi.mock('@writers-block/story-prompt-generator', (): StoryPromptModule => ({
   generatePrompt: generatePromptMock,
   listGenres: listGenresMock,
