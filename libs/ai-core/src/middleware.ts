@@ -1,4 +1,4 @@
-import { createLogger } from '@writers-block/logger';
+import { createLogger, type Logger } from '@writers-block/logger';
 
 import type { BaseModel } from './core.js';
 
@@ -94,21 +94,19 @@ export const withTimeout = (ms: number): Middleware => {
 };
 
 export interface LoggingOptions {
-  readonly logger?: {
-    readonly info?: (message: string, context?: Record<string, unknown>) => void;
-    readonly error?: (message: string, context?: Record<string, unknown>) => void;
-  };
+  readonly logger?: Partial<Logger>;
 }
 
 export const withLogging = (options: LoggingOptions = {}): Middleware => {
   const { logger } = options;
   const defaultLogger = createLogger('ai-core:middleware');
+  const debug = logger?.debug ?? logger?.info ?? defaultLogger.debug;
   const info = logger?.info ?? defaultLogger.info;
-  const error = logger?.error ?? defaultLogger.error;
+  const error = logger?.error ?? logger?.fatal ?? defaultLogger.error;
 
   return (next, model) => async (input) => {
     const start = Date.now();
-    info(`Calling model: ${model.name}`, {
+    debug(`Calling model: ${model.name}`, {
       mode: input.mode ?? 'text',
     });
 
