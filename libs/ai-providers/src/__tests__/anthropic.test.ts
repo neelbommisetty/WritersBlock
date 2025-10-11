@@ -130,4 +130,20 @@ describe('createAnthropicModel', () => {
     );
     expect(result.text).toBe('{"message":"ok"}');
   });
+
+  it('uses stored defaults when instantiating a client without options', () => {
+    setAnthropicDefaults({ apiKey: 'test-key' });
+
+    MockAnthropic.mockReturnValue({
+      messages: {
+        create: vi.fn(),
+      },
+    } as unknown as AnthropicClient);
+
+    createAnthropicModel('claude-test');
+
+    expect(MockAnthropic).toHaveBeenCalledWith(
+      expect.objectContaining({ apiKey: 'test-key' }),
+    );
+  });
 });
