@@ -16,6 +16,15 @@ pnpm typecheck --filter @writers-block/api  # Type-check the API workspace
 
 Set the `PORT` environment variable to change the default `3000` listener before launching `pnpm dev --filter @writers-block/api`.
 
+### Provider credentials
+
+The API bootstraps provider credentials inside [`src/bootstrapProviders.ts`](./src/bootstrapProviders.ts) by calling the `setOpenAIDefaults` and `setAnthropicDefaults` helpers from `@writers-block/ai-providers`. Supply the following environment variables before starting the server so those helpers can register defaults:
+
+- `OPENAI_API_KEY`
+- `ANTHROPIC_API_KEY`
+
+Provide whichever keys match the models you plan to route. Missing keys simply prevent that provider's models from being registered.
+
 ## Route reference
 
 All responses are JSON. Error payloads follow the `{ "error": { "code": string, "message": string } }` shape.
