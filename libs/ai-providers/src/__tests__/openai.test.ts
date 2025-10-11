@@ -5,9 +5,11 @@ vi.mock('openai', () => ({
   default: vi.fn(),
 }));
 
-import type OpenAI from 'openai';
+import OpenAI from 'openai';
+import type { default as OpenAIClient } from 'openai';
 import { createOpenAIModel } from '../providers/openai.js';
 import { resetProviderDefaults, setOpenAIDefaults } from '../config.js';
+const MockOpenAI = OpenAI as unknown as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -46,7 +48,7 @@ describe('createOpenAIModel', () => {
       responses: {
         create: responsesCreate,
       },
-    } as unknown as OpenAI;
+    } as unknown as OpenAIClient;
     const schema = {
       type: 'object',
       properties: {
@@ -80,5 +82,21 @@ describe('createOpenAIModel', () => {
       undefined,
     );
     expect(result.text).toBe('{"message":"ok"}');
+  });
+
+  it('uses stored defaults when instantiating a client without options', () => {
+    setOpenAIDefaults({ apiKey: 'test-key' });
+
+    MockOpenAI.mockReturnValue({
+      responses: {
+        create: vi.fn(),
+      },
+    } as unknown as OpenAIClient);
+
+    createOpenAIModel('gpt-test');
+
+    expect(MockOpenAI).toHaveBeenCalledWith(
+      expect.objectContaining({ apiKey: 'test-key' }),
+    );
   });
 });
