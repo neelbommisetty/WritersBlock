@@ -25,6 +25,7 @@ describe('withLogging (default logger)', () => {
 
   it('skips emitting log output when debug logging is disabled', async () => {
     setDebugLoggingEnabled(false);
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -35,12 +36,14 @@ describe('withLogging (default logger)', () => {
 
     await model.call({ prompt: 'hello' });
 
+    expect(debug).not.toHaveBeenCalled();
     expect(info).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
   });
 
   it('emits timing details when debug logging is enabled', async () => {
     setDebugLoggingEnabled(true);
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
 
     const model = applyMiddleware(
@@ -50,7 +53,7 @@ describe('withLogging (default logger)', () => {
 
     await model.call({ prompt: 'hello', mode: 'json' });
 
-    expect(info).toHaveBeenCalledWith(
+    expect(debug).toHaveBeenCalledWith(
       expect.stringContaining('Calling model: test-model'),
       { mode: 'json' },
     );
