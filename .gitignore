@@ -7,3 +7,5 @@ libs/*/.turbo/
 .vscode/
 .DS_Store
 coverage/
+.zed
+.env
