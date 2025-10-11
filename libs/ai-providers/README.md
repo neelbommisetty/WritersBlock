@@ -16,16 +16,25 @@ contracts defined in [`@writers-block/ai-core`](../ai-core/README.md) so every s
 
 ## Environment configuration
 
-The adapter factories load credentials from environment variables when explicit options are not
-provided:
+The package no longer inspects `process.env` at module load. Instead, call the configuration
+helpers during your application bootstrap to persist credentials and other shared defaults:
 
-- `OPENAI_API_KEY` – required for the OpenAI adapters unless a pre-configured `OpenAI` client is
-  supplied.
-- `ANTHROPIC_API_KEY` – required for the Anthropic adapters unless a pre-configured `Anthropic`
-  client is supplied.
+- `setOpenAIDefaults({ apiKey, client, ... })`
+- `setAnthropicDefaults({ apiKey, client, ... })`
 
-You can override credentials or inject mocked clients during tests by passing `apiKey` or
-`client` through the factory options.
+Once defaults are registered, every factory that omits explicit options will fall back to the
+stored values. For example:
+
+```ts
+import { createOpenAIModel, setOpenAIDefaults } from '@writers-block/ai-providers';
+
+setOpenAIDefaults({ apiKey: process.env.OPENAI_API_KEY! });
+
+const model = createOpenAIModel('gpt-4o-mini');
+```
+
+You can override credentials or inject mocked clients for individual factories by passing `apiKey`
+or `client` directly through the factory options, even after calling the defaults helpers.
 
 ## Adapter factories
 
