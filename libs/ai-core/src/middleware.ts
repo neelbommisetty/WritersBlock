@@ -1,3 +1,5 @@
+import { createLogger } from '@writers-block/logger';
+
 import type { BaseModel } from './core.js';
 
 type BaseModelCallResult = Awaited<ReturnType<BaseModel['call']>>;
@@ -98,34 +100,11 @@ export interface LoggingOptions {
   };
 }
 
-const defaultInfo = (...args: Parameters<NonNullable<Console['info']>>) => {
-  if (typeof console.info === 'function') {
-    console.info(...args);
-  } else {
-    console.log(...args);
-  }
-};
-
-const defaultError = (...args: Parameters<Console['error']>) => {
-  console.error(...args);
-};
-
 export const withLogging = (options: LoggingOptions = {}): Middleware => {
   const { logger } = options;
-  const info = logger?.info ?? ((message: string, context?: Record<string, unknown>) => {
-    if (context) {
-      defaultInfo(message, context);
-    } else {
-      defaultInfo(message);
-    }
-  });
-  const error = logger?.error ?? ((message: string, context?: Record<string, unknown>) => {
-    if (context) {
-      defaultError(message, context);
-    } else {
-      defaultError(message);
-    }
-  });
+  const defaultLogger = createLogger('ai-core:middleware');
+  const info = logger?.info ?? defaultLogger.info;
+  const error = logger?.error ?? defaultLogger.error;
 
   return (next, model) => async (input) => {
     const start = Date.now();

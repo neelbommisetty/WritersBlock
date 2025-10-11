@@ -29,6 +29,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.65.0",
     "@writers-block/ai-core": "workspace:*",
+    "@writers-block/logger": "workspace:*",
     "openai": "^6.1.0"
   },
   "devDependencies": {

@@ -84,6 +84,9 @@ importers:
       '@hono/node-server':
         specifier: ^1.13.3
         version: 1.19.5(hono@4.9.10)
+      '@writers-block/ai-providers':
+        specifier: workspace:*
+        version: link:../../libs/ai-providers
       '@writers-block/story-prompt-generator':
         specifier: workspace:*
         version: link:../../packages/story-prompt-generator
@@ -96,6 +99,9 @@ importers:
 
   libs/ai-core:
     dependencies:
+      '@writers-block/logger':
+        specifier: workspace:*
+        version: link:../logger
       zod:
         specifier: ^3.24.1
         version: 3.25.76
@@ -111,6 +117,9 @@ importers:
       '@writers-block/ai-core':
         specifier: workspace:*
         version: link:../ai-core
+      '@writers-block/logger':
+        specifier: workspace:*
+        version: link:../logger
       openai:
         specifier: ^6.1.0
         version: 6.1.0(zod@3.25.76)
@@ -136,6 +145,8 @@ importers:
       vitest:
         specifier: ^3.2.4
         version: 3.2.4(@types/node@24.6.2)
+
+  libs/logger: {}
 
   packages/story-prompt-generator:
     dependencies:
