@@ -1,5 +1,12 @@
-import type { BaseModel, LoggingOptions, ModelCallInput, ModelCallMode } from '@writers-block/ai-core';
+import type {
+  BaseModel,
+  LoggingOptions,
+  Middleware,
+  ModelCallInput,
+  ModelCallMode,
+} from '@writers-block/ai-core';
 import { applyMiddleware, withLogging, withRetry, type RetryOptions } from '@writers-block/ai-core';
+import { isDebugLoggingEnabled, setDebugLoggingEnabled } from '@writers-block/logger';
 
 import { modelRegistry, type ModelRegistry } from './registry.js';
 import { CostTier, type ModelKey, type ModelMetadata } from './types.js';
@@ -281,7 +288,15 @@ export class ModelRouter {
   private applyRouteMiddleware(model: BaseModel, route: NormalizedRouteOptions): BaseModel {
     const loggingOptions = route.logging ?? {};
     const retryOptions = route.retry ?? {};
-    return applyMiddleware(model, withLogging(loggingOptions), withRetry(retryOptions));
+    const middlewares: Middleware[] = [];
+
+    if (isDebugLoggingEnabled()) {
+      middlewares.push(withLogging(loggingOptions));
+    }
+
+    middlewares.push(withRetry(retryOptions));
+
+    return applyMiddleware(model, ...middlewares);
   }
 
   private createFailoverModel(
@@ -364,6 +379,10 @@ export class ModelRouter {
     return metadata;
   }
 }
+
+export const setModelRouterLoggingEnabled = (enabled: boolean): void => {
+  setDebugLoggingEnabled(enabled);
+};
 
 const defaultRouter = new ModelRouter();
 

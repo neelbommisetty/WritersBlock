@@ -15,6 +15,7 @@ export default defineConfig({
     alias: {
       '~': resolve(dir, 'src'),
       '@writers-block/ai-core': resolve(dir, '..', 'ai-core', 'src', 'index.ts'),
+      '@writers-block/logger': resolve(dir, '..', 'logger', 'src', 'index.ts'),
     },
   },
 });

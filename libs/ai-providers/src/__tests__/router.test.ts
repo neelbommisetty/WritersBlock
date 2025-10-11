@@ -9,7 +9,9 @@ vi.mock('@writers-block/ai-core', async () => {
 
 import type { BaseModel, ModelCallInput, ModelCallMode } from '@writers-block/ai-core';
 
-import { ModelRouter } from '../router.js';
+import { isDebugLoggingEnabled } from '@writers-block/logger';
+
+import { ModelRouter, setModelRouterLoggingEnabled } from '../router.js';
 import { ModelRegistry } from '../registry.js';
 import { CostTier, ProviderId, type ModelDefinition, type ModelKey } from '../types.js';
 
@@ -168,6 +170,8 @@ describe('ModelRouter', () => {
   });
 
   it('applies retry and logging middleware to routed models', async () => {
+    const originalLogging = isDebugLoggingEnabled();
+    setModelRouterLoggingEnabled(true);
     let attempt = 0;
     const call = vi.fn(async (_input: ModelCallInput) => {
       attempt += 1;
@@ -192,23 +196,27 @@ describe('ModelRouter', () => {
       logging: { logger: { info, error } },
     });
 
-    const model = router.getModelFor('static');
-    const result = await model.call(callInput);
+    try {
+      const model = router.getModelFor('static');
+      const result = await model.call(callInput);
 
-    expect(call).toHaveBeenCalledTimes(2);
-    expect(info).toHaveBeenCalledTimes(2);
-    expect(info).toHaveBeenNthCalledWith(1, 'Calling model: resilient-model', {
-      mode: 'text',
-    });
-    expect(info).toHaveBeenNthCalledWith(
-      2,
-      'Model resilient-model succeeded',
-      expect.objectContaining({
+      expect(call).toHaveBeenCalledTimes(2);
+      expect(info).toHaveBeenCalledTimes(2);
+      expect(info).toHaveBeenNthCalledWith(1, 'Calling model: resilient-model', {
         mode: 'text',
-        durationMs: expect.any(Number),
-      }),
-    );
-    expect(error).not.toHaveBeenCalled();
-    expect(result.text).toBe('success');
+      });
+      expect(info).toHaveBeenNthCalledWith(
+        2,
+        'Model resilient-model succeeded',
+        expect.objectContaining({
+          mode: 'text',
+          durationMs: expect.any(Number),
+        }),
+      );
+      expect(error).not.toHaveBeenCalled();
+      expect(result.text).toBe('success');
+    } finally {
+      setModelRouterLoggingEnabled(originalLogging);
+    }
   });
 });

@@ -14,6 +14,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '~': resolve(dir, 'src'),
+      '@writers-block/logger': resolve(dir, '..', 'logger', 'src', 'index.ts'),
     },
   },
 });
