@@ -104,10 +104,11 @@ const model = getModelFor('promptGen');
 const result = await model.call({ prompt: 'Draft a mystery writing prompt.' });
 ```
 
-The default `promptGen` route uses a failover chain (`openai.gpt-4o-mini` then `anthropic.claude-3.5-sonnet-latest`) with shared
+The default `promptGen` route uses a failover chain (`openai.gpt-5-mini` then `anthropic.claude-3.5-haiku-latest`) with shared
 retry and logging middleware. Override the defaults by calling `registerServiceRoute('promptGen', …)` at service start-up or by
-passing an explicit model key to `getModelFor`. Environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) configure the bundled
-adapters when custom clients are not supplied.
+passing an explicit model key to `getModelFor` (for example `openai.gpt-5-pro` or `anthropic.claude-4-sonnet-latest`) to opt into
+premium GPT-5 and Claude Sonnet tiers. Environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) configure the bundled adapters
+when custom clients are not supplied.
 
 ## Story prompt generator (`@writers-block/story-prompt-generator`)
 
