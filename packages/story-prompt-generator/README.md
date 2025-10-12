@@ -49,14 +49,14 @@ const payload: PromptGenInputType = {
 const validated = PromptGenInput.parse(payload);
 
 const result = await generatePrompt(validated, {
-  providerOverride: 'openai.gpt-5-mini',
+  providerOverride: 'openai.gpt-4o-mini',
   temperature: 0.8,
 });
 
 // Opt into premium tiers by swapping in keys such as 'openai.gpt-5-pro'
 // or 'anthropic.claude-4-sonnet-latest'.
 
-// Without an override the workspace default failover tries 'openai.gpt-5-mini'
+// Without an override the workspace default failover tries 'openai.gpt-4o-mini'
 // first and falls back to 'anthropic.claude-3.5-haiku-latest'.
 
 console.log(result.title);

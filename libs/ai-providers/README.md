@@ -130,7 +130,7 @@ const response = await model.call({ prompt: 'Generate a JSON outline…', mode: 
 
 At module load, the router seeds a `promptGen` route with a rotating failover strategy that shifts
 which provider handles the first attempt while still falling back to the other model on errors.
-This keeps the load balanced between OpenAI GPT-5 Mini and Claude 3.5 Haiku without sacrificing
+This keeps the load balanced between OpenAI GPT-4o Mini and Claude 3.5 Haiku without sacrificing
 resilience. Services that only need the
 workspace defaults can simply call:
 

@@ -115,7 +115,7 @@ const model = getModelFor('promptGen');
 const result = await model.call({ prompt: 'Draft a mystery writing prompt.' });
 ```
 
-The default `promptGen` route now balances requests across `openai.gpt-5-mini` and
+The default `promptGen` route now balances requests across `openai.gpt-4o-mini` and
 `anthropic.claude-3.5-haiku-latest` using a rotating failover strategy. Each request starts with a
 different provider but still falls back to the other candidate if the first attempt errors, keeping
 retry and logging middleware intact. Override the defaults by calling
