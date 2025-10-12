@@ -34,6 +34,7 @@
 - The API should provide endpoints for both deterministic and randomized prompt creation.
 - The UI must support selecting genre, plot point, and setting, with fallbacks to random values.
 - Plan for future personalization factors (user history, difficulty, etc.) when designing data contracts.
+- Adopt the shadcn/ui component library across `apps/web/`. Replace custom elements inside `apps/web/components/ui/` with the shadcn equivalents instead of maintaining bespoke implementations, and ensure the shadcn theming configuration aligns with the existing design tokens/theme.
 
 ## Documentation
 - Update `README.md` whenever you introduce new scripts, directories, or workflows.
