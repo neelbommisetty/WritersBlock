@@ -18,6 +18,7 @@ import type {
   PlotPoint,
   WorldSetting,
 } from '@writers-block/story-prompt-generator';
+import type { PromptRequestBody } from '@writers-block/api/src/server';
 
 import { LoadingScene } from './loading-scene';
 import { Badge } from './ui/badge';
@@ -150,6 +151,7 @@ export const PromptGenerator = () => {
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [result, setResult] = useState<PromptViewModel | null>(null);
+  const [lastRequest, setLastRequest] = useState<PromptRequestBody | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -210,6 +212,12 @@ export const PromptGenerator = () => {
     setActionError(null);
     try {
       const data = await getRandomPrompt();
+      const derivedPayload: PromptRequestBody = {
+        genreId: resolveGenreOptionId(data.genre),
+        plotPointId: data.plotPoint.id,
+        worldSettingId: data.worldSetting.id ?? resolveWorldLabel(data.worldSetting),
+      };
+      setLastRequest(derivedPayload);
       setResult(data);
       resetSelectors();
       setIsIntentionalOpen(false);
@@ -245,26 +253,12 @@ export const PromptGenerator = () => {
     setIsIntentionalOpen(true);
   };
 
-  const handleCreatePrompt = async () => {
-    if (!catalogs) {
-      return;
-    }
-
-    if (!selectedGenreId || !selectedPlotPointId || !selectedWorldSettingId) {
-      setActionError('Please choose a genre, plot point, and world setting before generating a prompt.');
-      return;
-    }
-
+  const executePromptRequest = async (payload: PromptRequestBody) => {
     setIsActionLoading(true);
     setActionError(null);
+    setLastRequest(payload);
 
     try {
-      const payload = {
-        genreId: selectedGenreId,
-        plotPointId: selectedPlotPointId,
-        worldSettingId: selectedWorldSettingId,
-      };
-
       const data = await createPrompt(payload);
       setResult(data);
     } catch (error) {
@@ -276,6 +270,33 @@ export const PromptGenerator = () => {
     } finally {
       setIsActionLoading(false);
     }
+  };
+
+  const handleCreatePrompt = async () => {
+    if (!catalogs) {
+      return;
+    }
+
+    if (!selectedGenreId || !selectedPlotPointId || !selectedWorldSettingId) {
+      setActionError('Please choose a genre, plot point, and world setting before generating a prompt.');
+      return;
+    }
+
+    const payload: PromptRequestBody = {
+      genreId: selectedGenreId,
+      plotPointId: selectedPlotPointId,
+      worldSettingId: selectedWorldSettingId,
+    };
+
+    await executePromptRequest(payload);
+  };
+
+  const handleRegenerate = async () => {
+    if (!lastRequest) {
+      return;
+    }
+
+    await executePromptRequest(lastRequest);
   };
 
   if (isCatalogLoading) {
@@ -462,12 +483,24 @@ export const PromptGenerator = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle>Results</CardTitle>
-          <CardDescription>
-            {result
-              ? 'Here is your freshly minted prompt. Save it, expand it, or spin up another inspiration.'
-              : 'Run a random or intentional prompt to see your story ingredients take shape.'}
-          </CardDescription>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-1">
+              <CardTitle>Results</CardTitle>
+              <CardDescription>
+                {result
+                  ? 'Here is your freshly minted prompt. Save it, expand it, or spin up another inspiration.'
+                  : 'Run a random or intentional prompt to see your story ingredients take shape.'}
+              </CardDescription>
+            </div>
+            <Button
+              type="button"
+              className="w-full sm:w-auto"
+              disabled={isActionLoading || !lastRequest}
+              onClick={handleRegenerate}
+            >
+              Regenerate prompt
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           {isActionLoading ? (
