@@ -324,9 +324,11 @@ export const PromptGenerator = () => {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <Button className="w-full sm:w-auto" disabled={isActionLoading} onClick={handleRandomPrompt}>
             <Sparkles className="mr-2 h-4 w-4" aria-hidden />
-            Spark the imagination
+            Generate random prompt
           </Button>
-          <p className="text-sm text-foreground/70">Prefer to steer the ship yourself? Open the intentional controls.</p>
+          <p className="text-sm text-foreground/70">
+            Want to pick every detail instead of rolling at random? Open the intentional controls.
+          </p>
         </div>
 
         <div className="rounded-lg border border-border/60 bg-background/60">
