@@ -27,7 +27,7 @@ import { createOpenAIModel, setOpenAIDefaults } from '@writers-block/ai-provider
 
 setOpenAIDefaults({ apiKey: process.env.OPENAI_API_KEY! });
 
-const model = createOpenAIModel('gpt-4o-mini');
+const model = createOpenAIModel('gpt-5-mini');
 ```
 
 You can override credentials or inject mocked clients for individual factories by passing `apiKey`
@@ -41,8 +41,8 @@ call:
 ```ts
 import { createOpenAIModel, createAnthropicModel } from '@writers-block/ai-providers';
 
-const textModel = createOpenAIModel('gpt-4o-mini');
-const jsonModel = createAnthropicModel('claude-3-5-sonnet-20240620', { supportsJson: true });
+const textModel = createOpenAIModel('gpt-5-mini');
+const jsonModel = createAnthropicModel('claude-3-5-haiku-latest', { supportsJson: true });
 ```
 
 Factory arguments accept optional overrides to tune metadata (context window, `costTier`,
@@ -57,8 +57,8 @@ requested mode before issuing SDK calls and converts response payloads back into
 label, provider, capability fields, and release stage. Helper functions register a curated set of
 defaults when the module loads:
 
-- `registerDefaultOpenAIModels()` adds GPT-4.1 Mini, GPT-4o Mini, and GPT-4o definitions.
-- `registerDefaultAnthropicModels()` adds the Claude 3.5 Sonnet definition.
+- `registerDefaultOpenAIModels()` adds the GPT-5 Mini, GPT-5, GPT-5 Pro, GPT-4.1 Mini, GPT-4o Mini, and GPT-4o definitions.
+- `registerDefaultAnthropicModels()` adds the Claude 3.5 Haiku, Claude 3.7 Sonnet, and Claude 4 Sonnet definitions.
 
 You can register custom models at start-up:
 
@@ -68,14 +68,14 @@ import { CostTier, ProviderId, createOpenAIModel, modelRegistry } from '@writers
 modelRegistry.register({
   create: (options) =>
     createOpenAIModel(
-      'gpt-4o',
+      'gpt-5',
       { costTier: CostTier.Premium, supportsJson: true },
       options,
     ),
   metadata: {
-    key: 'openai.gpt-4o-custom',
+    key: 'openai.gpt-5-custom',
     providerId: ProviderId.OpenAI,
-    label: 'OpenAI GPT-4o (custom limits)',
+    label: 'OpenAI GPT-5 (custom limits)',
     modes: ['text', 'json'],
     supportsJson: true,
     costTier: CostTier.Premium,
@@ -121,7 +121,7 @@ const response = await model.call({ prompt: 'Generate a JSON outline…', mode: 
 ## Default `promptGen` route
 
 At module load, the router seeds a `promptGen` route with a failover strategy pointing at the
-OpenAI `gpt-4o-mini` model first and Claude 3.5 Sonnet as a backup. Services that only need the
+OpenAI `gpt-5-mini` model first and Claude 3.5 Haiku as a backup. Services that only need the
 workspace defaults can simply call:
 
 ```ts
@@ -132,4 +132,6 @@ const model = getModelFor('promptGen');
 
 Override the behaviour by registering your own route during service start-up (call
 `registerServiceRoute('promptGen', …)` before the first lookup) or by passing an override model key
-into `getModelFor('promptGen', 'openai.gpt-4o')` when executing a request.
+into `getModelFor('promptGen', 'anthropic.claude-4-sonnet-latest')` or
+`getModelFor('promptGen', 'openai.gpt-5-pro')` when executing a request to opt into premium Claude
+Sonnet 4 or GPT-5 tiers.
