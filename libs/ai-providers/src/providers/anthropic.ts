@@ -302,9 +302,10 @@ const createAnthropicModelDefinition = (
 const DEFAULT_ANTHROPIC_MODEL_CONFIGS: readonly AnthropicModelDefinitionConfig[] = [
   {
     key: 'anthropic.claude-3.5-sonnet-latest',
-    modelId: 'claude-3-5-sonnet-latest',
+    modelId: 'claude-3-5-sonnet-20240620',
     label: 'Anthropic Claude 3.5 Sonnet',
-    description: 'Balanced Claude 3.5 Sonnet model optimised for high-quality reasoning and structured outputs.',
+    description:
+      'Balanced Claude 3.5 Sonnet model (2024-06-20 release) optimised for high-quality reasoning and structured outputs.',
     releaseStage: 'ga',
     maxOutputTokens: 8192,
     contextWindow: 200000,
