@@ -48,7 +48,11 @@ const SelectContent = React.forwardRef<React.ElementRef<typeof SelectPrimitive.C
           <ChevronUpIcon className="h-4 w-4" />
         </SelectPrimitive.ScrollUpButton>
         <SelectPrimitive.Viewport
-          className={cn('p-1', position === 'popper' && 'h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]')}
+          className={cn(
+            'p-1 bg-popover text-popover-foreground',
+            position === 'popper' &&
+              'h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]',
+          )}
         >
           {children}
         </SelectPrimitive.Viewport>
