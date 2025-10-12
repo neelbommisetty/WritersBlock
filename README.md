@@ -48,7 +48,7 @@ so that Turbo coordinates dependency builds before the target package executes.
 
 ### Logging defaults
 
-Workspace logging is centralised through `@writers-block/logger` and initialised by the root Turbo scripts. Running `pnpm dev` enables verbose output (`LOG_LEVEL=TRACE`) so trace and debug statements are visible during development. Conversely, `pnpm build` pins the log level to `INFO` so production bundles only emit actionable messages. Override either behaviour by exporting `LOG_LEVEL` before invoking the scripts—runtime helpers such as `setLogLevel` and `setDebugLoggingEnabled` remain available for dynamic adjustments inside services.
+Workspace logging is centralised through `@writers-block/logger` and initialised by the root Turbo scripts. Running `pnpm dev` enables verbose output (`LOG_LEVEL=TRACE`) so trace and debug statements are visible during development. Conversely, `pnpm build` pins the log level to `INFO` so production bundles only emit actionable messages. Override either behaviour by exporting `LOG_LEVEL` before invoking the scripts—runtime helpers such as `setLogLevel` remain available for dynamic adjustments inside services.
 
 ### Changeset workflow
 

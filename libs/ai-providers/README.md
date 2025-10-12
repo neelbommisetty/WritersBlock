@@ -14,16 +14,13 @@ contracts defined in [`@writers-block/ai-core`](../ai-core/README.md) so every s
 - Provide a shared registry and router so higher-level packages can declare their model needs
   without hardcoding provider-specific logic.
 
-## Environment configuration
+## Configuring providers
 
-The package no longer inspects `process.env` at module load. Instead, call the configuration
-helpers during your application bootstrap to persist credentials and other shared defaults:
+The package exposes helpers such as `setOpenAIDefaults` and `setAnthropicDefaults` for supplying
+API keys, base URLs, retry policies, or mocked SDK clients. Call these during your application
+bootstrap to centralise configuration and avoid passing credentials throughout your codebase.
 
-- `setOpenAIDefaults({ apiKey, client, ... })`
-- `setAnthropicDefaults({ apiKey, client, ... })`
-
-Once defaults are registered, every factory that omits explicit options will fall back to the
-stored values. For example:
+For example:
 
 ```ts
 import { createOpenAIModel, setOpenAIDefaults } from '@writers-block/ai-providers';

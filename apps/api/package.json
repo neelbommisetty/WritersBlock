@@ -20,6 +20,7 @@
     "@writers-block/ai-providers": "workspace:*",
     "@writers-block/logger": "workspace:*",
     "@writers-block/story-prompt-generator": "workspace:*",
+    "dotenv": "^16.4.5",
     "hono": "^4.6.8",
     "zod": "^3.23.8"
   }

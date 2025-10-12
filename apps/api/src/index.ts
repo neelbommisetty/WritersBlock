@@ -1,7 +1,10 @@
+import { config as loadEnv } from 'dotenv';
 import { serve } from '@hono/node-server';
-import { createLogger, getLogLevel, setDebugLoggingEnabled } from '@writers-block/logger';
+import { createLogger, getLogLevel, setLogLevel } from '@writers-block/logger';
 
 import { configureProviderDefaults } from './bootstrapProviders.js';
+
+loadEnv();
 
 const logger = createLogger('api:index');
 
@@ -12,7 +15,7 @@ const shouldEnableVerboseLogging =
   environment !== 'production';
 
 if (shouldEnableVerboseLogging) {
-  setDebugLoggingEnabled(true);
+  setLogLevel('TRACE');
   logger.info('Enabled verbose logging for development defaults');
 }
 

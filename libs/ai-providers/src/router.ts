@@ -6,7 +6,7 @@ import type {
   ModelCallMode,
 } from '@writers-block/ai-core';
 import { applyMiddleware, withLogging, withRetry, type RetryOptions } from '@writers-block/ai-core';
-import { createLogger, setDebugLoggingEnabled } from '@writers-block/logger';
+import { createLogger, setLogLevel, type LogLevel } from '@writers-block/logger';
 
 import { modelRegistry, type ModelRegistry } from './registry.js';
 import { CostTier, type ModelKey, type ModelMetadata } from './types.js';
@@ -433,8 +433,8 @@ export class ModelRouter {
   }
 }
 
-export const setModelRouterLoggingEnabled = (enabled: boolean): void => {
-  setDebugLoggingEnabled(enabled);
+export const setModelRouterLogLevel = (level: LogLevel): void => {
+  setLogLevel(level);
 };
 
 const defaultRouter = new ModelRouter();

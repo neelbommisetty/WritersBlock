@@ -17,15 +17,6 @@ export interface Logger {
   readonly fatal: (message: string, context?: LogContext) => void;
 }
 
-const LOG_LEVELS: readonly LogLevel[] = [
-  'TRACE',
-  'DEBUG',
-  'INFO',
-  'WARN',
-  'ERROR',
-  'FATAL',
-];
-
 const LOG_LEVEL_WEIGHTS: Record<LogLevel, number> = {
   TRACE: 10,
   DEBUG: 20,
@@ -35,45 +26,12 @@ const LOG_LEVEL_WEIGHTS: Record<LogLevel, number> = {
   FATAL: 60,
 };
 
-const parseLogLevel = (value: string | undefined): LogLevel | undefined => {
-  if (!value) {
-    return undefined;
-  }
-
-  const upper = value.trim().toUpperCase();
-
-  if ((LOG_LEVELS as readonly string[]).includes(upper)) {
-    return upper as LogLevel;
-  }
-
-  return undefined;
-};
-
-const envLogLevel = parseLogLevel(
-  process.env.LOG_LEVEL ?? process.env.WRITERSBLOCK_LOG_LEVEL,
-);
-
-let currentLogLevel: LogLevel = envLogLevel ?? 'INFO';
-let logLevelExplicitlySet = envLogLevel !== undefined;
-let debugLoggingEnabled = LOG_LEVEL_WEIGHTS[currentLogLevel] < LOG_LEVEL_WEIGHTS.INFO;
-
-export const isDebugLoggingEnabled = (): boolean => debugLoggingEnabled;
-
-export const setDebugLoggingEnabled = (enabled: boolean): void => {
-  debugLoggingEnabled = enabled;
-
-  if (!logLevelExplicitlySet) {
-    currentLogLevel = enabled ? 'TRACE' : 'INFO';
-  }
-};
+let currentLogLevel: LogLevel = 'INFO';
 
 export const getLogLevel = (): LogLevel => currentLogLevel;
 
 export const setLogLevel = (level: LogLevel): void => {
   currentLogLevel = level;
-  logLevelExplicitlySet = true;
-
-  debugLoggingEnabled = LOG_LEVEL_WEIGHTS[level] < LOG_LEVEL_WEIGHTS.INFO;
 };
 
 const formatMessage = (namespace: string | undefined, message: string): string =>
@@ -136,10 +94,6 @@ const shouldEmit = (level: LogLevel): boolean => {
   const threshold = LOG_LEVEL_WEIGHTS[currentLogLevel];
 
   if (weight < threshold) {
-    return false;
-  }
-
-  if (!debugLoggingEnabled && !logLevelExplicitlySet && weight < LOG_LEVEL_WEIGHTS.INFO) {
     return false;
   }
 
