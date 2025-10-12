@@ -10,12 +10,25 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        border: 'hsl(var(--border))',
+        input: 'hsl(var(--input))',
+        ring: 'hsl(var(--ring))',
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
-        accent: 'hsl(var(--accent))',
+        primary: 'hsl(var(--primary))',
+        'primary-foreground': 'hsl(var(--primary-foreground))',
+        secondary: 'hsl(var(--secondary))',
+        'secondary-foreground': 'hsl(var(--secondary-foreground))',
+        destructive: 'hsl(var(--destructive))',
+        'destructive-foreground': 'hsl(var(--destructive-foreground))',
         muted: 'hsl(var(--muted))',
-        border: 'hsl(var(--border))',
-        ring: 'hsl(var(--ring))',
+        'muted-foreground': 'hsl(var(--muted-foreground))',
+        accent: 'hsl(var(--accent))',
+        'accent-foreground': 'hsl(var(--accent-foreground))',
+        popover: 'hsl(var(--popover))',
+        'popover-foreground': 'hsl(var(--popover-foreground))',
+        card: 'hsl(var(--card))',
+        'card-foreground': 'hsl(var(--card-foreground))',
       },
       fontFamily: {
         sans: ['var(--font-body)', 'system-ui'],
@@ -23,9 +36,9 @@ const config: Config = {
         mono: ['var(--font-code)', 'monospace'],
       },
       borderRadius: {
-        lg: 'var(--radius-lg)',
-        md: 'calc(var(--radius-lg) - 4px)',
-        sm: 'calc(var(--radius-lg) - 8px)',
+        lg: 'var(--radius)',
+        md: 'calc(var(--radius) - 4px)',
+        sm: 'calc(var(--radius) - 8px)',
       },
       transitionTimingFunction: {
         'theme-swap': 'cubic-bezier(0.45, 0, 0.55, 1)',
