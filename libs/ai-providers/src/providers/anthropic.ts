@@ -3,6 +3,7 @@ import type {
   ContentBlock,
   Message,
   MessageCreateParamsNonStreaming,
+  Tool,
 } from '@anthropic-ai/sdk/resources/messages/messages';
 import type { BaseModel, ModelCallInput, ModelCallMode } from '@writers-block/ai-core';
 
@@ -149,6 +150,19 @@ const readContentBlockText = (block: ContentBlock | unknown): string | undefined
   return undefined;
 };
 
+const normaliseToolInputSchema = (schema: unknown): Tool.InputSchema => {
+  if (isObject(schema)) {
+    const { type: _type, ...rest } = schema as Record<string, unknown>;
+
+    return {
+      type: 'object',
+      ...rest,
+    } as Tool.InputSchema;
+  }
+
+  return { type: 'object' } as Tool.InputSchema;
+};
+
 const extractResponseText = (message: Message): string => {
   const textChunks: string[] = [];
 
@@ -213,16 +227,6 @@ export const createAnthropicModel = (
       };
 
       if (mode === 'json') {
-        const jsonSchema: Record<string, unknown> = isObject(input.jsonSchema)
-          ? { ...input.jsonSchema }
-          : {};
-
-        const schemaType = jsonSchema.type;
-
-        if (schemaType !== 'object') {
-          jsonSchema.type = 'object';
-        }
-
         const jsonRequest: AnthropicMessageRequest = {
           ...request,
           system: JSON_RESPONSE_SYSTEM_PROMPT,
@@ -231,7 +235,7 @@ export const createAnthropicModel = (
               name: JSON_RESPONSE_TOOL_NAME,
               description:
                 'Return the final structured response for the caller. The tool input must strictly conform to the declared JSON schema.',
-              input_schema: jsonSchema,
+              input_schema: normaliseToolInputSchema(input.jsonSchema),
             },
           ],
           tool_choice: {
