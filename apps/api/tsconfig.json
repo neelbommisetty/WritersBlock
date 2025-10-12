@@ -14,6 +14,9 @@
       ],
       "@writers-block/ai-providers": [
         "libs/ai-providers/src/index.ts"
+      ],
+      "@writers-block/logger": [
+        "libs/logger/dist/index.d.ts"
       ]
     }
   },

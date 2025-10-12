@@ -7,12 +7,14 @@
     "paths": {
       "@writers-block/ai-core": ["../ai-core/dist/index.d.ts"],
       "@writers-block/ai-providers": ["./src/index.ts"],
+      "@writers-block/logger": ["libs/logger/dist/index.d.ts"],
       "@writers-block/story-prompt-generator": ["../../packages/story-prompt-generator/src/index.ts"]
     }
   },
   "include": ["src/**/*"],
   "exclude": ["src/__tests__/**/*"],
   "references": [
-    { "path": "../ai-core" }
+    { "path": "../ai-core" },
+    { "path": "../logger" }
   ]
 }

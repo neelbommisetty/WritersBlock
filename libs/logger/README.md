@@ -14,7 +14,6 @@ If future requirements include log shipping, redaction, or asynchronous transpor
 
 ## Runtime configuration
 
-- `WRITERSBLOCK_DEBUG` – enables or disables logging entirely at startup. When enabled and no explicit log level is provided, the default level becomes `DEBUG`; otherwise the library defaults to `INFO`.
-- `WRITERSBLOCK_LOG_LEVEL` – optional override for the initial log level. Accepts `TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR`, or `FATAL`.
+- `LOG_LEVEL` – optional override for the initial log level. Accepts `TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR`, or `FATAL`. A legacy `WRITERSBLOCK_LOG_LEVEL` variable remains supported for backwards compatibility.
 
-Both options can be updated at runtime through `setDebugLoggingEnabled` and `setLogLevel` respectively.
+Verbose diagnostics can be toggled at runtime with `setDebugLoggingEnabled` or by calling `setLogLevel` directly. Any log level below `INFO` implicitly enables debug output.

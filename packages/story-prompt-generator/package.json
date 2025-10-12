@@ -28,6 +28,7 @@
   "dependencies": {
     "@writers-block/ai-core": "workspace:*",
     "@writers-block/ai-providers": "workspace:*",
+    "@writers-block/logger": "workspace:*",
     "zod": "^3.23.8"
   }
 }

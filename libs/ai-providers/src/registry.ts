@@ -1,4 +1,5 @@
 import type { BaseModel } from '@writers-block/ai-core';
+import { createLogger } from '@writers-block/logger';
 
 import type {
   ModelDefinition,
@@ -11,12 +12,20 @@ import type {
 export class ModelRegistry {
   private readonly models = new Map<ModelKey, ModelDefinition>();
 
+  private readonly logger = createLogger('ai-providers:registry');
+
   register(definition: ModelDefinition): void {
     const { metadata } = definition;
 
     if (this.models.has(metadata.key)) {
       throw new Error(`Model "${metadata.key}" has already been registered.`);
     }
+
+    this.logger.debug('Registering model', {
+      key: metadata.key,
+      providerId: metadata.providerId,
+      modes: metadata.modes,
+    });
 
     this.models.set(metadata.key, {
       ...definition,
@@ -25,6 +34,7 @@ export class ModelRegistry {
   }
 
   registerMany(definitions: Iterable<ModelDefinition>): void {
+    this.logger.debug('Registering batch of models');
     for (const definition of definitions) {
       this.register(definition);
     }
@@ -63,6 +73,11 @@ export class ModelRegistry {
     if (!definition) {
       throw new Error(`Model "${key}" has not been registered.`);
     }
+
+    this.logger.debug('Creating model instance', {
+      key,
+      hasOptions: options !== undefined,
+    });
 
     return definition.create(options);
   }

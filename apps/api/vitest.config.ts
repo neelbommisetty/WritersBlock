@@ -39,6 +39,15 @@ export default defineConfig({
         'src',
         'index.ts',
       ),
+      '@writers-block/logger': resolve(
+        dir,
+        '..',
+        '..',
+        'libs',
+        'logger',
+        'src',
+        'index.ts',
+      ),
     },
   },
 });

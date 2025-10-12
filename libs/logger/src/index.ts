@@ -35,16 +35,6 @@ const LOG_LEVEL_WEIGHTS: Record<LogLevel, number> = {
   FATAL: 60,
 };
 
-const truthyValues = new Set(['1', 'true', 'yes', 'on']);
-
-const parseDebugFlag = (value: string | undefined): boolean => {
-  if (!value) {
-    return false;
-  }
-
-  return truthyValues.has(value.trim().toLowerCase());
-};
-
 const parseLogLevel = (value: string | undefined): LogLevel | undefined => {
   if (!value) {
     return undefined;
@@ -59,12 +49,13 @@ const parseLogLevel = (value: string | undefined): LogLevel | undefined => {
   return undefined;
 };
 
-const envDebugEnabled = parseDebugFlag(process.env.WRITERSBLOCK_DEBUG);
-const envLogLevel = parseLogLevel(process.env.WRITERSBLOCK_LOG_LEVEL);
+const envLogLevel = parseLogLevel(
+  process.env.LOG_LEVEL ?? process.env.WRITERSBLOCK_LOG_LEVEL,
+);
 
-let debugLoggingEnabled = envDebugEnabled;
-let currentLogLevel: LogLevel = envLogLevel ?? (debugLoggingEnabled ? 'DEBUG' : 'INFO');
+let currentLogLevel: LogLevel = envLogLevel ?? 'INFO';
 let logLevelExplicitlySet = envLogLevel !== undefined;
+let debugLoggingEnabled = LOG_LEVEL_WEIGHTS[currentLogLevel] < LOG_LEVEL_WEIGHTS.INFO;
 
 export const isDebugLoggingEnabled = (): boolean => debugLoggingEnabled;
 
@@ -72,7 +63,7 @@ export const setDebugLoggingEnabled = (enabled: boolean): void => {
   debugLoggingEnabled = enabled;
 
   if (!logLevelExplicitlySet) {
-    currentLogLevel = enabled ? 'DEBUG' : 'INFO';
+    currentLogLevel = enabled ? 'TRACE' : 'INFO';
   }
 };
 
@@ -81,6 +72,8 @@ export const getLogLevel = (): LogLevel => currentLogLevel;
 export const setLogLevel = (level: LogLevel): void => {
   currentLogLevel = level;
   logLevelExplicitlySet = true;
+
+  debugLoggingEnabled = LOG_LEVEL_WEIGHTS[level] < LOG_LEVEL_WEIGHTS.INFO;
 };
 
 const formatMessage = (namespace: string | undefined, message: string): string =>
@@ -92,10 +85,14 @@ const callConsole = (
   message: string,
   context?: LogContext,
 ): void => {
-  const candidate = console[method];
-  const fallbackFn = console[fallback];
-  const fn = typeof candidate === 'function' ? candidate : fallbackFn;
-  const invoker = typeof fn === 'function' ? fn : console.log;
+  const toCallable = (value: unknown): ((...args: unknown[]) => void) | undefined =>
+    typeof value === 'function' ? (value as (...args: unknown[]) => void) : undefined;
+
+  const candidate = toCallable(console[method as keyof Console]);
+  const fallbackFn = toCallable(console[fallback as keyof Console]);
+  const invoker = (candidate ?? fallbackFn ?? console.log.bind(console)) as (
+    ...args: unknown[]
+  ) => void;
 
   if (context !== undefined) {
     invoker(message, context);
@@ -135,11 +132,18 @@ const emit = (level: LogLevel, message: string, context?: LogContext): void => {
 };
 
 const shouldEmit = (level: LogLevel): boolean => {
-  if (!debugLoggingEnabled) {
+  const weight = LOG_LEVEL_WEIGHTS[level];
+  const threshold = LOG_LEVEL_WEIGHTS[currentLogLevel];
+
+  if (weight < threshold) {
     return false;
   }
 
-  return LOG_LEVEL_WEIGHTS[level] >= LOG_LEVEL_WEIGHTS[currentLogLevel];
+  if (!debugLoggingEnabled && !logLevelExplicitlySet && weight < LOG_LEVEL_WEIGHTS.INFO) {
+    return false;
+  }
+
+  return true;
 };
 
 const createLevelLogger = (

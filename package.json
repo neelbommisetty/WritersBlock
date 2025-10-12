@@ -14,8 +14,8 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "turbo run build",
-    "dev": "turbo run dev --parallel",
+    "build": "node --loader ts-node/esm tools/run-task.ts build",
+    "dev": "node --loader ts-node/esm tools/run-task.ts dev --parallel",
     "test": "turbo run test",
     "test:watch": "turbo run test -- --watch",
     "lint": "turbo run lint",

@@ -88,5 +88,5 @@ Key exported types:
 Run the Vitest suite locally with:
 
 ```bash
-pnpm --filter @writers-block/story-prompt-generator test
+pnpm run test -- --filter=@writers-block/story-prompt-generator
 ```
