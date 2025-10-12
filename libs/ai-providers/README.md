@@ -42,7 +42,7 @@ call:
 import { createOpenAIModel, createAnthropicModel } from '@writers-block/ai-providers';
 
 const textModel = createOpenAIModel('gpt-4o-mini');
-const jsonModel = createAnthropicModel('claude-3-5-sonnet-latest', { supportsJson: true });
+const jsonModel = createAnthropicModel('claude-3-5-sonnet-20240620', { supportsJson: true });
 ```
 
 Factory arguments accept optional overrides to tune metadata (context window, `costTier`,
