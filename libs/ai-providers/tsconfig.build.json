@@ -4,6 +4,12 @@
     "declaration": true,
     "declarationMap": true,
     "emitDeclarationOnly": false,
-    "noEmit": false
-  }
+    "noEmit": false,
+    "rootDir": ".."
+  },
+  "include": [
+    "src/**/*",
+    "../ai-core/src/**/*",
+    "../logger/src/**/*"
+  ]
 }
