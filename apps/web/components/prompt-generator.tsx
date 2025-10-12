@@ -151,6 +151,7 @@ export const PromptGenerator = () => {
   const [actionError, setActionError] = useState<string | null>(null);
   const [result, setResult] = useState<PromptViewModel | null>(null);
   const [lastRequest, setLastRequest] = useState<PromptRequestBody | null>(null);
+  const [areControlsOpen, setAreControlsOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -186,6 +187,20 @@ export const PromptGenerator = () => {
 
     return () => {
       cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1024px)');
+    const syncControlsVisibility = () => {
+      setAreControlsOpen(media.matches);
+    };
+
+    syncControlsVisibility();
+    media.addEventListener('change', syncControlsVisibility);
+
+    return () => {
+      media.removeEventListener('change', syncControlsVisibility);
     };
   }, []);
 
@@ -328,194 +343,202 @@ export const PromptGenerator = () => {
 
   return (
     <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:space-y-0">
-      <section className="space-y-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Quick spark</CardTitle>
-            <CardDescription>Jump straight to a surprise prompt.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Button className="w-full" disabled={isActionLoading} onClick={handleRandomPrompt}>
-              <Sparkles className="mr-2 h-4 w-4" aria-hidden /> Generate random prompt
-            </Button>
-          </CardContent>
-        </Card>
+      <div className="space-y-4">
+        <div className="lg:hidden">
+          <Button
+            className="w-full"
+            variant="outline"
+            onClick={() => setAreControlsOpen((previous) => !previous)}
+          >
+            {areControlsOpen ? 'Hide idea builder' : 'Show idea builder'}
+          </Button>
+        </div>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Custom prompt</CardTitle>
-            <CardDescription>Pick the ingredients you want to explore.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground" htmlFor="genre-selector">
-                Genre
-              </label>
-              <Select
-                id="genre-selector"
-                disabled={isActionLoading}
-                value={selectedGenreId}
-                onChange={(event) => setSelectedGenreId(event.target.value)}
-              >
-                <option value="" disabled>
-                  Select a genre…
-                </option>
-                {genreGroups
-                  .slice()
-                  .sort((a, b) => a.label.localeCompare(b.label))
-                  .map((group) => (
-                    <optgroup key={group.id} label={group.label}>
-                      {group.options.map((option) => (
-                        <option key={option.id} value={option.id}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-              </Select>
-              {currentGenre?.description ? (
-                <p className="text-xs text-foreground/70">{currentGenre.description}</p>
-              ) : null}
-            </div>
+        <section className={`space-y-4 ${areControlsOpen ? 'block' : 'hidden'} lg:block`}>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Quick spark</CardTitle>
+              <CardDescription>Jump straight to a surprise prompt.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Button className="w-full" disabled={isActionLoading} onClick={handleRandomPrompt}>
+                <Sparkles className="mr-2 h-4 w-4" aria-hidden /> Generate random prompt
+              </Button>
+            </CardContent>
+          </Card>
 
-            <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-2">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Custom prompt</CardTitle>
+              <CardDescription>Pick the ingredients you want to explore.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground" htmlFor="plot-point">
-                  Plot point
+                <label className="text-sm font-medium text-foreground" htmlFor="genre-selector">
+                  Genre
                 </label>
                 <Select
-                  id="plot-point"
+                  id="genre-selector"
                   disabled={isActionLoading}
-                  value={selectedPlotPointId}
-                  onChange={(event) => setSelectedPlotPointId(event.target.value)}
+                  value={selectedGenreId}
+                  onChange={(event) => setSelectedGenreId(event.target.value)}
                 >
                   <option value="" disabled>
-                    Choose a plot turn…
+                    Select a genre…
                   </option>
-                  {catalogs.plotPoints
+                  {genreGroups
                     .slice()
-                    .sort((a, b) => resolvePlotPointLabel(a).localeCompare(resolvePlotPointLabel(b)))
-                    .map((plot) => (
-                      <option key={plot.id} value={plot.id}>
-                        {resolvePlotPointLabel(plot)}
-                      </option>
+                    .sort((a, b) => a.label.localeCompare(b.label))
+                    .map((group) => (
+                      <optgroup key={group.id} label={group.label}>
+                        {group.options.map((option) => (
+                          <option key={option.id} value={option.id}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                 </Select>
-                {currentPlot?.premise ? (
-                  <p className="text-xs text-foreground/70">{currentPlot.premise}</p>
+                {currentGenre?.description ? (
+                  <p className="text-xs text-foreground/70">{currentGenre.description}</p>
                 ) : null}
               </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground" htmlFor="world-setting">
-                  World setting
-                </label>
-                <Select
-                  id="world-setting"
-                  disabled={isActionLoading}
-                  value={selectedWorldSettingId}
-                  onChange={(event) => setSelectedWorldSettingId(event.target.value)}
-                >
-                  <option value="" disabled>
-                    Select a backdrop…
-                  </option>
-                  {catalogs.worldSettings
-                    .slice()
-                    .sort((a, b) => resolveWorldLabel(a).localeCompare(resolveWorldLabel(b)))
-                    .map((setting) => {
-                      const value = setting.id ?? resolveWorldLabel(setting);
-                      return (
-                        <option key={value} value={value}>
-                          {resolveWorldLabel(setting)}
-                        </option>
-                      );
-                    })}
-                </Select>
-                {currentWorld?.description ? (
-                  <p className="text-xs text-foreground/70">{currentWorld.description}</p>
-                ) : null}
-              </div>
-            </div>
 
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-full sm:w-auto"
-                disabled={isActionLoading}
-                onClick={handleRandomizeIntentional}
-              >
-                <Shuffle className="mr-2 h-4 w-4" aria-hidden /> Randomize
-              </Button>
-              <Button
-                type="button"
-                className="w-full sm:w-auto"
-                disabled={isGenerateDisabled}
-                onClick={handleCreatePrompt}
-              >
-                Generate
-              </Button>
-            </div>
-            {actionError ? <p className="text-sm text-red-600">{actionError}</p> : null}
-          </CardContent>
-        </Card>
-      </section>
-
-      <Card>
-        <CardHeader className="gap-3 sm:flex sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-1">
-            <CardTitle className="text-base">Prompt preview</CardTitle>
-            <CardDescription>
-              {result ? 'Your latest selections stitched into a writing spark.' : 'Generate to see the title and prompt.'}
-            </CardDescription>
-          </div>
-          <Button
-            type="button"
-            className="w-full sm:w-auto"
-            disabled={isActionLoading || !lastRequest}
-            onClick={handleRegenerate}
-          >
-            Regenerate
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {isActionLoading ? (
-            <LoadingScene className="py-10" label="Weaving narrative threads…" />
-          ) : actionError && !result ? (
-            <p className="text-sm text-red-600">{actionError}</p>
-          ) : result ? (
-            <div className="space-y-6">
-              <div className="flex flex-wrap gap-2">
-                <Badge>{result.genre.name}</Badge>
-                <Badge variant="outline">{resolvePlotPointLabel(result.plotPoint)}</Badge>
-                <Badge variant="outline">{resolveWorldLabel(result.worldSetting)}</Badge>
-              </div>
               <div className="space-y-4">
-                <section className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground/60">Title</h3>
-                  <p className="font-display text-xl">{result.prompt.title}</p>
-                </section>
-                <section className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground/60">Story prompt</h3>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-foreground" htmlFor="plot-point">
+                    Plot point
+                  </label>
+                  <Select
+                    id="plot-point"
+                    disabled={isActionLoading}
+                    value={selectedPlotPointId}
+                    onChange={(event) => setSelectedPlotPointId(event.target.value)}
+                  >
+                    <option value="" disabled>
+                      Choose a plot turn…
+                    </option>
+                    {catalogs.plotPoints
+                      .slice()
+                      .sort((a, b) => resolvePlotPointLabel(a).localeCompare(resolvePlotPointLabel(b)))
+                      .map((plot) => (
+                        <option key={plot.id} value={plot.id}>
+                          {resolvePlotPointLabel(plot)}
+                        </option>
+                      ))}
+                  </Select>
+                  {currentPlot?.premise ? (
+                    <p className="text-xs text-foreground/70">{currentPlot.premise}</p>
+                  ) : null}
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-foreground" htmlFor="world-setting">
+                    World setting
+                  </label>
+                  <Select
+                    id="world-setting"
+                    disabled={isActionLoading}
+                    value={selectedWorldSettingId}
+                    onChange={(event) => setSelectedWorldSettingId(event.target.value)}
+                  >
+                    <option value="" disabled>
+                      Select a backdrop…
+                    </option>
+                    {catalogs.worldSettings
+                      .slice()
+                      .sort((a, b) => resolveWorldLabel(a).localeCompare(resolveWorldLabel(b)))
+                      .map((setting) => {
+                        const value = setting.id ?? resolveWorldLabel(setting);
+                        return (
+                          <option key={value} value={value}>
+                            {resolveWorldLabel(setting)}
+                          </option>
+                        );
+                      })}
+                  </Select>
+                  {currentWorld?.description ? (
+                    <p className="text-xs text-foreground/70">{currentWorld.description}</p>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full sm:w-auto"
+                  disabled={isActionLoading}
+                  onClick={handleRandomizeIntentional}
+                >
+                  <Shuffle className="mr-2 h-4 w-4" aria-hidden /> Randomize
+                </Button>
+                <Button
+                  type="button"
+                  className="w-full sm:w-auto"
+                  disabled={isGenerateDisabled}
+                  onClick={handleCreatePrompt}
+                >
+                  Generate
+                </Button>
+              </div>
+              {actionError ? <p className="text-sm text-red-600">{actionError}</p> : null}
+            </CardContent>
+          </Card>
+        </section>
+      </div>
+
+      <div className="space-y-6">
+        <Card>
+          <CardHeader className="gap-4 sm:flex sm:flex-row sm:items-start sm:justify-between">
+            <p className="text-sm text-foreground/70">
+              {result
+                ? 'Here’s the spark we shaped—let it lead you into the page.'
+                : 'Stir the controls to conjure a story seed, then follow it where it goes.'}
+            </p>
+            <Button
+              type="button"
+              className="w-full sm:w-auto"
+              disabled={isActionLoading || !lastRequest}
+              onClick={handleRegenerate}
+            >
+              Regenerate
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {isActionLoading ? (
+              <LoadingScene className="py-10" label="Weaving narrative threads…" />
+            ) : actionError && !result ? (
+              <p className="text-sm text-red-600">{actionError}</p>
+            ) : result ? (
+              <div className="space-y-6">
+                <div className="flex flex-wrap gap-2">
+                  <Badge>{result.genre.name}</Badge>
+                  <Badge variant="outline">{resolvePlotPointLabel(result.plotPoint)}</Badge>
+                  <Badge variant="outline">{resolveWorldLabel(result.worldSetting)}</Badge>
+                </div>
+                <div className="space-y-5">
+                  <p className="font-display text-xl leading-tight text-foreground">
+                    {result.prompt.title}
+                  </p>
                   <p className="rounded-lg border border-border/60 bg-muted/40 p-4 text-sm leading-relaxed text-foreground/90">
                     {result.prompt.prompt}
                   </p>
-                </section>
-                <section className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground/60">Hint</h3>
-                  <p className="rounded-lg border border-border/60 bg-muted/30 p-4 text-sm leading-relaxed text-foreground/80">
-                    {result.prompt.hint}
-                  </p>
-                </section>
+                  {result.prompt.hint ? (
+                    <p className="rounded-lg border border-border/60 bg-muted/20 p-4 text-sm italic text-foreground/75">
+                      {result.prompt.hint}
+                    </p>
+                  ) : null}
+                </div>
               </div>
-            </div>
-          ) : (
-            <p className="text-sm text-foreground/70">
-              Use the controls on the left to generate your next story idea.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+            ) : (
+              <p className="text-sm text-foreground/70">
+                When inspiration arrives it will unfurl here, ready for the page you’ll write below.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 };
