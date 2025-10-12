@@ -450,7 +450,7 @@ export const getModelFor = (serviceName: string, overrideKey?: ModelKey): BaseMo
   defaultRouter.getModelFor(serviceName, overrideKey);
 
 registerServiceRoute('promptGen', {
-  strategy: 'failover',
+  strategy: 'round_robin',
   models: ['openai.gpt-5-mini', 'anthropic.claude-3.5-haiku-latest'],
   retry: { retries: 2 },
 });

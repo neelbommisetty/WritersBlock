@@ -120,8 +120,8 @@ const response = await model.call({ prompt: 'Generate a JSON outline…', mode: 
 
 ## Default `promptGen` route
 
-At module load, the router seeds a `promptGen` route with a failover strategy pointing at the
-OpenAI `gpt-5-mini` model first and Claude 3.5 Haiku as a backup. Services that only need the
+At module load, the router seeds a `promptGen` route with a round-robin strategy that alternates
+between the OpenAI `gpt-5-mini` model and Claude 3.5 Haiku. Services that only need the
 workspace defaults can simply call:
 
 ```ts
