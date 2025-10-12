@@ -327,7 +327,7 @@ export const PromptGenerator = () => {
             Generate random prompt
           </Button>
           <p className="text-sm text-foreground/70">
-            Want to pick every detail instead of rolling at random? Open the intentional controls.
+            Choose your own genre, plot point, and world setting.
           </p>
         </div>
 
@@ -336,15 +336,20 @@ export const PromptGenerator = () => {
             type="button"
             className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left text-sm font-medium"
             onClick={() => setIsIntentionalOpen((open) => !open)}
+            aria-expanded={isIntentionalOpen}
+            aria-controls="prompt-generator-intentional-controls"
           >
-            <span>Be intentional</span>
+            <span>Customize prompt details</span>
             <ChevronDown
               className={`h-4 w-4 transition-transform ${isIntentionalOpen ? 'rotate-180' : ''}`}
               aria-hidden
             />
           </button>
           {isIntentionalOpen ? (
-            <div className="space-y-6 border-t border-border/60 px-4 py-4 sm:px-5 sm:py-6">
+            <div
+              id="prompt-generator-intentional-controls"
+              className="space-y-6 border-t border-border/60 px-4 py-4 sm:px-5 sm:py-6"
+            >
               <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-2">
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-foreground" htmlFor="genre-group">
