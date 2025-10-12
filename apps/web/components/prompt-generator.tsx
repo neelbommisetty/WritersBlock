@@ -24,7 +24,15 @@ import { LoadingScene } from './loading-scene';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
-import { Select } from './ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from './ui/select';
 
 interface CatalogState {
   readonly genres: readonly Genre[];
@@ -378,26 +386,28 @@ export const PromptGenerator = () => {
                   Genre
                 </label>
                 <Select
-                  id="genre-selector"
                   disabled={isActionLoading}
-                  value={selectedGenreId}
-                  onChange={(event) => setSelectedGenreId(event.target.value)}
+                  value={selectedGenreId || undefined}
+                  onValueChange={setSelectedGenreId}
                 >
-                  <option value="" disabled>
-                    Select a genre…
-                  </option>
-                  {genreGroups
-                    .slice()
-                    .sort((a, b) => a.label.localeCompare(b.label))
-                    .map((group) => (
-                      <optgroup key={group.id} label={group.label}>
-                        {group.options.map((option) => (
-                          <option key={option.id} value={option.id}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
+                  <SelectTrigger id="genre-selector">
+                    <SelectValue placeholder="Select a genre…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {genreGroups
+                      .slice()
+                      .sort((a, b) => a.label.localeCompare(b.label))
+                      .map((group) => (
+                        <SelectGroup key={group.id}>
+                          <SelectLabel>{group.label}</SelectLabel>
+                          {group.options.map((option) => (
+                            <SelectItem key={option.id} value={option.id}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      ))}
+                  </SelectContent>
                 </Select>
                 {currentGenre?.description ? (
                   <p className="text-xs text-foreground/70">{currentGenre.description}</p>
@@ -410,22 +420,23 @@ export const PromptGenerator = () => {
                     Plot point
                   </label>
                   <Select
-                    id="plot-point"
                     disabled={isActionLoading}
-                    value={selectedPlotPointId}
-                    onChange={(event) => setSelectedPlotPointId(event.target.value)}
+                    value={selectedPlotPointId || undefined}
+                    onValueChange={setSelectedPlotPointId}
                   >
-                    <option value="" disabled>
-                      Choose a plot turn…
-                    </option>
-                    {catalogs.plotPoints
-                      .slice()
-                      .sort((a, b) => resolvePlotPointLabel(a).localeCompare(resolvePlotPointLabel(b)))
-                      .map((plot) => (
-                        <option key={plot.id} value={plot.id}>
-                          {resolvePlotPointLabel(plot)}
-                        </option>
-                      ))}
+                    <SelectTrigger id="plot-point">
+                      <SelectValue placeholder="Choose a plot turn…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {catalogs.plotPoints
+                        .slice()
+                        .sort((a, b) => resolvePlotPointLabel(a).localeCompare(resolvePlotPointLabel(b)))
+                        .map((plot) => (
+                          <SelectItem key={plot.id} value={plot.id}>
+                            {resolvePlotPointLabel(plot)}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
                   </Select>
                   {currentPlot?.premise ? (
                     <p className="text-xs text-foreground/70">{currentPlot.premise}</p>
@@ -436,25 +447,26 @@ export const PromptGenerator = () => {
                     World setting
                   </label>
                   <Select
-                    id="world-setting"
                     disabled={isActionLoading}
-                    value={selectedWorldSettingId}
-                    onChange={(event) => setSelectedWorldSettingId(event.target.value)}
+                    value={selectedWorldSettingId || undefined}
+                    onValueChange={setSelectedWorldSettingId}
                   >
-                    <option value="" disabled>
-                      Select a backdrop…
-                    </option>
-                    {catalogs.worldSettings
-                      .slice()
-                      .sort((a, b) => resolveWorldLabel(a).localeCompare(resolveWorldLabel(b)))
-                      .map((setting) => {
-                        const value = setting.id ?? resolveWorldLabel(setting);
-                        return (
-                          <option key={value} value={value}>
-                            {resolveWorldLabel(setting)}
-                          </option>
-                        );
-                      })}
+                    <SelectTrigger id="world-setting">
+                      <SelectValue placeholder="Select a backdrop…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {catalogs.worldSettings
+                        .slice()
+                        .sort((a, b) => resolveWorldLabel(a).localeCompare(resolveWorldLabel(b)))
+                        .map((setting) => {
+                          const value = setting.id ?? resolveWorldLabel(setting);
+                          return (
+                            <SelectItem key={value} value={value}>
+                              {resolveWorldLabel(setting)}
+                            </SelectItem>
+                          );
+                        })}
+                    </SelectContent>
                   </Select>
                   {currentWorld?.description ? (
                     <p className="text-xs text-foreground/70">{currentWorld.description}</p>

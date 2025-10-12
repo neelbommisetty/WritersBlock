@@ -10,7 +10,21 @@
   --muted: 40 25% 85%;
   --border: 36 21% 80%;
   --ring: 25 70% 48%;
+  --card: var(--background);
+  --card-foreground: var(--foreground);
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --primary: var(--accent);
+  --primary-foreground: var(--foreground);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --muted-foreground: 30 20% 35%;
+  --accent-foreground: var(--foreground);
+  --destructive: 7 78% 52%;
+  --destructive-foreground: 42 53% 97%;
+  --input: var(--border);
   --radius-lg: 16px;
+  --radius: var(--radius-lg);
   --font-body: var(--font-typewriter, 'Courier Prime', monospace);
   --font-heading: var(--font-calligraphic, 'Cormorant Garamond', serif);
   --font-code: var(--font-typewriter, 'Courier Prime', monospace);
@@ -24,6 +38,19 @@
   --muted: 38 24% 86%;
   --border: 34 20% 78%;
   --ring: 22 72% 52%;
+  --card: 42 53% 97%;
+  --card-foreground: var(--foreground);
+  --popover: 42 53% 98%;
+  --popover-foreground: 28 35% 25%;
+  --primary: var(--accent);
+  --primary-foreground: 26 36% 16%;
+  --secondary: 38 22% 88%;
+  --secondary-foreground: 28 37% 24%;
+  --muted-foreground: 30 22% 40%;
+  --accent-foreground: 26 36% 16%;
+  --destructive: 7 78% 52%;
+  --destructive-foreground: 33 34% 96%;
+  --input: var(--border);
 }
 
 .ink {
@@ -34,6 +61,19 @@
   --muted: 215 16% 18%;
   --border: 215 18% 22%;
   --ring: 24 94% 62%;
+  --card: 220 26% 12%;
+  --card-foreground: var(--foreground);
+  --popover: 220 26% 14%;
+  --popover-foreground: var(--foreground);
+  --primary: var(--accent);
+  --primary-foreground: 220 26% 8%;
+  --secondary: 217 17% 22%;
+  --secondary-foreground: var(--foreground);
+  --muted-foreground: 218 13% 65%;
+  --accent-foreground: 220 26% 8%;
+  --destructive: 3 84% 58%;
+  --destructive-foreground: 220 26% 6%;
+  --input: var(--border);
 }
 
 body {
