@@ -93,21 +93,29 @@ The [`ModelRouter`](./src/router.ts) consumes the registry and exposes
 `registerServiceRoute(serviceName, config)` plus `getModelFor(serviceName, overrideKey?)`. Route
 configs determine how a service should select a model at call time:
 
-- `static` – always resolve the same model key.
-- `failover` – try models in order until one succeeds, deriving shared capability metadata (token
-  limits, supported modes) for the virtual route.
-- `round_robin` – cycle through a list of model keys for load distribution.
-- `capability` – filter the registry by metadata and pick the cheapest (by `costTier`) matching
-  model, optionally narrowing the candidate set first.
+- `ServiceRouteStrategy.Static` – always resolve the same model key.
+- `ServiceRouteStrategy.Failover` – try models in order until one succeeds, deriving shared
+  capability metadata (token limits, supported modes) for the virtual route.
+- `ServiceRouteStrategy.RoundRobin` – cycle through a list of model keys for load distribution.
+- `ServiceRouteStrategy.RotatingFailover` – rotate which model handles the first attempt while
+  failing over to the rest of the list when errors occur.
+- `ServiceRouteStrategy.Capability` – filter the registry by metadata and pick the cheapest (by
+  `costTier`) matching model, optionally narrowing the candidate set first.
 
 Middleware options (`retry`, `logging`) apply `@writers-block/ai-core`'s `withRetry` and `withLogging` wrappers to
-whatever concrete model the router returns.
+whatever concrete model the router returns. Use the exported `ModelKeyName` enum when you need to
+reference the bundled model keys directly.
 
 ```ts
-import { CostTier, getModelFor, registerServiceRoute } from '@writers-block/ai-providers';
+import {
+  CostTier,
+  getModelFor,
+  registerServiceRoute,
+  ServiceRouteStrategy,
+} from '@writers-block/ai-providers';
 
 registerServiceRoute('storyGenerator', {
-  strategy: 'capability',
+  strategy: ServiceRouteStrategy.Capability,
   filter: (meta) =>
     meta.supportsJson === true &&
     (meta.costTier === CostTier.Economy || meta.costTier === CostTier.Standard),
@@ -120,8 +128,10 @@ const response = await model.call({ prompt: 'Generate a JSON outline…', mode: 
 
 ## Default `promptGen` route
 
-At module load, the router seeds a `promptGen` route with a round-robin strategy that alternates
-between the OpenAI `gpt-5-mini` model and Claude 3.5 Haiku. Services that only need the
+At module load, the router seeds a `promptGen` route with a rotating failover strategy that shifts
+which provider handles the first attempt while still falling back to the other model on errors.
+This keeps the load balanced between OpenAI GPT-5 Mini and Claude 3.5 Haiku without sacrificing
+resilience. Services that only need the
 workspace defaults can simply call:
 
 ```ts
@@ -130,8 +140,11 @@ import { getModelFor } from '@writers-block/ai-providers';
 const model = getModelFor('promptGen');
 ```
 
+Import `{ ModelKeyName }` from `@writers-block/ai-providers` when you need to reference these
+canonical keys directly in your own routes.
+
 Override the behaviour by registering your own route during service start-up (call
 `registerServiceRoute('promptGen', …)` before the first lookup) or by passing an override model key
-into `getModelFor('promptGen', 'anthropic.claude-4-sonnet-latest')` or
-`getModelFor('promptGen', 'openai.gpt-5-pro')` when executing a request to opt into premium Claude
-Sonnet 4 or GPT-5 tiers.
+into `getModelFor('promptGen', ModelKeyName.AnthropicClaude4SonnetLatest)` or
+`getModelFor('promptGen', ModelKeyName.OpenAIGpt5Pro)` when executing a request to opt into premium
+Claude Sonnet 4 or GPT-5 tiers.

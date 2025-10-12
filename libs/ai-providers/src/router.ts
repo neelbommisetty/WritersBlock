@@ -9,16 +9,18 @@ import { applyMiddleware, withLogging, withRetry, type RetryOptions } from '@wri
 import { createLogger, setLogLevel, type LogLevel } from '@writers-block/logger';
 
 import { modelRegistry, type ModelRegistry } from './registry.js';
-import { CostTier, type ModelKey, type ModelMetadata } from './types.js';
+import { CostTier, ModelKeyName, type ModelKey, type ModelMetadata } from './types.js';
 
 const sharedServiceRoutes = new Map<string, NormalizedServiceRouteConfig>();
 const logger = createLogger('ai-providers:router');
 
-export type ServiceRouteStrategy =
-  | 'static'
-  | 'failover'
-  | 'round_robin'
-  | 'capability';
+export enum ServiceRouteStrategy {
+  Static = 'static',
+  Failover = 'failover',
+  RoundRobin = 'round_robin',
+  RotatingFailover = 'rotating_failover',
+  Capability = 'capability',
+}
 
 interface RouteOptions {
   readonly retry?: number | RetryOptions;
@@ -31,22 +33,27 @@ interface NormalizedRouteOptions {
 }
 
 export interface StaticRouteConfig extends RouteOptions {
-  readonly strategy: 'static';
+  readonly strategy: ServiceRouteStrategy.Static;
   readonly model: ModelKey;
 }
 
 export interface FailoverRouteConfig extends RouteOptions {
-  readonly strategy: 'failover';
+  readonly strategy: ServiceRouteStrategy.Failover;
   readonly models: readonly ModelKey[];
 }
 
 export interface RoundRobinRouteConfig extends RouteOptions {
-  readonly strategy: 'round_robin';
+  readonly strategy: ServiceRouteStrategy.RoundRobin;
+  readonly models: readonly ModelKey[];
+}
+
+export interface RotatingFailoverRouteConfig extends RouteOptions {
+  readonly strategy: ServiceRouteStrategy.RotatingFailover;
   readonly models: readonly ModelKey[];
 }
 
 export interface CapabilityRouteConfig extends RouteOptions {
-  readonly strategy: 'capability';
+  readonly strategy: ServiceRouteStrategy.Capability;
   readonly filter: (metadata: ModelMetadata) => boolean;
   readonly candidates?: readonly ModelKey[];
   readonly sort?: (a: ModelMetadata, b: ModelMetadata) => number;
@@ -56,25 +63,31 @@ export type ServiceRouteConfig =
   | StaticRouteConfig
   | FailoverRouteConfig
   | RoundRobinRouteConfig
+  | RotatingFailoverRouteConfig
   | CapabilityRouteConfig;
 
 interface NormalizedStaticRouteConfig extends NormalizedRouteOptions {
-  readonly strategy: 'static';
+  readonly strategy: ServiceRouteStrategy.Static;
   readonly model: ModelKey;
 }
 
 interface NormalizedFailoverRouteConfig extends NormalizedRouteOptions {
-  readonly strategy: 'failover';
+  readonly strategy: ServiceRouteStrategy.Failover;
   readonly models: readonly ModelKey[];
 }
 
 interface NormalizedRoundRobinRouteConfig extends NormalizedRouteOptions {
-  readonly strategy: 'round_robin';
+  readonly strategy: ServiceRouteStrategy.RoundRobin;
+  readonly models: readonly ModelKey[];
+}
+
+interface NormalizedRotatingFailoverRouteConfig extends NormalizedRouteOptions {
+  readonly strategy: ServiceRouteStrategy.RotatingFailover;
   readonly models: readonly ModelKey[];
 }
 
 interface NormalizedCapabilityRouteConfig extends NormalizedRouteOptions {
-  readonly strategy: 'capability';
+  readonly strategy: ServiceRouteStrategy.Capability;
   readonly filter: (metadata: ModelMetadata) => boolean;
   readonly candidates?: readonly ModelKey[];
   readonly sort?: (a: ModelMetadata, b: ModelMetadata) => number;
@@ -84,6 +97,7 @@ type NormalizedServiceRouteConfig =
   | NormalizedStaticRouteConfig
   | NormalizedFailoverRouteConfig
   | NormalizedRoundRobinRouteConfig
+  | NormalizedRotatingFailoverRouteConfig
   | NormalizedCapabilityRouteConfig;
 
 const COST_RANK: Record<CostTier, number> = {
@@ -122,45 +136,57 @@ const normalizeRouteConfig = (
   const logging = config.logging ? { ...config.logging } : undefined;
 
   switch (config.strategy) {
-    case 'static': {
+    case ServiceRouteStrategy.Static: {
       if (!config.model) {
         throw new Error('Static service routes must provide a model key.');
       }
 
       return {
-        strategy: 'static',
+        strategy: ServiceRouteStrategy.Static,
         model: config.model,
         retry,
         logging,
       };
     }
-    case 'failover': {
+    case ServiceRouteStrategy.Failover: {
       if (!config.models?.length) {
         throw new Error('Failover service routes must provide at least one model key.');
       }
 
       return {
-        strategy: 'failover',
+        strategy: ServiceRouteStrategy.Failover,
         models: Array.from(config.models),
         retry,
         logging,
       };
     }
-    case 'round_robin': {
+    case ServiceRouteStrategy.RoundRobin: {
       if (!config.models?.length) {
         throw new Error('Round robin service routes must provide at least one model key.');
       }
 
       return {
-        strategy: 'round_robin',
+        strategy: ServiceRouteStrategy.RoundRobin,
         models: Array.from(config.models),
         retry,
         logging,
       };
     }
-    case 'capability': {
+    case ServiceRouteStrategy.RotatingFailover: {
+      if (!config.models?.length) {
+        throw new Error('Rotating failover service routes must provide at least one model key.');
+      }
+
       return {
-        strategy: 'capability',
+        strategy: ServiceRouteStrategy.RotatingFailover,
+        models: Array.from(config.models),
+        retry,
+        logging,
+      };
+    }
+    case ServiceRouteStrategy.Capability: {
+      return {
+        strategy: ServiceRouteStrategy.Capability,
         filter: config.filter,
         candidates: config.candidates ? Array.from(config.candidates) : undefined,
         sort: config.sort,
@@ -237,7 +263,7 @@ const deriveSharedCapabilities = (metas: readonly ModelMetadata[]): BaseModel['c
 };
 
 export class ModelRouter {
-  private readonly roundRobinState = new Map<string, number>();
+  private readonly rotationState = new Map<string, number>();
 
   constructor(
     private readonly registry: ModelRegistry = modelRegistry,
@@ -251,7 +277,7 @@ export class ModelRouter {
 
     const normalized = normalizeRouteConfig(config);
     this.routes.set(serviceName, normalized);
-    this.roundRobinState.delete(serviceName);
+    this.rotationState.delete(serviceName);
 
     logger.info('Registered service route', {
       serviceName,
@@ -278,17 +304,19 @@ export class ModelRouter {
     }
 
     switch (route.strategy) {
-      case 'static':
+      case ServiceRouteStrategy.Static:
         logger.debug('Resolved static service route', {
           serviceName,
           model: route.model,
         });
         return this.instantiateModel(serviceName, route.model, route);
-      case 'failover':
+      case ServiceRouteStrategy.Failover:
         return this.createFailoverModel(serviceName, route);
-      case 'round_robin':
+      case ServiceRouteStrategy.RoundRobin:
         return this.createRoundRobinModel(serviceName, route);
-      case 'capability':
+      case ServiceRouteStrategy.RotatingFailover:
+        return this.createRotatingFailoverModel(serviceName, route);
+      case ServiceRouteStrategy.Capability:
         return this.createCapabilityModel(serviceName, route);
       default: {
         const exhaustive: never = route;
@@ -370,6 +398,54 @@ export class ModelRouter {
     return base;
   }
 
+  private createRotatingFailoverModel(
+    serviceName: string,
+    route: NormalizedRotatingFailoverRouteConfig,
+  ): BaseModel {
+    const metadatas = route.models.map((key) => this.getMetadataOrThrow(key));
+    const caps = deriveSharedCapabilities(metadatas);
+
+    const base: BaseModel = {
+      name: `service:${serviceName}:rotating_failover`,
+      caps,
+      call: async (input: ModelCallInput) => {
+        const startingIndex = this.rotationState.get(serviceName) ?? 0;
+        const nextIndex = (startingIndex + 1) % route.models.length;
+        this.rotationState.set(serviceName, nextIndex);
+
+        let lastError: unknown;
+
+        for (let offset = 0; offset < route.models.length; offset += 1) {
+          const candidateIndex = (startingIndex + offset) % route.models.length;
+          const key = route.models[candidateIndex];
+
+          try {
+            logger.debug('Attempting rotating failover candidate', {
+              serviceName,
+              modelKey: key,
+              startingIndex,
+              candidateIndex,
+            });
+            const model = this.instantiateModel(serviceName, key, route);
+            return await model.call(input);
+          } catch (error) {
+            logger.warn('Rotating failover candidate failed', {
+              serviceName,
+              modelKey: key,
+              error: error instanceof Error ? error.message : String(error),
+            });
+            lastError = error;
+            continue;
+          }
+        }
+
+        throw lastError ?? new Error(`All models failed for service "${serviceName}".`);
+      },
+    };
+
+    return base;
+  }
+
   private createRoundRobinModel(
     serviceName: string,
     route: NormalizedRoundRobinRouteConfig,
@@ -381,9 +457,9 @@ export class ModelRouter {
       name: `service:${serviceName}:round_robin`,
       caps,
       call: async (input: ModelCallInput) => {
-        const currentIndex = this.roundRobinState.get(serviceName) ?? 0;
+        const currentIndex = this.rotationState.get(serviceName) ?? 0;
         const nextIndex = (currentIndex + 1) % route.models.length;
-        this.roundRobinState.set(serviceName, nextIndex);
+        this.rotationState.set(serviceName, nextIndex);
         const key = route.models[currentIndex];
         logger.debug('Selected round robin candidate', {
           serviceName,
@@ -450,8 +526,8 @@ export const getModelFor = (serviceName: string, overrideKey?: ModelKey): BaseMo
   defaultRouter.getModelFor(serviceName, overrideKey);
 
 registerServiceRoute('promptGen', {
-  strategy: 'round_robin',
-  models: ['openai.gpt-5-mini', 'anthropic.claude-3.5-haiku-latest'],
+  strategy: ServiceRouteStrategy.RotatingFailover,
+  models: [ModelKeyName.OpenAIGpt5Mini, ModelKeyName.AnthropicClaude35HaikuLatest],
   retry: { retries: 2 },
 });
 

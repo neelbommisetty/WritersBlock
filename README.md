@@ -116,11 +116,14 @@ const result = await model.call({ prompt: 'Draft a mystery writing prompt.' });
 ```
 
 The default `promptGen` route now balances requests across `openai.gpt-5-mini` and
-`anthropic.claude-3.5-haiku-latest` in a round-robin rotation while keeping the shared retry and
-logging middleware. Override the defaults by calling `registerServiceRoute('promptGen', …)` at service start-up or by
-passing an explicit model key to `getModelFor` (for example `openai.gpt-5-pro` or `anthropic.claude-4-sonnet-latest`) to opt into
-premium GPT-5 and Claude Sonnet tiers. Environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) configure the bundled adapters
-when custom clients are not supplied.
+`anthropic.claude-3.5-haiku-latest` using a rotating failover strategy. Each request starts with a
+different provider but still falls back to the other candidate if the first attempt errors, keeping
+retry and logging middleware intact. Override the defaults by calling
+`registerServiceRoute('promptGen', …)` at service start-up or by
+passing an explicit model key from the `ModelKeyName` enum (for example
+`ModelKeyName.OpenAIGpt5Pro` or `ModelKeyName.AnthropicClaude4SonnetLatest`) to opt into premium
+GPT-5 and Claude Sonnet tiers. Environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`)
+configure the bundled adapters when custom clients are not supplied.
 
 ## Story prompt generator (`@writers-block/story-prompt-generator`)
 
