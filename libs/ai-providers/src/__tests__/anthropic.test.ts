@@ -27,7 +27,7 @@ describe('createAnthropicModel', () => {
     );
   });
 
-  it('ensures the response-format beta header is included when instantiating a client', () => {
+  it('does not inject beta headers when instantiating a client', () => {
     setAnthropicDefaults({ apiKey: 'test-key' });
 
     MockAnthropic.mockReturnValue({
@@ -41,14 +41,14 @@ describe('createAnthropicModel', () => {
     expect(MockAnthropic).toHaveBeenCalledWith(
       expect.objectContaining({
         apiKey: 'test-key',
-        defaultHeaders: expect.objectContaining({
-          'anthropic-beta': 'response-format-1',
-        }),
       }),
     );
+
+    const [[options]] = MockAnthropic.mock.calls;
+    expect(options?.defaultHeaders).toBeUndefined();
   });
 
-  it('appends the beta header when default headers already exist', () => {
+  it('preserves any provided default headers', () => {
     setAnthropicDefaults({ apiKey: 'test-key' });
 
     MockAnthropic.mockReturnValue({
@@ -63,13 +63,8 @@ describe('createAnthropicModel', () => {
       { clientOptions: { defaultHeaders: { 'anthropic-beta': 'prompt-caching-beta' } } },
     );
 
-    expect(MockAnthropic).toHaveBeenCalledWith(
-      expect.objectContaining({
-        defaultHeaders: {
-          'anthropic-beta': 'prompt-caching-beta, response-format-1',
-        },
-      }),
-    );
+    const [[options]] = MockAnthropic.mock.calls;
+    expect(options?.defaultHeaders).toEqual({ 'anthropic-beta': 'prompt-caching-beta' });
   });
 
   it('sends JSON schema requests in JSON mode and returns parsed text', async () => {
@@ -122,11 +117,7 @@ describe('createAnthropicModel', () => {
           },
         },
       }),
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          'anthropic-beta': 'response-format-1',
-        }),
-      }),
+      undefined,
     );
     expect(result.text).toBe('{"message":"ok"}');
   });
