@@ -16,13 +16,14 @@ export const SiteHeader = () => {
           <nav className="hidden items-center gap-3 text-sm sm:flex">
             <Button asChild variant="ghost">
               <Link href="/" prefetch>
-                Dashboard
+                Home
               </Link>
             </Button>
-            <Button disabled variant="ghost">
-              Prompt builder
+            <Button asChild variant="ghost">
+              <Link href="/prompt-generator" prefetch>
+                Prompt generator
+              </Link>
             </Button>
-            {/* TODO: Replace placeholder entry with dedicated routes once implemented. */}
           </nav>
         </div>
         <div className="flex items-center gap-2">
