@@ -19,6 +19,21 @@ export enum CostTier {
 }
 
 /**
+ * Canonical identifiers for the default model definitions in the registry.
+ */
+export enum ModelKeyName {
+  OpenAIGpt5Mini = 'openai.gpt-5-mini',
+  OpenAIGpt5 = 'openai.gpt-5',
+  OpenAIGpt5Pro = 'openai.gpt-5-pro',
+  OpenAIGpt41Mini = 'openai.gpt-4.1-mini',
+  OpenAIGpt4oMini = 'openai.gpt-4o-mini',
+  OpenAIGpt4o = 'openai.gpt-4o',
+  AnthropicClaude35HaikuLatest = 'anthropic.claude-3.5-haiku-latest',
+  AnthropicClaude37SonnetLatest = 'anthropic.claude-3.7-sonnet-latest',
+  AnthropicClaude4SonnetLatest = 'anthropic.claude-4-sonnet-latest',
+}
+
+/**
  * Canonical identifier for a model definition in the registry.
  */
 export type ModelKey = `${ProviderId}.${string}`;

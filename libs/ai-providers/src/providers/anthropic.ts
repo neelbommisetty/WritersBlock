@@ -9,6 +9,7 @@ import type { BaseModel, ModelCallInput, ModelCallMode } from '@writers-block/ai
 
 import {
   CostTier,
+  ModelKeyName,
   type ModelDefinition,
   type ModelFactory,
   type ModelFactoryOptions,
@@ -301,7 +302,7 @@ const createAnthropicModelDefinition = (
 
 const DEFAULT_ANTHROPIC_MODEL_CONFIGS: readonly AnthropicModelDefinitionConfig[] = [
   {
-    key: 'anthropic.claude-3.5-haiku-latest',
+    key: ModelKeyName.AnthropicClaude35HaikuLatest,
     modelId: 'claude-3-5-haiku-latest',
     label: 'Anthropic Claude 3.5 Haiku',
     description:
@@ -313,7 +314,7 @@ const DEFAULT_ANTHROPIC_MODEL_CONFIGS: readonly AnthropicModelDefinitionConfig[]
     tags: ['claude', 'haiku', 'responses', 'economy'],
   },
   {
-    key: 'anthropic.claude-3.7-sonnet-latest',
+    key: ModelKeyName.AnthropicClaude37SonnetLatest,
     modelId: 'claude-3-7-sonnet-latest',
     label: 'Anthropic Claude 3.7 Sonnet',
     description:
@@ -325,7 +326,7 @@ const DEFAULT_ANTHROPIC_MODEL_CONFIGS: readonly AnthropicModelDefinitionConfig[]
     tags: ['claude', 'sonnet', 'responses', 'standard'],
   },
   {
-    key: 'anthropic.claude-4-sonnet-latest',
+    key: ModelKeyName.AnthropicClaude4SonnetLatest,
     modelId: 'claude-4-sonnet-latest',
     label: 'Anthropic Claude 4 Sonnet',
     description:

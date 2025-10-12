@@ -11,7 +11,7 @@ import type { BaseModel, ModelCallInput, ModelCallMode } from '@writers-block/ai
 
 import { getLogLevel, setLogLevel } from '@writers-block/logger';
 
-import { ModelRouter, setModelRouterLogLevel } from '../router.js';
+import { ModelRouter, ServiceRouteStrategy, setModelRouterLogLevel } from '../router.js';
 import { ModelRegistry } from '../registry.js';
 import { CostTier, ProviderId, type ModelDefinition, type ModelKey } from '../types.js';
 
@@ -92,7 +92,7 @@ describe('ModelRouter', () => {
     registerStubModel(registry, 'openai.secondary', { call: fallbackCall });
 
     router.registerServiceRoute('story', {
-      strategy: 'failover',
+      strategy: ServiceRouteStrategy.Failover,
       models: ['openai.primary', 'openai.secondary'],
       retry: { retries: 0 },
     });
@@ -105,6 +105,52 @@ describe('ModelRouter', () => {
     expect(fallbackCall).toHaveBeenCalledTimes(1);
   });
 
+  it('rotates the starting candidate while preserving failover resilience', async () => {
+    let remainingPrimaryFailures = 1;
+    const primaryCall = vi.fn(async () => {
+      if (remainingPrimaryFailures > 0) {
+        remainingPrimaryFailures -= 1;
+        throw new Error('Primary down');
+      }
+
+      return { text: 'primary' };
+    });
+
+    let secondaryShouldFail = false;
+    const secondaryCall = vi.fn(async () => {
+      if (secondaryShouldFail) {
+        secondaryShouldFail = false;
+        throw new Error('Secondary down');
+      }
+
+      return { text: 'secondary' };
+    });
+
+    registerStubModel(registry, 'openai.primary', { call: primaryCall });
+    registerStubModel(registry, 'anthropic.secondary', { call: secondaryCall });
+
+    router.registerServiceRoute('balanced', {
+      strategy: ServiceRouteStrategy.RotatingFailover,
+      models: ['openai.primary', 'anthropic.secondary'],
+      retry: { retries: 0 },
+    });
+
+    const model = router.getModelFor('balanced');
+
+    const firstResult = await model.call(callInput);
+    expect(firstResult.text).toBe('secondary');
+
+    secondaryShouldFail = true;
+    const secondResult = await model.call(callInput);
+    expect(secondResult.text).toBe('primary');
+
+    const thirdResult = await model.call(callInput);
+    expect(thirdResult.text).toBe('primary');
+
+    expect(primaryCall).toHaveBeenCalledTimes(3);
+    expect(secondaryCall).toHaveBeenCalledTimes(2);
+  });
+
   it('rotates models in round-robin order', async () => {
     const firstCall = vi.fn(async () => ({ text: 'first' }));
     const secondCall = vi.fn(async () => ({ text: 'second' }));
@@ -115,7 +161,7 @@ describe('ModelRouter', () => {
     registerStubModel(registry, 'openai.third', { call: thirdCall });
 
     router.registerServiceRoute('round', {
-      strategy: 'round_robin',
+      strategy: ServiceRouteStrategy.RoundRobin,
       models: ['openai.first', 'openai.second', 'openai.third'],
       retry: { retries: 0 },
     });
@@ -155,7 +201,7 @@ describe('ModelRouter', () => {
     });
 
     router.registerServiceRoute('capability', {
-      strategy: 'capability',
+      strategy: ServiceRouteStrategy.Capability,
       candidates: ['openai.text-only', 'openai.premium-json', 'openai.economy-json'],
       filter: (metadata) => metadata.supportsJson === true,
       retry: { retries: 0 },
@@ -190,7 +236,7 @@ describe('ModelRouter', () => {
     });
 
     router.registerServiceRoute('static', {
-      strategy: 'static',
+      strategy: ServiceRouteStrategy.Static,
       model: 'openai.resilient',
       retry: { retries: 1 },
       logging: { logger: { info, error } },

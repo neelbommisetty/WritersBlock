@@ -7,6 +7,7 @@ import type { BaseModel, ModelCallInput, ModelCallMode } from '@writers-block/ai
 
 import {
   CostTier,
+  ModelKeyName,
   type ModelDefinition,
   type ModelFactory,
   type ModelFactoryOptions,
@@ -235,7 +236,7 @@ const createOpenAIModelDefinition = (
 
 const DEFAULT_OPENAI_MODEL_CONFIGS: readonly OpenAIModelDefinitionConfig[] = [
   {
-    key: 'openai.gpt-5-mini',
+    key: ModelKeyName.OpenAIGpt5Mini,
     modelId: 'gpt-5-mini',
     label: 'OpenAI GPT-5 Mini',
     description: 'Economy GPT-5 family model tuned for fast, high-volume generations.',
@@ -246,7 +247,7 @@ const DEFAULT_OPENAI_MODEL_CONFIGS: readonly OpenAIModelDefinitionConfig[] = [
     tags: ['gpt-5', 'mini', 'responses'],
   },
   {
-    key: 'openai.gpt-5',
+    key: ModelKeyName.OpenAIGpt5,
     modelId: 'gpt-5',
     label: 'OpenAI GPT-5',
     description: 'General-availability GPT-5 model balancing quality with expansive context.',
@@ -257,7 +258,7 @@ const DEFAULT_OPENAI_MODEL_CONFIGS: readonly OpenAIModelDefinitionConfig[] = [
     tags: ['gpt-5', 'responses'],
   },
   {
-    key: 'openai.gpt-5-pro',
+    key: ModelKeyName.OpenAIGpt5Pro,
     modelId: 'gpt-5-pro',
     label: 'OpenAI GPT-5 Pro',
     description: 'Top-tier GPT-5 SKU offering the largest context window and highest fidelity.',
@@ -268,7 +269,7 @@ const DEFAULT_OPENAI_MODEL_CONFIGS: readonly OpenAIModelDefinitionConfig[] = [
     tags: ['gpt-5', 'pro', 'responses'],
   },
   {
-    key: 'openai.gpt-4.1-mini',
+    key: ModelKeyName.OpenAIGpt41Mini,
     modelId: 'gpt-4.1-mini',
     label: 'OpenAI GPT-4.1 Mini',
     description: 'Fast, cost-efficient GPT-4.1 family model suitable for iterative prompt work.',
@@ -279,7 +280,7 @@ const DEFAULT_OPENAI_MODEL_CONFIGS: readonly OpenAIModelDefinitionConfig[] = [
     tags: ['gpt-4.1', 'mini', 'responses'],
   },
   {
-    key: 'openai.gpt-4o-mini',
+    key: ModelKeyName.OpenAIGpt4oMini,
     modelId: 'gpt-4o-mini',
     label: 'OpenAI GPT-4o Mini',
     description: 'Lightweight GPT-4o variant optimised for speed and structured outputs.',
@@ -290,7 +291,7 @@ const DEFAULT_OPENAI_MODEL_CONFIGS: readonly OpenAIModelDefinitionConfig[] = [
     tags: ['gpt-4o', 'mini', 'responses'],
   },
   {
-    key: 'openai.gpt-4o',
+    key: ModelKeyName.OpenAIGpt4o,
     modelId: 'gpt-4o',
     label: 'OpenAI GPT-4o',
     description: 'Flagship GPT-4o model balancing quality and multimodal reasoning.',
