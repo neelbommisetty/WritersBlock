@@ -301,16 +301,40 @@ const createAnthropicModelDefinition = (
 
 const DEFAULT_ANTHROPIC_MODEL_CONFIGS: readonly AnthropicModelDefinitionConfig[] = [
   {
-    key: 'anthropic.claude-3.5-sonnet-latest',
-    modelId: 'claude-3-5-sonnet-20240620',
-    label: 'Anthropic Claude 3.5 Sonnet',
+    key: 'anthropic.claude-3.5-haiku-latest',
+    modelId: 'claude-3-5-haiku-latest',
+    label: 'Anthropic Claude 3.5 Haiku',
     description:
-      'Balanced Claude 3.5 Sonnet model (2024-06-20 release) optimised for high-quality reasoning and structured outputs.',
+      'Latest Claude 3.5 Haiku release offering fast, cost-efficient responses with full 200K token context.',
     releaseStage: 'ga',
     maxOutputTokens: 8192,
     contextWindow: 200000,
+    costTier: CostTier.Economy,
+    tags: ['claude', 'haiku', 'responses', 'economy'],
+  },
+  {
+    key: 'anthropic.claude-3.7-sonnet-latest',
+    modelId: 'claude-3-7-sonnet-latest',
+    label: 'Anthropic Claude 3.7 Sonnet',
+    description:
+      'Latest Claude 3.7 Sonnet release balancing quality reasoning, coding assistance, and long-context orchestration.',
+    releaseStage: 'ga',
+    maxOutputTokens: 8192,
+    contextWindow: 200000,
+    costTier: CostTier.Standard,
+    tags: ['claude', 'sonnet', 'responses', 'standard'],
+  },
+  {
+    key: 'anthropic.claude-4-sonnet-latest',
+    modelId: 'claude-4-sonnet-latest',
+    label: 'Anthropic Claude 4 Sonnet',
+    description:
+      'Flagship Claude 4 Sonnet tier delivering premium reasoning depth, reliability, and tool-use orchestration.',
+    releaseStage: 'beta',
+    maxOutputTokens: 8192,
+    contextWindow: 200000,
     costTier: CostTier.Premium,
-    tags: ['claude', 'sonnet', 'responses'],
+    tags: ['claude', 'sonnet', 'responses', 'premium', 'next-gen'],
   },
 ];
 
