@@ -369,7 +369,12 @@ export const PromptGenerator = () => {
               <CardDescription>Jump straight to a surprise prompt.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              <Button className="w-full" disabled={isActionLoading} onClick={handleRandomPrompt}>
+              <Button
+                className="w-full"
+                disabled={isActionLoading}
+                onClick={handleRandomPrompt}
+                variant="default"
+              >
                 <Sparkles className="mr-2 h-4 w-4" aria-hidden /> Generate random prompt
               </Button>
             </CardContent>
@@ -490,6 +495,7 @@ export const PromptGenerator = () => {
                   className="w-full sm:w-auto"
                   disabled={isGenerateDisabled}
                   onClick={handleCreatePrompt}
+                  variant="default"
                 >
                   Generate
                 </Button>
@@ -513,6 +519,7 @@ export const PromptGenerator = () => {
               className="w-full sm:w-auto"
               disabled={isActionLoading || !lastRequest}
               onClick={handleRegenerate}
+              variant="default"
             >
               Regenerate
             </Button>
