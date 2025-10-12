@@ -8,22 +8,14 @@ import {
   listPlotPoints,
   listWorldSettings,
   type Genre,
-  type GenreSubgenre,
   type PlotPoint,
   type WorldSetting,
 } from '@writers-block/story-prompt-generator';
 import { z } from 'zod';
 import { createLogger } from '@writers-block/logger';
 
-type ResolvedSubgenre = {
-  readonly id: string;
-  readonly name: string;
-  readonly description?: string;
-};
-
 const PromptRequestSchema = z.object({
   genreId: z.string().min(1, 'genreId is required'),
-  subgenreId: z.string().min(1, 'subgenreId is required'),
   plotPointId: z.string().min(1, 'plotPointId is required'),
   worldSettingId: z.string().min(1, 'worldSettingId is required'),
   creativity: z.enum(['grounded', 'balanced', 'experimental']).optional(),
@@ -51,72 +43,32 @@ const cloneValue = <T>(value: T): T => {
   return JSON.parse(JSON.stringify(value)) as T;
 };
 
-const toResolvedSubgenre = (entry: GenreSubgenre | string): ResolvedSubgenre => {
-  if (typeof entry === 'string') {
-    return { id: entry, name: entry } satisfies ResolvedSubgenre;
-  }
-
-  return {
-    id: entry.id,
-    name: entry.name ?? entry.id,
-    description: entry.description,
-  } satisfies ResolvedSubgenre;
+const resolveGenreLabel = (genre: Genre): string => {
+  return genre.name ?? genre.genre ?? genre.id ?? 'General';
 };
 
-const resolveSubgenre = (genre: Genre, subgenreId: string): ResolvedSubgenre | undefined => {
-  const entries = genre.subgenres ?? [];
-  const match = entries.find((entry) => (typeof entry === 'string' ? entry === subgenreId : entry.id === subgenreId));
-
-  if (!match) {
-    return undefined;
-  }
-
-  return toResolvedSubgenre(match);
-};
-
-const createFallbackSubgenre = (genre: Genre): ResolvedSubgenre => {
-  const label = genre.name ?? genre.genre ?? 'General';
-  const baseId = genre.id ?? label.toLowerCase().replace(/\s+/g, '-');
-
-  return {
-    id: `${baseId}:core`,
-    name: label,
-    description: genre.description,
-  } satisfies ResolvedSubgenre;
-};
-
-const listGenreSubgenres = (genre: Genre): ResolvedSubgenre[] => {
-  const entries = genre.subgenres ?? [];
-
-  if (entries.length === 0) {
-    return [createFallbackSubgenre(genre)];
-  }
-
-  return entries.map(toResolvedSubgenre);
-};
-
-const buildPromptGenre = (genre: Genre, subgenre: ResolvedSubgenre) => {
-  const fallbackName = genre.genre ?? genre.name ?? subgenre.name;
+const buildPromptGenre = (genre: Genre) => {
+  const label = resolveGenreLabel(genre);
 
   return {
     id: genre.id,
-    genre: fallbackName,
-    name: genre.name ?? fallbackName,
-    subgenre: subgenre.name,
-    description: subgenre.description ?? genre.description,
+    genre: label,
+    name: genre.name ?? label,
+    description: genre.description,
     voiceHints: genre.voiceHints,
     motifs: genre.motifs,
   } satisfies Record<string, unknown>;
 };
 
-const buildResponseGenre = (genre: Genre, subgenre: ResolvedSubgenre) => {
+const buildResponseGenre = (genre: Genre) => {
+  const label = resolveGenreLabel(genre);
+
   return {
-    id: genre.id ?? subgenre.id,
-    name: genre.name ?? genre.genre ?? subgenre.name,
-    description: subgenre.description ?? genre.description,
+    ...(genre.id ? { id: genre.id } : {}),
+    name: label,
+    description: genre.description,
     voiceHints: genre.voiceHints,
     motifs: genre.motifs,
-    subgenre,
   } satisfies Record<string, unknown>;
 };
 
@@ -131,12 +83,11 @@ const pickRandom = <T>(items: readonly T[], label: string): T => {
 
 const buildPromptPayload = (
   genre: Genre,
-  subgenre: ResolvedSubgenre,
   plotPoint: PlotPoint,
   setting: WorldSetting,
   options: PromptOptions,
 ) => ({
-  genre: buildPromptGenre(genre, subgenre),
+  genre: buildPromptGenre(genre),
   plotPoint: cloneValue(plotPoint),
   setting: cloneValue(setting),
   ...options,
@@ -176,11 +127,10 @@ app.post('/prompt', async (c) => {
     );
   }
 
-  const { genreId, subgenreId, plotPointId, worldSettingId, ...options } = validation.data;
+  const { genreId, plotPointId, worldSettingId, ...options } = validation.data;
 
   logger.debug('Processing prompt request', {
     genreId,
-    subgenreId,
     plotPointId,
     worldSettingId,
   });
@@ -189,18 +139,6 @@ app.post('/prompt', async (c) => {
   if (!genre) {
     logger.warn('Prompt request referenced unknown genre', { genreId });
     return c.json(formatErrorResponse('GENRE_NOT_FOUND', `No genre found for id "${genreId}".`), 400);
-  }
-
-  const resolvedSubgenre = resolveSubgenre(genre, subgenreId);
-  if (!resolvedSubgenre) {
-    logger.warn('Prompt request referenced unknown subgenre', {
-      genreId,
-      subgenreId,
-    });
-    return c.json(
-      formatErrorResponse('SUBGENRE_NOT_FOUND', `No subgenre found for id "${subgenreId}" in genre "${genreId}".`),
-      400,
-    );
   }
 
   const plotPoint = findPlotPointById(plotPointId);
@@ -219,11 +157,10 @@ app.post('/prompt', async (c) => {
   }
 
   try {
-    const prompt = await generatePrompt(buildPromptPayload(genre, resolvedSubgenre, plotPoint, worldSetting, options));
+    const prompt = await generatePrompt(buildPromptPayload(genre, plotPoint, worldSetting, options));
 
     logger.info('Generated prompt for request', {
       genreId,
-      subgenreId: resolvedSubgenre.id,
       plotPointId,
       worldSettingId,
       durationMs: Date.now() - start,
@@ -231,7 +168,7 @@ app.post('/prompt', async (c) => {
 
     return c.json({
       prompt,
-      genre: buildResponseGenre(genre, resolvedSubgenre),
+      genre: buildResponseGenre(genre),
       plotPoint: cloneValue(plotPoint),
       worldSetting: cloneValue(worldSetting),
     });
@@ -239,7 +176,6 @@ app.post('/prompt', async (c) => {
     const message = error instanceof Error ? error.message : 'Unknown error while generating prompt.';
     logger.error('Prompt generation failed for request', {
       genreId,
-      subgenreId,
       plotPointId,
       worldSettingId,
       error: message,
@@ -254,15 +190,13 @@ app.get('/prompt/random', async (c) => {
   try {
     const genres = listGenres();
     const genre = pickRandom(genres, 'genres');
-    const subgenre = pickRandom(listGenreSubgenres(genre), 'subgenres');
     const plotPoint = pickRandom(listPlotPoints(), 'plot points');
     const worldSetting = pickRandom(listWorldSettings(), 'world settings');
 
-    const prompt = await generatePrompt(buildPromptPayload(genre, subgenre, plotPoint, worldSetting, {}));
+    const prompt = await generatePrompt(buildPromptPayload(genre, plotPoint, worldSetting, {}));
 
     logger.info('Generated random prompt', {
-      genreId: genre.id ?? subgenre.id,
-      subgenreId: subgenre.id,
+      genreId: genre.id ?? resolveGenreLabel(genre),
       plotPointId: plotPoint.id,
       worldSettingId: worldSetting.id,
       durationMs: Date.now() - start,
@@ -270,7 +204,7 @@ app.get('/prompt/random', async (c) => {
 
     return c.json({
       prompt,
-      genre: buildResponseGenre(genre, subgenre),
+      genre: buildResponseGenre(genre),
       plotPoint: cloneValue(plotPoint),
       worldSetting: cloneValue(worldSetting),
     });
