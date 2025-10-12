@@ -21,6 +21,6 @@
       "@writers-block/logger": ["libs/logger/src/index.ts"]
     }
   },
-  "include": ["apps/**/*", "packages/**/*", "libs/**/*", "scripts/**/*", "types/**/*"],
+  "include": ["apps/**/*", "packages/**/*", "libs/**/*", "scripts/**/*", "tools/**/*", "types/**/*"],
   "exclude": ["node_modules", "dist"]
 }

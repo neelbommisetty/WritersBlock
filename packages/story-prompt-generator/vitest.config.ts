@@ -15,6 +15,7 @@ export default defineConfig({
       '~': resolve(dir, 'src'),
       '@writers-block/ai-core': resolve(dir, '../..', 'libs/ai-core/src/index.ts'),
       '@writers-block/ai-providers': resolve(dir, '../..', 'libs/ai-providers/src/index.ts'),
+      '@writers-block/logger': resolve(dir, '../..', 'libs/logger/src/index.ts'),
     },
   },
 });

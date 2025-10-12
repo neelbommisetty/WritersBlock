@@ -1,5 +1,6 @@
 import Anthropic, { type ClientOptions as AnthropicClientOptions } from '@anthropic-ai/sdk';
 import OpenAI, { type ClientOptions as OpenAIClientOptions } from 'openai';
+import { createLogger } from '@writers-block/logger';
 
 export type OpenAIDefaults = Readonly<{
   apiKey?: string;
@@ -15,6 +16,8 @@ export type AnthropicDefaults = Readonly<{
 
 let openAIDefaults: OpenAIDefaults | undefined;
 let anthropicDefaults: AnthropicDefaults | undefined;
+
+const logger = createLogger('ai-providers:config');
 
 const cloneOpenAIDefaults = (
   defaults: OpenAIDefaults | undefined,
@@ -52,6 +55,11 @@ const cloneAnthropicDefaults = (
 
 export const setOpenAIDefaults = (defaults: OpenAIDefaults | undefined): void => {
   openAIDefaults = cloneOpenAIDefaults(defaults);
+  logger.info('Configured OpenAI defaults', {
+    hasApiKey: Boolean(defaults?.apiKey ?? defaults?.clientOptions?.apiKey),
+    hasClient: defaults?.client !== undefined,
+    hasClientOptions: defaults?.clientOptions !== undefined,
+  });
 };
 
 export const getOpenAIDefaults = (): OpenAIDefaults | undefined =>
@@ -59,6 +67,11 @@ export const getOpenAIDefaults = (): OpenAIDefaults | undefined =>
 
 export const setAnthropicDefaults = (defaults: AnthropicDefaults | undefined): void => {
   anthropicDefaults = cloneAnthropicDefaults(defaults);
+  logger.info('Configured Anthropic defaults', {
+    hasApiKey: Boolean(defaults?.apiKey ?? defaults?.clientOptions?.apiKey),
+    hasClient: defaults?.client !== undefined,
+    hasClientOptions: defaults?.clientOptions !== undefined,
+  });
 };
 
 export const getAnthropicDefaults = (): AnthropicDefaults | undefined =>
@@ -67,4 +80,5 @@ export const getAnthropicDefaults = (): AnthropicDefaults | undefined =>
 export const resetProviderDefaults = (): void => {
   openAIDefaults = undefined;
   anthropicDefaults = undefined;
+  logger.warn('Reset provider defaults');
 };

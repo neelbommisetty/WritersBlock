@@ -87,6 +87,9 @@ importers:
       '@writers-block/ai-providers':
         specifier: workspace:*
         version: link:../../libs/ai-providers
+      '@writers-block/logger':
+        specifier: workspace:*
+        version: link:../../libs/logger
       '@writers-block/story-prompt-generator':
         specifier: workspace:*
         version: link:../../packages/story-prompt-generator
@@ -156,6 +159,9 @@ importers:
       '@writers-block/ai-providers':
         specifier: workspace:*
         version: link:../../libs/ai-providers
+      '@writers-block/logger':
+        specifier: workspace:*
+        version: link:../../libs/logger
       zod:
         specifier: ^3.23.8
         version: 3.25.76

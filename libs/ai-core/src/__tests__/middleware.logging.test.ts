@@ -23,7 +23,7 @@ describe('withLogging (default logger)', () => {
     setDebugLoggingEnabled(originalFlag);
   });
 
-  it('skips emitting log output when debug logging is disabled', async () => {
+  it('suppresses debug output while retaining info when debug logging is disabled', async () => {
     setDebugLoggingEnabled(false);
     const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
@@ -37,7 +37,10 @@ describe('withLogging (default logger)', () => {
     await model.call({ prompt: 'hello' });
 
     expect(debug).not.toHaveBeenCalled();
-    expect(info).not.toHaveBeenCalled();
+    expect(info).toHaveBeenCalledWith(
+      expect.stringContaining('Model test-model succeeded'),
+      expect.objectContaining({ mode: 'text', durationMs: expect.any(Number) }),
+    );
     expect(error).not.toHaveBeenCalled();
   });
 

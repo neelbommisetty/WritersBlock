@@ -6,12 +6,13 @@ import type {
   ModelCallMode,
 } from '@writers-block/ai-core';
 import { applyMiddleware, withLogging, withRetry, type RetryOptions } from '@writers-block/ai-core';
-import { isDebugLoggingEnabled, setDebugLoggingEnabled } from '@writers-block/logger';
+import { createLogger, setDebugLoggingEnabled } from '@writers-block/logger';
 
 import { modelRegistry, type ModelRegistry } from './registry.js';
 import { CostTier, type ModelKey, type ModelMetadata } from './types.js';
 
 const sharedServiceRoutes = new Map<string, NormalizedServiceRouteConfig>();
+const logger = createLogger('ai-providers:router');
 
 export type ServiceRouteStrategy =
   | 'static'
@@ -251,22 +252,38 @@ export class ModelRouter {
     const normalized = normalizeRouteConfig(config);
     this.routes.set(serviceName, normalized);
     this.roundRobinState.delete(serviceName);
+
+    logger.info('Registered service route', {
+      serviceName,
+      strategy: normalized.strategy,
+      hasLoggingOverride: normalized.logging !== undefined,
+      hasRetryOverride: normalized.retry !== undefined,
+    });
   }
 
   getModelFor(serviceName: string, overrideKey?: ModelKey): BaseModel {
     const route = this.routes.get(serviceName);
 
     if (!route) {
+      logger.error('Attempted to resolve model for unregistered service', { serviceName });
       throw new Error(`No service route registered for "${serviceName}".`);
     }
 
     if (overrideKey) {
-      return this.instantiateModel(overrideKey, route);
+      logger.info('Resolving model override for service', {
+        serviceName,
+        overrideKey,
+      });
+      return this.instantiateModel(serviceName, overrideKey, route);
     }
 
     switch (route.strategy) {
       case 'static':
-        return this.instantiateModel(route.model, route);
+        logger.debug('Resolved static service route', {
+          serviceName,
+          model: route.model,
+        });
+        return this.instantiateModel(serviceName, route.model, route);
       case 'failover':
         return this.createFailoverModel(serviceName, route);
       case 'round_robin':
@@ -280,21 +297,38 @@ export class ModelRouter {
     }
   }
 
-  private instantiateModel(key: ModelKey, route: NormalizedServiceRouteConfig): BaseModel {
+  private instantiateModel(
+    serviceName: string,
+    key: ModelKey,
+    route: NormalizedServiceRouteConfig,
+  ): BaseModel {
     const base = this.registry.create(key);
-    return this.applyRouteMiddleware(base, route);
+    logger.debug('Instantiated model from registry', {
+      serviceName,
+      modelKey: key,
+      modelName: base.name,
+    });
+    return this.applyRouteMiddleware(serviceName, base, route);
   }
 
-  private applyRouteMiddleware(model: BaseModel, route: NormalizedRouteOptions): BaseModel {
+  private applyRouteMiddleware(
+    serviceName: string,
+    model: BaseModel,
+    route: NormalizedRouteOptions,
+  ): BaseModel {
     const loggingOptions = route.logging ?? {};
     const retryOptions = route.retry ?? {};
     const middlewares: Middleware[] = [];
 
-    if (isDebugLoggingEnabled()) {
-      middlewares.push(withLogging(loggingOptions));
-    }
-
+    middlewares.push(withLogging(loggingOptions));
     middlewares.push(withRetry(retryOptions));
+
+    logger.debug('Applied middleware to model', {
+      serviceName,
+      modelName: model.name,
+      hasCustomLogger: loggingOptions.logger !== undefined,
+      retries: retryOptions.retries ?? 0,
+    });
 
     return applyMiddleware(model, ...middlewares);
   }
@@ -313,9 +347,18 @@ export class ModelRouter {
         let lastError: unknown;
         for (const key of route.models) {
           try {
-            const model = this.instantiateModel(key, route);
+            logger.debug('Attempting failover candidate', {
+              serviceName,
+              modelKey: key,
+            });
+            const model = this.instantiateModel(serviceName, key, route);
             return await model.call(input);
           } catch (error) {
+            logger.warn('Failover candidate failed', {
+              serviceName,
+              modelKey: key,
+              error: error instanceof Error ? error.message : String(error),
+            });
             lastError = error;
             continue;
           }
@@ -342,7 +385,12 @@ export class ModelRouter {
         const nextIndex = (currentIndex + 1) % route.models.length;
         this.roundRobinState.set(serviceName, nextIndex);
         const key = route.models[currentIndex];
-        const model = this.instantiateModel(key, route);
+        logger.debug('Selected round robin candidate', {
+          serviceName,
+          modelKey: key,
+          nextIndex,
+        });
+        const model = this.instantiateModel(serviceName, key, route);
         return model.call(input);
       },
     };
@@ -366,7 +414,12 @@ export class ModelRouter {
     const sorter = route.sort ?? defaultCapabilitySort;
     const [winner] = [...matches].sort(sorter);
     const base = this.registry.create(winner.key);
-    return this.applyRouteMiddleware(base, route);
+    logger.info('Selected capability route winner', {
+      serviceName,
+      modelKey: winner.key,
+      label: winner.label,
+    });
+    return this.applyRouteMiddleware(serviceName, base, route);
   }
 
   private getMetadataOrThrow(key: ModelKey): ModelMetadata {

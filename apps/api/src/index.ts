@@ -1,6 +1,25 @@
 import { serve } from '@hono/node-server';
+import { createLogger, getLogLevel, setDebugLoggingEnabled } from '@writers-block/logger';
 
 import { configureProviderDefaults } from './bootstrapProviders.js';
+
+const logger = createLogger('api:index');
+
+const environment = process.env.NODE_ENV ?? 'development';
+const shouldEnableVerboseLogging =
+  process.env.LOG_LEVEL === undefined &&
+  process.env.WRITERSBLOCK_LOG_LEVEL === undefined &&
+  environment !== 'production';
+
+if (shouldEnableVerboseLogging) {
+  setDebugLoggingEnabled(true);
+  logger.info('Enabled verbose logging for development defaults');
+}
+
+logger.info('Bootstrapping WritersBlock API', {
+  environment,
+  logLevel: getLogLevel(),
+});
 
 configureProviderDefaults();
 
@@ -13,4 +32,7 @@ serve({
   port,
 });
 
-console.log(`🪄 WritersBlock API listening on http://localhost:${port}`);
+logger.info('🪄 WritersBlock API listening', {
+  port,
+  url: `http://localhost:${port}`,
+});
