@@ -63,7 +63,7 @@ configureProviderDefaults();
 
 const { app } = await import('./server.js');
 
-const port = Number.parseInt(process.env.PORT ?? '3000', 10);
+const port = Number.parseInt(process.env.PORT ?? '4000', 10);
 
 serve({
   fetch: app.fetch,

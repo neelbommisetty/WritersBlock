@@ -9,7 +9,7 @@ pnpm install
 pnpm --filter @writers-block/web dev
 ```
 
-By default the app expects the API to be reachable at `http://localhost:3000`. Adjust `NEXT_PUBLIC_API_BASE_URL` if the backend runs elsewhere.
+By default the app expects the API to be reachable at `http://localhost:4000`. Adjust `NEXT_PUBLIC_API_BASE_URL` if the backend runs elsewhere.
 
 ### Available scripts
 
@@ -28,7 +28,7 @@ Copy `.env.local.example` to `.env.local` and tweak values as needed.
 
 | Name | Default | Description |
 | ---- | ------- | ----------- |
-| `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:3000` | Base URL used by route handlers to reach the Hono API. |
+| `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:4000` | Base URL used by route handlers to reach the Hono API. |
 
 ## Theming
 

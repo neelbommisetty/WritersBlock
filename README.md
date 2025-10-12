@@ -46,6 +46,17 @@ so that Turbo coordinates dependency builds before the target package executes.
 
 `pnpm test:watch` proxies `--watch` to every package test runner for faster feedback during development.
 
+## Quick start: run the API and web app
+
+Follow these steps to get every service running on a fresh clone:
+
+1. **Install dependencies** – ensure Node.js 22 is active (`nvm use 22`) and run `pnpm install` from the repository root.
+2. **Prime the build cache** – execute `pnpm build` once so Turborepo emits artefacts for every workspace.
+3. **Configure environment files** – copy `apps/api/.env.example` to `apps/api/.env` and `apps/web/.env.local.example` to `apps/web/.env.local`. Leave the defaults in place unless you need custom provider keys or a different API host.
+4. **Start the API** – in one terminal run `pnpm dev --filter @writers-block/api`. The Hono server listens on [http://localhost:4000](http://localhost:4000) by default and exposes healthful catalog routes such as `/genres`.
+5. **Start the web app** – in another terminal run `pnpm dev --filter @writers-block/web`. Next.js serves the UI on [http://localhost:3000](http://localhost:3000) and proxies API calls to the 4000 port through `NEXT_PUBLIC_API_BASE_URL`.
+6. **Verify connectivity** – visit the web app or curl the API (`curl http://localhost:4000/genres`) to confirm the proxy is reaching the backend. Adjust `PORT` or `NEXT_PUBLIC_API_BASE_URL` only if you need to customise the topology.
+
 ### Logging defaults
 
 Workspace logging is centralised through `@writers-block/logger` and initialised by the root Turbo scripts. Running `pnpm dev` enables verbose output (`LOG_LEVEL=TRACE`) so trace and debug statements are visible during development. Conversely, `pnpm build` pins the log level to `INFO` so production bundles only emit actionable messages. Override either behaviour by exporting `LOG_LEVEL` before invoking the scripts—runtime helpers such as `setLogLevel` remain available for dynamic adjustments inside services.
@@ -134,7 +145,7 @@ pnpm lint --filter @writers-block/api       # Lint the API sources
 pnpm typecheck --filter @writers-block/api  # Type-check the API
 ```
 
-Set `PORT` to override the default `3000` listener when running locally. The server mounts the following routes:
+Set `PORT` to override the default `4000` listener when running locally. The server mounts the following routes:
 
 - `GET /genres` – returns `{ "genres": Genre[] }` using the preset accessor.
 - `GET /plot-points` – returns `{ "plotPoints": PlotPoint[] }`.
@@ -158,7 +169,7 @@ pnpm build --filter @writers-block/web      # Create the production build
 ```
 
 Copy [`apps/web/.env.local.example`](./apps/web/.env.local.example) to `.env.local` and adjust `NEXT_PUBLIC_API_BASE_URL` if the
-API is not running on `http://localhost:3000`. The app shell currently ships with a placeholder dashboard and TODO markers for
+API is not running on `http://localhost:4000`. The app shell currently ships with a placeholder dashboard and TODO markers for
 the upcoming prompt builder.
 
 
