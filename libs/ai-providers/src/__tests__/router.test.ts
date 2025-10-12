@@ -9,9 +9,9 @@ vi.mock('@writers-block/ai-core', async () => {
 
 import type { BaseModel, ModelCallInput, ModelCallMode } from '@writers-block/ai-core';
 
-import { isDebugLoggingEnabled } from '@writers-block/logger';
+import { getLogLevel, setLogLevel } from '@writers-block/logger';
 
-import { ModelRouter, setModelRouterLoggingEnabled } from '../router.js';
+import { ModelRouter, setModelRouterLogLevel } from '../router.js';
 import { ModelRegistry } from '../registry.js';
 import { CostTier, ProviderId, type ModelDefinition, type ModelKey } from '../types.js';
 
@@ -170,8 +170,8 @@ describe('ModelRouter', () => {
   });
 
   it('applies retry and logging middleware to routed models', async () => {
-    const originalLogging = isDebugLoggingEnabled();
-    setModelRouterLoggingEnabled(true);
+    const originalLevel = getLogLevel();
+    setModelRouterLogLevel('TRACE');
     let attempt = 0;
     const call = vi.fn(async (_input: ModelCallInput) => {
       attempt += 1;
@@ -216,7 +216,7 @@ describe('ModelRouter', () => {
       expect(error).not.toHaveBeenCalled();
       expect(result.text).toBe('success');
     } finally {
-      setModelRouterLoggingEnabled(originalLogging);
+      setLogLevel(originalLevel);
     }
   });
 });

@@ -14,7 +14,7 @@ pnpm lint --filter @writers-block/api       # Lint the API sources
 pnpm typecheck --filter @writers-block/api  # Type-check the API workspace
 ```
 
-Set the `PORT` environment variable to change the default `3000` listener before launching `pnpm dev --filter @writers-block/api`.
+The API automatically loads environment variables from a local [`.env`](./.env.example) file. Copy `.env.example` to `.env` and populate the values that apply to your workspace before starting the server. Set the `PORT` environment variable (default `3000`) or `LOG_LEVEL` to adjust runtime behaviour, and provide provider API keys so bootstrap helpers can register model defaults.
 
 ### Provider credentials
 

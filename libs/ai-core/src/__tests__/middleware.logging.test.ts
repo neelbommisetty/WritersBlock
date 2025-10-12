@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { isDebugLoggingEnabled, setDebugLoggingEnabled } from '@writers-block/logger';
+import { getLogLevel, setLogLevel } from '@writers-block/logger';
 
 import type { BaseModel, ModelCallInput, ModelCallOutput } from '../core.js';
 import { applyMiddleware, withLogging } from '../middleware.js';
@@ -16,15 +16,15 @@ const createModel = (callImpl: CallImplementation): BaseModel => ({
 });
 
 describe('withLogging (default logger)', () => {
-  const originalFlag = isDebugLoggingEnabled();
+  const originalLevel = getLogLevel();
 
   afterEach(() => {
     vi.restoreAllMocks();
-    setDebugLoggingEnabled(originalFlag);
+    setLogLevel(originalLevel);
   });
 
-  it('suppresses debug output while retaining info when debug logging is disabled', async () => {
-    setDebugLoggingEnabled(false);
+  it('suppresses debug output while retaining info at the INFO level', async () => {
+    setLogLevel('INFO');
     const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -44,8 +44,8 @@ describe('withLogging (default logger)', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  it('emits timing details when debug logging is enabled', async () => {
-    setDebugLoggingEnabled(true);
+  it('emits timing details when verbose logging is enabled', async () => {
+    setLogLevel('TRACE');
     const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
 
@@ -66,8 +66,8 @@ describe('withLogging (default logger)', () => {
     );
   });
 
-  it('logs failures through the default logger when enabled', async () => {
-    setDebugLoggingEnabled(true);
+  it('logs failures through the default logger when verbose logging is enabled', async () => {
+    setLogLevel('DEBUG');
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const model = applyMiddleware(

@@ -1,6 +1,6 @@
 # @writers-block/logger
 
-`@writers-block/logger` centralises workspace logging concerns behind a small wrapper on top of the Node.js console APIs. The helper exposes structured log methods (`trace`, `debug`, `info`, `warn`, `error`, `fatal`) that respect a shared debug toggle and runtime-configurable log level. Consumers can opt into verbose diagnostics for troubleshooting while keeping production output quiet by default.
+`@writers-block/logger` centralises workspace logging concerns behind a small wrapper on top of the Node.js console APIs. The helper exposes structured log methods (`trace`, `debug`, `info`, `warn`, `error`, `fatal`) that respect a shared runtime-configurable log level. Consumers can opt into verbose diagnostics for troubleshooting while keeping production output quiet by default.
 
 ## Why not add a third-party logger?
 
@@ -14,6 +14,19 @@ If future requirements include log shipping, redaction, or asynchronous transpor
 
 ## Runtime configuration
 
-- `LOG_LEVEL` – optional override for the initial log level. Accepts `TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR`, or `FATAL`. A legacy `WRITERSBLOCK_LOG_LEVEL` variable remains supported for backwards compatibility.
+`@writers-block/logger` ships with a safe default log level of `INFO`. Consumers are responsible for deciding how configuration enters their process (environment variables, config files, CLI flags, etc.) and should call `setLogLevel` accordingly. Setting a level below `INFO` (for example `DEBUG` or `TRACE`) enables verbose output, while raising the level to `WARN` or above suppresses lower-importance events.
 
-Verbose diagnostics can be toggled at runtime with `setDebugLoggingEnabled` or by calling `setLogLevel` directly. Any log level below `INFO` implicitly enables debug output.
+For example, an API package can hydrate the logger from its own environment management:
+
+```ts
+import { setLogLevel, type LogLevel } from '@writers-block/logger';
+
+const envLogLevel = process.env.LOG_LEVEL?.toUpperCase();
+const validLevels: LogLevel[] = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR', 'FATAL'];
+const isLogLevel = (value: string): value is LogLevel =>
+  (validLevels as readonly string[]).includes(value);
+
+if (envLogLevel && isLogLevel(envLogLevel)) {
+  setLogLevel(envLogLevel);
+}
+```
