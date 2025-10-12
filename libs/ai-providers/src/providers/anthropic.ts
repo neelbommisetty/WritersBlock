@@ -17,8 +17,10 @@ import { modelRegistry, type ModelRegistry } from '../registry.js';
 import { getAnthropicDefaults } from '../config.js';
 
 const DEFAULT_ANTHROPIC_MODES: readonly ModelCallMode[] = ['text', 'json'];
-const DEFAULT_JSON_SCHEMA_NAME = 'response';
 const DEFAULT_MAX_OUTPUT_TOKENS = 1024;
+const JSON_RESPONSE_TOOL_NAME = 'structured_json_response';
+const JSON_RESPONSE_SYSTEM_PROMPT =
+  'You are a service that returns structured data. Always call the provided JSON response tool exactly once with your final answer and do not emit plain text outside of the tool response.';
 export interface AnthropicModelOverrides {
   readonly maxOutputTokens?: number;
   readonly contextWindow?: number;
@@ -43,17 +45,7 @@ export interface AnthropicModelDefinitionConfig extends AnthropicModelOverrides 
   readonly releaseStage?: 'experimental' | 'beta' | 'ga';
 }
 
-interface AnthropicJsonResponseFormat {
-  readonly type: 'json_schema';
-  readonly json_schema: {
-    readonly name: string;
-    readonly schema: Record<string, unknown>;
-  };
-}
-
-type AnthropicMessageRequest = MessageCreateParamsNonStreaming & {
-  readonly response_format?: AnthropicJsonResponseFormat;
-};
+type AnthropicMessageRequest = MessageCreateParamsNonStreaming;
 
 const ensureAnthropicClient = (
   options?: AnthropicModelFactoryOptions,
@@ -221,15 +213,30 @@ export const createAnthropicModel = (
       };
 
       if (mode === 'json') {
-        const schema = (input.jsonSchema ?? { type: 'object' }) as Record<string, unknown>;
+        const jsonSchema: Record<string, unknown> = isObject(input.jsonSchema)
+          ? { ...input.jsonSchema }
+          : {};
+
+        const schemaType = jsonSchema.type;
+
+        if (schemaType !== 'object') {
+          jsonSchema.type = 'object';
+        }
+
         const jsonRequest: AnthropicMessageRequest = {
           ...request,
-          response_format: {
-            type: 'json_schema',
-            json_schema: {
-              name: DEFAULT_JSON_SCHEMA_NAME,
-              schema,
+          system: JSON_RESPONSE_SYSTEM_PROMPT,
+          tools: [
+            {
+              name: JSON_RESPONSE_TOOL_NAME,
+              description:
+                'Return the final structured response for the caller. The tool input must strictly conform to the declared JSON schema.',
+              input_schema: jsonSchema,
             },
+          ],
+          tool_choice: {
+            type: 'tool',
+            name: JSON_RESPONSE_TOOL_NAME,
           },
         };
 

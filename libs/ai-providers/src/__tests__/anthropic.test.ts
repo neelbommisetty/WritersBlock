@@ -109,16 +109,26 @@ describe('createAnthropicModel', () => {
           },
         ],
         max_tokens: 1024,
-        response_format: {
-          type: 'json_schema',
-          json_schema: {
-            name: 'response',
-            schema,
-          },
+        system: expect.stringContaining('JSON'),
+        tools: [
+          expect.objectContaining({
+            name: 'structured_json_response',
+            input_schema: expect.objectContaining({
+              ...schema,
+              type: 'object',
+            }),
+          }),
+        ],
+        tool_choice: {
+          type: 'tool',
+          name: 'structured_json_response',
         },
       }),
       undefined,
     );
+
+    const [[requestArg]] = messagesCreate.mock.calls;
+    expect(requestArg.response_format).toBeUndefined();
     expect(result.text).toBe('{"message":"ok"}');
   });
 
