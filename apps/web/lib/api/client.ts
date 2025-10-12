@@ -59,18 +59,7 @@ const request = async <T>(path: string, init?: RequestInit) => {
   return body as T;
 };
 
-export type PromptGenreSummary = {
-  readonly id?: string;
-  readonly name: string;
-  readonly description?: string;
-  readonly voiceHints?: readonly string[];
-  readonly motifs?: readonly string[];
-  readonly subgenre: {
-    readonly id: string;
-    readonly name: string;
-    readonly description?: string;
-  };
-};
+export type PromptGenreSummary = Genre;
 
 type GenresResponse = {
   readonly genres: readonly Genre[];

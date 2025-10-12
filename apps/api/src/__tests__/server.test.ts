@@ -32,14 +32,11 @@ const findPlotPointByIdMock = vi.fn<FindPlotPointArgs, FindPlotPointReturn>();
 const findWorldSettingByIdMock = vi.fn<FindWorldSettingArgs, FindWorldSettingReturn>();
 
 const baseGenre = {
-  id: 'fantasy',
-  name: 'Fantasy',
-  description: 'Stories of magic and wonder.',
+  id: 'fantasy.epic',
+  name: 'Epic Fantasy',
+  description: 'Sweeping quests and ancient prophecies.',
   voiceHints: ['lyrical'],
   motifs: ['quest'],
-  subgenres: [
-    { id: 'fantasy.epic', name: 'Epic Fantasy', description: 'Sweeping quests and ancient prophecies.' },
-  ],
 } as const;
 
 const basePlotPoint = {
@@ -138,7 +135,6 @@ describe('api server', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         genreId: baseGenre.id,
-        subgenreId: baseGenre.subgenres?.[0]?.id,
         plotPointId: basePlotPoint.id,
         worldSettingId: baseWorldSetting.id,
         creativity: 'balanced',
@@ -162,7 +158,7 @@ describe('api server', () => {
 
     expect(generateInput.genre).toMatchObject({
       name: baseGenre.name,
-      subgenre: baseGenre.subgenres?.[0]?.name,
+      genre: baseGenre.name,
     });
     expect(generateInput.plotPoint).toMatchObject({ id: basePlotPoint.id });
     expect(generateInput.setting).toMatchObject({ id: baseWorldSetting.id });
@@ -177,11 +173,8 @@ describe('api server', () => {
     });
     expect(payload.genre).toMatchObject({
       id: baseGenre.id,
-      subgenre: {
-        id: baseGenre.subgenres?.[0]?.id,
-        name: baseGenre.subgenres?.[0]?.name,
-        description: baseGenre.subgenres?.[0]?.description,
-      },
+      name: baseGenre.name,
+      description: baseGenre.description,
     });
     expect(payload.plotPoint).toEqual(basePlotPoint);
     expect(payload.worldSetting).toEqual(baseWorldSetting);
@@ -228,7 +221,6 @@ describe('api server', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         genreId: 'unknown',
-        subgenreId: 'nope',
         plotPointId: basePlotPoint.id,
         worldSettingId: baseWorldSetting.id,
       }),
@@ -241,31 +233,12 @@ describe('api server', () => {
       },
     });
 
-    const subgenreResponse = await app.request('/prompt', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        genreId: baseGenre.id,
-        subgenreId: 'missing-subgenre',
-        plotPointId: basePlotPoint.id,
-        worldSettingId: baseWorldSetting.id,
-      }),
-    });
-    expect(subgenreResponse.status).toBe(400);
-    expect(await subgenreResponse.json()).toEqual({
-      error: {
-        code: 'SUBGENRE_NOT_FOUND',
-        message: `No subgenre found for id "missing-subgenre" in genre "${baseGenre.id}".`,
-      },
-    });
-
     findPlotPointByIdMock.mockReturnValueOnce(undefined);
     const plotPointResponse = await app.request('/prompt', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         genreId: baseGenre.id,
-        subgenreId: baseGenre.subgenres?.[0]?.id,
         plotPointId: 'missing',
         worldSettingId: baseWorldSetting.id,
       }),
@@ -284,7 +257,6 @@ describe('api server', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         genreId: baseGenre.id,
-        subgenreId: baseGenre.subgenres?.[0]?.id,
         plotPointId: basePlotPoint.id,
         worldSettingId: 'missing',
       }),

@@ -27,14 +27,12 @@ export const generatePrompt = async (
   const start = Date.now();
 
   const genreKey = payload.genre.id ?? payload.genre.genre;
-  const subgenreLabel = payload.genre.subgenre ?? payload.genre.genre;
   const plotPointKey = payload.plotPoint.id;
   const worldSettingKey =
     payload.setting.id ?? payload.setting.name ?? payload.setting.setting ?? 'unknown-setting';
 
   logger.debug('Generating prompt with resolved payload', {
     genre: genreKey,
-    subgenre: subgenreLabel,
     plotPoint: plotPointKey,
     worldSetting: worldSettingKey,
     providerOverride: options.providerOverride ?? null,
@@ -66,7 +64,6 @@ export const generatePrompt = async (
     logger.info('Prompt generation succeeded', {
       modelName: model.name,
       genre: genreKey,
-      subgenre: subgenreLabel,
       plotPoint: plotPointKey,
       worldSetting: worldSettingKey,
       durationMs: Date.now() - start,
@@ -82,7 +79,6 @@ export const generatePrompt = async (
     logger.error('Prompt generation failed', {
       modelName: model.name,
       genre: genreKey,
-      subgenre: subgenreLabel,
       plotPoint: plotPointKey,
       worldSetting: worldSettingKey,
       durationMs: Date.now() - start,

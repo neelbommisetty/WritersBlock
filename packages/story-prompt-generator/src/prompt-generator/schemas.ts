@@ -4,7 +4,6 @@ const GenreSchema = z.object({
   id: z.string().min(1).optional(),
   genre: z.string().min(1, 'Genre label is required'),
   name: z.string().min(1).optional(),
-  subgenre: z.string().min(1).optional(),
   description: z.string().min(1).optional(),
   voiceHints: z.array(z.string().min(1)).nonempty().optional(),
   motifs: z.array(z.string().min(1)).nonempty().optional(),

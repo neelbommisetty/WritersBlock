@@ -37,16 +37,9 @@ Returns the curated genre catalog from `@writers-block/story-prompt-generator`:
 {
   "genres": [
     {
-      "id": "fantasy",
-      "name": "Fantasy",
-      "description": "Stories set in magical or imaginary worlds …",
-      "subgenres": [
-        {
-          "id": "fantasy.epic",
-          "name": "Epic Fantasy",
-          "description": "Sweeping quests and ancient prophecies."
-        }
-      ]
+      "id": "fantasy.epic",
+      "name": "Epic Fantasy",
+      "description": "Sweeping quests and ancient prophecies."
     }
   ]
 }
@@ -66,8 +59,7 @@ Request body:
 
 ```json
 {
-  "genreId": "fantasy",
-  "subgenreId": "fantasy.epic",
+  "genreId": "fantasy.epic",
   "plotPointId": "plot.call-to-adventure",
   "worldSettingId": "setting.mystic-forest",
   "creativity": "balanced",
@@ -88,14 +80,9 @@ If any ids fail validation the route responds with `400` and an error message de
     "hint": "Lean into sensory details that highlight the mystery."
   },
   "genre": {
-    "id": "fantasy",
-    "name": "Fantasy",
-    "description": "Stories set in magical or imaginary worlds …",
-    "subgenre": {
-      "id": "fantasy.epic",
-      "name": "Epic Fantasy",
-      "description": "Sweeping quests and ancient prophecies."
-    }
+    "id": "fantasy.epic",
+    "name": "Epic Fantasy",
+    "description": "Sweeping quests and ancient prophecies."
   },
   "plotPoint": {
     "id": "plot.call-to-adventure",
@@ -120,4 +107,4 @@ If any ids fail validation the route responds with `400` and an error message de
 
 ### `GET /prompt/random`
 
-Samples a random genre + subgenre, plot point, and world setting before calling `generatePrompt`. The response structure matches `POST /prompt`.
+Samples a random genre, plot point, and world setting before calling `generatePrompt`. The response structure matches `POST /prompt`.

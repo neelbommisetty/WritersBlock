@@ -139,8 +139,8 @@ Set `PORT` to override the default `3000` listener when running locally. The ser
 - `GET /genres` – returns `{ "genres": Genre[] }` using the preset accessor.
 - `GET /plot-points` – returns `{ "plotPoints": PlotPoint[] }`.
 - `GET /world-settings` – returns `{ "worldSettings": WorldSetting[] }`.
-- `POST /prompt` – accepts JSON `{ genreId, subgenreId, plotPointId, worldSettingId }` with optional `creativity`, `perspective`, `audience`, `includeHint`, and `temperature`. The endpoint validates each id, returning `400` errors with `{ error: { code, message } }` when lookups fail, and responds with `{ prompt, genre, plotPoint, worldSetting }` on success.
-- `GET /prompt/random` – samples a random genre + subgenre, plot point, and world setting before delegating to `generatePrompt`, returning the same payload shape as the deterministic route.
+- `POST /prompt` – accepts JSON `{ genreId, plotPointId, worldSettingId }` with optional `creativity`, `perspective`, `audience`, `includeHint`, and `temperature`. The endpoint validates each id, returning `400` errors with `{ error: { code, message } }` when lookups fail, and responds with `{ prompt, genre, plotPoint, worldSetting }` on success.
+- `GET /prompt/random` – samples a random genre, plot point, and world setting before delegating to `generatePrompt`, returning the same payload shape as the deterministic route.
 
 Refer to [`apps/api/README.md`](./apps/api/README.md) for expanded examples or response payload samples as the service grows.
 

@@ -23,7 +23,6 @@ export {
 
 export type {
   Genre,
-  GenreSubgenre,
   NoveltyType,
   PlotPoint,
   PromptCatalogs,
