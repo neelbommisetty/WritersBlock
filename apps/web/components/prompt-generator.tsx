@@ -320,7 +320,7 @@ export const PromptGenerator = () => {
         </p>
       </header>
 
-      <div className="flex flex-col gap-4 rounded-xl border border-border/70 bg-background/80 p-6 shadow-sm">
+      <div className="flex flex-col gap-4 rounded-xl border border-border/70 bg-background/80 p-4 sm:p-6 shadow-sm">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <Button className="w-full sm:w-auto" disabled={isActionLoading} onClick={handleRandomPrompt}>
             <Sparkles className="mr-2 h-4 w-4" aria-hidden />
@@ -342,8 +342,8 @@ export const PromptGenerator = () => {
             />
           </button>
           {isIntentionalOpen ? (
-            <div className="space-y-6 border-t border-border/60 px-5 py-6">
-              <div className="grid gap-4 lg:grid-cols-2">
+            <div className="space-y-6 border-t border-border/60 px-4 py-4 sm:px-5 sm:py-6">
+              <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-2">
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-foreground" htmlFor="genre-group">
                     Genre
@@ -394,7 +394,7 @@ export const PromptGenerator = () => {
                   ) : null}
                 </div>
               </div>
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-2">
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-foreground" htmlFor="plot-point">
                     Plot point
