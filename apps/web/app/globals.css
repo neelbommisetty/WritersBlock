@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --background: 42 53% 95%;
+  --foreground: 30 35% 20%;
+  --accent: 25 70% 48%;
+  --muted: 40 25% 85%;
+  --border: 36 21% 80%;
+  --ring: 25 70% 48%;
+  --radius-lg: 16px;
+  --font-body: var(--font-typewriter, 'Courier Prime', monospace);
+  --font-heading: var(--font-calligraphic, 'Cormorant Garamond', serif);
+  --font-code: var(--font-typewriter, 'Courier Prime', monospace);
+}
+
+.parchment {
+  color-scheme: light;
+  --background: 42 53% 95%;
+  --foreground: 28 37% 22%;
+  --accent: 22 72% 52%;
+  --muted: 38 24% 86%;
+  --border: 34 20% 78%;
+  --ring: 22 72% 52%;
+}
+
+.ink {
+  color-scheme: dark;
+  --background: 220 26% 10%;
+  --foreground: 220 13% 88%;
+  --accent: 24 94% 62%;
+  --muted: 215 16% 18%;
+  --border: 215 18% 22%;
+  --ring: 24 94% 62%;
+}
+
+body {
+  @apply min-h-screen bg-background text-foreground transition-colors duration-500 ease-theme-swap;
+  font-family: var(--font-body);
+  background-image: radial-gradient(rgba(0, 0, 0, 0.02) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+a {
+  @apply text-accent underline-offset-4 transition-colors hover:underline;
+}
+
+/*
+  Theme token documentation:
+  - Update the parchment palette by editing the ".parchment" class.
+  - Update the ink palette by editing the ".ink" class; keep the "dark" class in sync via ThemeProvider.
+  - Font families fall back to CSS variables so new fonts can be introduced by registering a variable in theme.config.ts
+    and updating --font-typewriter / --font-calligraphic.
+*/

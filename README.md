@@ -144,6 +144,23 @@ Set `PORT` to override the default `3000` listener when running locally. The ser
 
 Refer to [`apps/api/README.md`](./apps/api/README.md) for expanded examples or response payload samples as the service grows.
 
+## Web app (`@writers-block/web`)
+
+The Next.js frontend under [`apps/web/`](./apps/web/) consumes the API through proxy route handlers so prompt generation logic
+stays on the server. Tailwind CSS and shadcn/ui provide the component foundation, while `next-themes` manages the parchment
+(light) and ink (dark) palettes configured via CSS custom properties.
+
+```bash
+pnpm dev --filter @writers-block/web        # Start the Next.js development server
+pnpm lint --filter @writers-block/web       # Run next lint with workspace settings
+pnpm typecheck --filter @writers-block/web  # Validate TypeScript types
+pnpm build --filter @writers-block/web      # Create the production build
+```
+
+Copy [`apps/web/.env.local.example`](./apps/web/.env.local.example) to `.env.local` and adjust `NEXT_PUBLIC_API_BASE_URL` if the
+API is not running on `http://localhost:3000`. The app shell currently ships with a placeholder dashboard and TODO markers for
+the upcoming prompt builder.
+
 
 ## Prompt preset schema
 
