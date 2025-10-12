@@ -13,21 +13,29 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "src/**",
+        "app/**",
+        "components/**",
+        "lib/**",
         "public/**",
         "index.html",
+        "next.config.*",
         "vite.config.*",
         "rollup.config.*",
         "tsconfig*.json"
       ],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**", ".next/**"]
     },
     "dev": {
       "dependsOn": ["typecheck", "^build", "^typecheck"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "src/**",
+        "app/**",
+        "components/**",
+        "lib/**",
         "public/**",
         "index.html",
+        "next.config.*",
         "vite.config.*",
         "rollup.config.*",
         "tsconfig*.json"
@@ -40,6 +48,9 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "src/**",
+        "app/**",
+        "components/**",
+        "lib/**",
         "tests/**",
         "vitest.config.*",
         "eslint.config.*",
@@ -52,6 +63,9 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "src/**",
+        "app/**",
+        "components/**",
+        "lib/**",
         "tests/**",
         "vitest.config.*",
         "tsconfig*.json"
@@ -63,6 +77,9 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "src/**",
+        "app/**",
+        "components/**",
+        "lib/**",
         "tsconfig*.json"
       ],
       "outputs": []
