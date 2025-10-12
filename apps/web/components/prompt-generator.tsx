@@ -77,13 +77,21 @@ const resolveGenreGroupId = (genre: Genre) => {
 
 const resolveGenreLabel = (genre: Genre) => genre.name ?? genre.genre ?? genre.id ?? 'Mystery';
 
+const resolveGenreOptionId = (genre: Genre) => {
+  if (genre.id) {
+    return genre.id;
+  }
+
+  return resolveGenreLabel(genre).toLowerCase().replace(/\s+/g, '-');
+};
+
 const buildGenreGroups = (genres: readonly Genre[]): GenreGroup[] => {
   const map = new Map<string, { id: string; label: string; options: GenreOption[] }>();
 
   genres.forEach((genre) => {
     const groupId = resolveGenreGroupId(genre);
     const option: GenreOption = {
-      id: genre.id ?? resolveGenreLabel(genre).toLowerCase().replace(/\s+/g, '-'),
+      id: resolveGenreOptionId(genre),
       label: resolveGenreLabel(genre),
       description: genre.description,
     };
@@ -119,7 +127,10 @@ const findGenreById = (genres: readonly Genre[], id: string | undefined) => {
   if (!id) {
     return undefined;
   }
-  return genres.find((genre) => (genre.id ?? '') === id) ?? genres.find((genre) => resolveGenreLabel(genre) === id);
+  return (
+    genres.find((genre) => resolveGenreOptionId(genre) === id) ??
+    genres.find((genre) => resolveGenreLabel(genre) === id)
+  );
 };
 
 const resolveWorldLabel = (world: WorldSetting) => world.name ?? world.setting ?? world.id ?? 'Unknown setting';
@@ -132,7 +143,6 @@ export const PromptGenerator = () => {
   const [isCatalogLoading, setIsCatalogLoading] = useState(true);
 
   const [selectedGenreId, setSelectedGenreId] = useState('');
-  const [selectedSubgenreId, setSelectedSubgenreId] = useState('');
   const [selectedPlotPointId, setSelectedPlotPointId] = useState('');
   const [selectedWorldSettingId, setSelectedWorldSettingId] = useState('');
 
@@ -186,22 +196,11 @@ export const PromptGenerator = () => {
     return buildGenreGroups(catalogs.genres);
   }, [catalogs]);
 
-  const subgenreOptions = useMemo(() => {
-    return genreGroups.find((group) => group.id === selectedGenreId)?.options ?? [];
-  }, [genreGroups, selectedGenreId]);
-
-  useEffect(() => {
-    if (selectedSubgenreId && !subgenreOptions.some((option) => option.id === selectedSubgenreId)) {
-      setSelectedSubgenreId('');
-    }
-  }, [subgenreOptions, selectedSubgenreId]);
-
   const isGenerateDisabled =
-    !selectedGenreId || !selectedSubgenreId || !selectedPlotPointId || !selectedWorldSettingId || isActionLoading;
+    !selectedGenreId || !selectedPlotPointId || !selectedWorldSettingId || isActionLoading;
 
   const resetSelectors = () => {
     setSelectedGenreId('');
-    setSelectedSubgenreId('');
     setSelectedPlotPointId('');
     setSelectedWorldSettingId('');
   };
@@ -235,9 +234,7 @@ export const PromptGenerator = () => {
     const randomSetting = sampleFrom(catalogs.worldSettings);
 
     if (randomGenre) {
-      const groupId = resolveGenreGroupId(randomGenre);
-      setSelectedGenreId(groupId);
-      setSelectedSubgenreId(randomGenre.id ?? resolveGenreLabel(randomGenre));
+      setSelectedGenreId(resolveGenreOptionId(randomGenre));
     }
     if (randomPlot) {
       setSelectedPlotPointId(randomPlot.id);
@@ -253,7 +250,7 @@ export const PromptGenerator = () => {
       return;
     }
 
-    if (!selectedSubgenreId || !selectedPlotPointId || !selectedWorldSettingId) {
+    if (!selectedGenreId || !selectedPlotPointId || !selectedWorldSettingId) {
       setActionError('Please choose a genre, plot point, and world setting before generating a prompt.');
       return;
     }
@@ -263,7 +260,7 @@ export const PromptGenerator = () => {
 
     try {
       const payload = {
-        genreId: selectedSubgenreId,
+        genreId: selectedGenreId,
         plotPointId: selectedPlotPointId,
         worldSettingId: selectedWorldSettingId,
       };
@@ -305,7 +302,7 @@ export const PromptGenerator = () => {
     return null;
   }
 
-  const currentGenre = findGenreById(catalogs.genres, selectedSubgenreId);
+  const currentGenre = findGenreById(catalogs.genres, selectedGenreId);
   const currentPlot = catalogs.plotPoints.find((plot) => plot.id === selectedPlotPointId);
   const currentWorld = catalogs.worldSettings.find(
     (setting) => (setting.id ?? resolveWorldLabel(setting)) === selectedWorldSettingId,
@@ -350,56 +347,35 @@ export const PromptGenerator = () => {
               id="prompt-generator-intentional-controls"
               className="space-y-6 border-t border-border/60 px-4 py-4 sm:px-5 sm:py-6"
             >
-              <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-2">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-foreground" htmlFor="genre-group">
-                    Genre
-                  </label>
-                  <Select
-                    id="genre-group"
-                    disabled={isActionLoading}
-                    value={selectedGenreId}
-                    onChange={(event) => {
-                      setSelectedGenreId(event.target.value);
-                      setSelectedSubgenreId('');
-                    }}
-                  >
-                    <option value="" disabled>
-                      Select a genre family…
-                    </option>
-                    {genreGroups
-                      .slice()
-                      .sort((a, b) => a.label.localeCompare(b.label))
-                      .map((group) => (
-                        <option key={group.id} value={group.id}>
-                          {group.label}
-                        </option>
-                      ))}
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-foreground" htmlFor="genre-subgenre">
-                    Subgenre
-                  </label>
-                  <Select
-                    id="genre-subgenre"
-                    disabled={isActionLoading || !selectedGenreId || subgenreOptions.length === 0}
-                    value={selectedSubgenreId}
-                    onChange={(event) => setSelectedSubgenreId(event.target.value)}
-                  >
-                    <option value="" disabled>
-                      {selectedGenreId ? 'Select a subgenre…' : 'Choose a genre first…'}
-                    </option>
-                    {subgenreOptions.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.label}
-                      </option>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-foreground" htmlFor="genre-selector">
+                  Genre
+                </label>
+                <Select
+                  id="genre-selector"
+                  disabled={isActionLoading}
+                  value={selectedGenreId}
+                  onChange={(event) => setSelectedGenreId(event.target.value)}
+                >
+                  <option value="" disabled>
+                    Select a genre…
+                  </option>
+                  {genreGroups
+                    .slice()
+                    .sort((a, b) => a.label.localeCompare(b.label))
+                    .map((group) => (
+                      <optgroup key={group.id} label={group.label}>
+                        {group.options.map((option) => (
+                          <option key={option.id} value={option.id}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
-                  </Select>
-                  {currentGenre?.description ? (
-                    <p className="text-xs text-foreground/70">{currentGenre.description}</p>
-                  ) : null}
-                </div>
+                </Select>
+                {currentGenre?.description ? (
+                  <p className="text-xs text-foreground/70">{currentGenre.description}</p>
+                ) : null}
               </div>
               <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-2">
                 <div className="space-y-2">
