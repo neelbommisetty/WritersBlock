@@ -41,6 +41,7 @@ describe('buildPromptInstruction', () => {
     expect(instruction).toContain('Conflict: Loyalties crumble as the truth spreads.');
     expect(instruction).toContain('Setting details: A quiet coastal town cloaked in mist.');
     expect(instruction).toMatch(/\*Hint: .*\*/);
+    expect(instruction).toContain('Write a 2–3 sentence prompt under 120 words.');
     expect(instruction).toContain('Respond with a JSON object containing the string keys "title", "prompt", and "hint".');
   });
 

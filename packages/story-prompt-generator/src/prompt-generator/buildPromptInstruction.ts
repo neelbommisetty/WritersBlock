@@ -65,6 +65,8 @@ export const buildPromptInstruction = (input: PromptGenInputType): string => {
     '',
     `*Hint: ${hintDirective}*`,
     '',
+    'Write a 2–3 sentence prompt under 120 words.',
+    '',
     'Respond with a JSON object containing the string keys "title", "prompt", and "hint".',
   ];
 
