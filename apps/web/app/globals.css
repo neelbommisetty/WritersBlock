@@ -120,10 +120,16 @@ a {
 }
 
 .loading-scene-parchment::after {
-  background: repeating-linear-gradient(135deg, transparent 0, transparent 12px, hsl(var(--foreground) / 0.12) 12px, hsl(var(--foreground) / 0.12) 14px);
+  background:
+    radial-gradient(circle at 25% 35%, hsl(var(--foreground) / 0.18) 0, transparent 60%),
+    radial-gradient(circle at 70% 60%, hsl(var(--foreground) / 0.12) 0, transparent 65%),
+    radial-gradient(circle at 50% 45%, hsl(var(--accent) / 0.15) 0, transparent 70%);
+  background-size: 180% 180%;
+  background-repeat: no-repeat;
   mix-blend-mode: multiply;
-  opacity: 0.6;
-  animation: parchmentScroll 9s linear infinite;
+  filter: blur(0.4px);
+  opacity: 0.55;
+  animation: parchmentScroll 12s ease-in-out infinite;
 }
 
 .loading-scene-ink::before {
@@ -153,10 +159,16 @@ a {
 
 @keyframes parchmentScroll {
   0% {
-    transform: translateX(-20%);
+    background-position: 0% 10%, 80% 40%, 40% 90%;
+    transform: scale(0.98) rotate(-2deg);
+  }
+  50% {
+    background-position: 80% 60%, 20% 90%, 70% 20%;
+    transform: scale(1.02) rotate(2deg);
   }
   100% {
-    transform: translateX(20%);
+    background-position: 0% 10%, 80% 40%, 40% 90%;
+    transform: scale(0.98) rotate(-2deg);
   }
 }
 
