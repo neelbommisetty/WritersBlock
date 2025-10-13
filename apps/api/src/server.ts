@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { handle } from 'hono/vercel';
 import {
   findGenreById,
   findPlotPointById,
@@ -219,5 +220,14 @@ app.get('/prompt/random', async (c) => {
   }
 });
 
+const handler = handle(app);
+
+export const config = {
+  runtime: 'nodejs',
+} as const;
+
 export type App = typeof app;
+export type AppHandler = typeof handler;
 export type PromptRequestBody = PromptRequest;
+
+export default handler;
