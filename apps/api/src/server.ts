@@ -14,6 +14,7 @@ import {
 } from '@writers-block/story-prompt-generator';
 import { z } from 'zod';
 import { createLogger } from '@writers-block/logger';
+import { configureProviderDefaults } from './bootstrapProviders.js';
 
 const PromptRequestSchema = z.object({
   genreId: z.string().min(1, 'genreId is required'),
@@ -100,6 +101,8 @@ const formatErrorResponse = (code: string, message: string) => ({
 
 export const app = new Hono();
 const logger = createLogger('api:server');
+
+configureProviderDefaults();
 
 app.get('/genres', (c) => c.json({ genres: listGenres() }));
 

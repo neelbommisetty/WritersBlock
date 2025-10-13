@@ -67,8 +67,10 @@ const assertDefined = <T>(value: T | undefined, message: string): asserts value 
   }
 };
 
+const configureProviderDefaultsMock = vi.fn();
+
 vi.mock('../bootstrapProviders.js', () => ({
-  configureProviderDefaults: vi.fn(),
+  configureProviderDefaults: configureProviderDefaultsMock,
 }));
 
 vi.mock('@writers-block/story-prompt-generator', (): StoryPromptModule => ({
@@ -85,6 +87,9 @@ const loadApp = async () => import('../server.js');
 
 describe('api server', () => {
   beforeEach(() => {
+    vi.resetModules();
+    configureProviderDefaultsMock.mockClear();
+
     const genre = clone(baseGenre);
     const plotPoint = clone(basePlotPoint);
     const worldSetting = clone(baseWorldSetting);
@@ -317,6 +322,7 @@ describe('api server', () => {
 
     assertDefined(handler, 'default export should be defined');
     expect(config).toMatchObject({ runtime: 'nodejs' });
+    expect(configureProviderDefaultsMock).toHaveBeenCalledTimes(1);
 
     const request = new Request('https://example.test/genres');
     const response = await handler(request);
