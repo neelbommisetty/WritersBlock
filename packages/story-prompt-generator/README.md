@@ -56,8 +56,9 @@ const result = await generatePrompt(validated, {
 // Opt into premium tiers by swapping in keys such as 'openai.gpt-5-pro'
 // or 'anthropic.claude-4-sonnet-latest'.
 
-// Without an override the workspace default failover tries 'openai.gpt-4o-mini'
-// first and falls back to 'anthropic.claude-3.5-haiku-latest'.
+// Without an override the workspace default failover rotates between
+// 'openai.gpt-4o-mini', 'anthropic.claude-3.5-haiku-latest', and
+// 'google.gemini-2.5-flash-lite'.
 
 console.log(result.title);
 ```
