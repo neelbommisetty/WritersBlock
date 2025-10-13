@@ -218,14 +218,11 @@ app.get('/prompt/random', async (c) => {
   }
 });
 
-export const handler = app.fetch.bind(app);
-
 export const config = {
   runtime: 'nodejs',
 } as const;
 
 export type App = typeof app;
 export type PromptRequestBody = PromptRequest;
-export type PromptHandler = typeof handler;
 
-export default handler;
+export default app;

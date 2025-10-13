@@ -128,7 +128,7 @@ const findGenreById = (genres: readonly Genre[], id: string | undefined) => {
   );
 };
 
-const resolveWorldLabel = (world: WorldSetting) => world.name ?? world.setting ?? world.id ?? 'Unknown setting';
+const resolveWorldLabel = (world: WorldSetting) => world.name ?? world.id ?? 'Unknown setting';
 
 const resolvePlotPointLabel = (plot: PlotPoint) => plot.plotPoint ?? plot.id;
 
@@ -223,7 +223,7 @@ export const PromptGenerator = () => {
       const derivedPayload: PromptRequestBody = {
         genreId: resolveGenreOptionId(data.genre),
         plotPointId: data.plotPoint.id,
-        worldSettingId: data.worldSetting.id ?? resolveWorldLabel(data.worldSetting),
+        worldSettingId: data.worldSetting.id,
       };
       setLastRequest(derivedPayload);
       setResult(data);
@@ -255,7 +255,7 @@ export const PromptGenerator = () => {
       setSelectedPlotPointId(randomPlot.id);
     }
     if (randomSetting) {
-      setSelectedWorldSettingId(randomSetting.id ?? resolveWorldLabel(randomSetting));
+      setSelectedWorldSettingId(randomSetting.id);
     }
   };
 
@@ -331,9 +331,7 @@ export const PromptGenerator = () => {
 
   const currentGenre = findGenreById(catalogs.genres, selectedGenreId);
   const currentPlot = catalogs.plotPoints.find((plot) => plot.id === selectedPlotPointId);
-  const currentWorld = catalogs.worldSettings.find(
-    (setting) => (setting.id ?? resolveWorldLabel(setting)) === selectedWorldSettingId,
-  );
+  const currentWorld = catalogs.worldSettings.find((setting) => setting.id === selectedWorldSettingId);
 
   return (
     <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:space-y-0">
@@ -449,14 +447,11 @@ export const PromptGenerator = () => {
                       {catalogs.worldSettings
                         .slice()
                         .sort((a, b) => resolveWorldLabel(a).localeCompare(resolveWorldLabel(b)))
-                        .map((setting) => {
-                          const value = setting.id ?? resolveWorldLabel(setting);
-                          return (
-                            <SelectItem key={value} value={value}>
-                              {resolveWorldLabel(setting)}
-                            </SelectItem>
-                          );
-                        })}
+                        .map((setting) => (
+                          <SelectItem key={setting.id} value={setting.id}>
+                            {resolveWorldLabel(setting)}
+                          </SelectItem>
+                        ))}
                     </SelectContent>
                   </Select>
                   {currentWorld?.description ? (
