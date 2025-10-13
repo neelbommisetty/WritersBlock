@@ -1,7 +1,7 @@
 # @writers-block/ai-providers
 
 Foundational provider adapters and routing utilities for the WritersBlock workspace. The
-package bridges vendor SDKs (OpenAI, Anthropic, and future providers) to the lightweight
+package bridges vendor SDKs (OpenAI, Anthropic, Google Gemini, and future providers) to the lightweight
 contracts defined in [`@writers-block/ai-core`](../ai-core/README.md) so every service can work with
 `BaseModel` instances instead of bespoke client wrappers.
 
@@ -16,7 +16,7 @@ contracts defined in [`@writers-block/ai-core`](../ai-core/README.md) so every s
 
 ## Configuring providers
 
-The package exposes helpers such as `setOpenAIDefaults` and `setAnthropicDefaults` for supplying
+The package exposes helpers such as `setOpenAIDefaults`, `setAnthropicDefaults`, and `setGeminiDefaults` for supplying
 API keys, base URLs, retry policies, or mocked SDK clients. Call these during your application
 bootstrap to centralise configuration and avoid passing credentials throughout your codebase.
 
@@ -59,6 +59,7 @@ defaults when the module loads:
 
 - `registerDefaultOpenAIModels()` adds the GPT-5 Mini, GPT-5, GPT-5 Pro, GPT-4.1 Mini, GPT-4o Mini, and GPT-4o definitions.
 - `registerDefaultAnthropicModels()` adds the Claude 3.5 Haiku, Claude 3.7 Sonnet, and Claude 4 Sonnet definitions.
+- `registerDefaultGeminiModels()` adds the Gemini 2.0 Flash, Gemini 2.0 Flash Lite, Gemini 2.5 Flash, and Gemini 2.5 Pro definitions.
 
 You can register custom models at start-up:
 

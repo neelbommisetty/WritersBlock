@@ -1,4 +1,5 @@
 import Anthropic, { type ClientOptions as AnthropicClientOptions } from '@anthropic-ai/sdk';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 import OpenAI, { type ClientOptions as OpenAIClientOptions } from 'openai';
 import { createLogger } from '@writers-block/logger';
 
@@ -14,8 +15,14 @@ export type AnthropicDefaults = Readonly<{
   clientOptions?: AnthropicClientOptions;
 }>;
 
+export type GeminiDefaults = Readonly<{
+  apiKey?: string;
+  client?: GoogleGenerativeAI;
+}>;
+
 let openAIDefaults: OpenAIDefaults | undefined;
 let anthropicDefaults: AnthropicDefaults | undefined;
+let geminiDefaults: GeminiDefaults | undefined;
 
 const logger = createLogger('ai-providers:config');
 
@@ -53,6 +60,18 @@ const cloneAnthropicDefaults = (
   };
 };
 
+const cloneGeminiDefaults = (
+  defaults: GeminiDefaults | undefined,
+): GeminiDefaults | undefined => {
+  if (!defaults) {
+    return undefined;
+  }
+
+  return {
+    ...defaults,
+  };
+};
+
 export const setOpenAIDefaults = (defaults: OpenAIDefaults | undefined): void => {
   openAIDefaults = cloneOpenAIDefaults(defaults);
   logger.info('Configured OpenAI defaults', {
@@ -77,8 +96,19 @@ export const setAnthropicDefaults = (defaults: AnthropicDefaults | undefined): v
 export const getAnthropicDefaults = (): AnthropicDefaults | undefined =>
   cloneAnthropicDefaults(anthropicDefaults);
 
+export const setGeminiDefaults = (defaults: GeminiDefaults | undefined): void => {
+  geminiDefaults = cloneGeminiDefaults(defaults);
+  logger.info('Configured Google Gemini defaults', {
+    hasApiKey: Boolean(defaults?.apiKey),
+    hasClient: defaults?.client !== undefined,
+  });
+};
+
+export const getGeminiDefaults = (): GeminiDefaults | undefined => cloneGeminiDefaults(geminiDefaults);
+
 export const resetProviderDefaults = (): void => {
   openAIDefaults = undefined;
   anthropicDefaults = undefined;
+  geminiDefaults = undefined;
   logger.warn('Reset provider defaults');
 };
