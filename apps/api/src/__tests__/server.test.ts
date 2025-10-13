@@ -311,4 +311,17 @@ describe('api server', () => {
     });
     expect(generatePromptMock).not.toHaveBeenCalled();
   });
+
+  it('provides a Node runtime handler as the default export', async () => {
+    const { default: handler, config } = await loadApp();
+
+    assertDefined(handler, 'default export should be defined');
+    expect(config).toMatchObject({ runtime: 'nodejs' });
+
+    const request = new Request('https://example.test/genres');
+    const response = await handler(request);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ genres: [clone(baseGenre)] });
+  });
 });
