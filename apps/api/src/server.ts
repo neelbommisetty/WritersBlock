@@ -119,7 +119,8 @@ app.post('/prompt', async (c) => {
 
   const validation = PromptRequestSchema.safeParse(body);
   if (!validation.success) {
-    const message = validation.error.issues.at(0)?.message ?? 'Invalid request payload.';
+    const firstIssue = validation.error.issues[0];
+    const message = firstIssue?.message ?? 'Invalid request payload.';
     logger.warn('Prompt request failed validation', { message });
     return c.json(
       formatErrorResponse('INVALID_REQUEST', message),
