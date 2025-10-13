@@ -18,10 +18,11 @@ The API automatically loads environment variables from a local [`.env`](./.env.e
 
 ### Provider credentials
 
-The API bootstraps provider credentials inside [`src/bootstrapProviders.ts`](./src/bootstrapProviders.ts) by calling the `setOpenAIDefaults` and `setAnthropicDefaults` helpers from `@writers-block/ai-providers`. Supply the following environment variables before starting the server so those helpers can register defaults:
+The API bootstraps provider credentials inside [`src/bootstrapProviders.ts`](./src/bootstrapProviders.ts) by calling the `setOpenAIDefaults`, `setAnthropicDefaults`, and `setGeminiDefaults` helpers from `@writers-block/ai-providers`. Supply the following environment variables before starting the server so those helpers can register defaults:
 
 - `OPENAI_API_KEY`
 - `ANTHROPIC_API_KEY`
+- `GOOGLE_GEMINI_API_KEY`
 
 Provide whichever keys match the models you plan to route. Missing keys simply prevent that provider's models from being registered.
 

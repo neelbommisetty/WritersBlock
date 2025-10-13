@@ -5,6 +5,7 @@ import type { BaseModel, ModelCapabilities } from '@writers-block/ai-core';
  */
 export enum ProviderId {
   Anthropic = 'anthropic',
+  Google = 'google',
   OpenAI = 'openai',
 }
 
@@ -31,6 +32,10 @@ export enum ModelKeyName {
   AnthropicClaude35HaikuLatest = 'anthropic.claude-3.5-haiku-latest',
   AnthropicClaude37SonnetLatest = 'anthropic.claude-3.7-sonnet-latest',
   AnthropicClaude4SonnetLatest = 'anthropic.claude-4-sonnet-latest',
+  GoogleGemini20Flash = 'google.gemini-2.0-flash',
+  GoogleGemini20FlashLite = 'google.gemini-2.0-flash-lite',
+  GoogleGemini25Flash = 'google.gemini-2.5-flash',
+  GoogleGemini25Pro = 'google.gemini-2.5-pro',
 }
 
 /**
