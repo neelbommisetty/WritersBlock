@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@google/generative-ai', () => {
   const SchemaType = {
-    OBJECT: 'object',
-    STRING: 'string',
-    NUMBER: 'number',
-    BOOLEAN: 'boolean',
-    ARRAY: 'array',
+    OBJECT: 'OBJECT',
+    STRING: 'STRING',
+    NUMBER: 'NUMBER',
+    BOOLEAN: 'BOOLEAN',
+    ARRAY: 'ARRAY',
   } as const satisfies typeof import('@google/generative-ai')['SchemaType'];
 
   return {
