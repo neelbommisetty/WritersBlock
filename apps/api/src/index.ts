@@ -7,8 +7,6 @@ import {
   type LogLevel,
 } from '@writers-block/logger';
 
-import { configureProviderDefaults } from './bootstrapProviders.js';
-
 const configureEnvironment = config as () => void;
 
 configureEnvironment();
@@ -58,8 +56,6 @@ logger.info('Bootstrapping WritersBlock API', {
   environment,
   logLevel: getLogLevel(),
 });
-
-configureProviderDefaults();
 
 const { app } = await import('./server.js');
 
