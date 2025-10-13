@@ -30,6 +30,14 @@ const calligraphic = Playfair_Display({
 export const metadata: Metadata = {
   title: 'WritersBlock Web',
   description: 'A fresh coat of paint for the WritersBlock prompt generator.',
+  icons: {
+    icon: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
+    ],
+    shortcut: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
+    ],
+  },
 };
 
 type LayoutProps = {
