@@ -527,7 +527,11 @@ export const getModelFor = (serviceName: string, overrideKey?: ModelKey): BaseMo
 
 registerServiceRoute('promptGen', {
   strategy: ServiceRouteStrategy.RotatingFailover,
-  models: [ModelKeyName.OpenAIGpt4oMini, ModelKeyName.AnthropicClaude35HaikuLatest],
+  models: [
+    ModelKeyName.OpenAIGpt4oMini,
+    ModelKeyName.AnthropicClaude35HaikuLatest,
+    ModelKeyName.GoogleGemini25FlashLite,
+  ],
   retry: { retries: 2 },
 });
 

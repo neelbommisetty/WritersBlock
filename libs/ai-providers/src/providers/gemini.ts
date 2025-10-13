@@ -323,6 +323,17 @@ const DEFAULT_GEMINI_MODEL_CONFIGS: readonly GeminiModelDefinitionConfig[] = [
     tags: ['gemini-2.5', 'flash'],
   },
   {
+    key: ModelKeyName.GoogleGemini25FlashLite,
+    modelId: 'gemini-2.5-flash-lite',
+    label: 'Google Gemini 2.5 Flash Lite',
+    description: 'Cost-efficient Gemini 2.5 Flash Lite model for lighter workloads.',
+    releaseStage: 'beta',
+    maxOutputTokens: 4096,
+    contextWindow: 1000000,
+    costTier: CostTier.Economy,
+    tags: ['gemini-2.5', 'flash-lite'],
+  },
+  {
     key: ModelKeyName.GoogleGemini25Pro,
     modelId: 'gemini-2.5-pro',
     label: 'Google Gemini 2.5 Pro',

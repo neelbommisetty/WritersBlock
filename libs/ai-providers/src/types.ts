@@ -35,6 +35,7 @@ export enum ModelKeyName {
   GoogleGemini20Flash = 'google.gemini-2.0-flash',
   GoogleGemini20FlashLite = 'google.gemini-2.0-flash-lite',
   GoogleGemini25Flash = 'google.gemini-2.5-flash',
+  GoogleGemini25FlashLite = 'google.gemini-2.5-flash-lite',
   GoogleGemini25Pro = 'google.gemini-2.5-pro',
 }
 
