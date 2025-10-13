@@ -1,5 +1,4 @@
 import { Hono } from 'hono';
-import { handle } from 'hono/vercel';
 import {
   findGenreById,
   findPlotPointById,
@@ -34,8 +33,9 @@ type PromptOptions = Pick<
   'creativity' | 'perspective' | 'audience' | 'includeHint' | 'temperature'
 >;
 
-const structuredCloneFn: (<T>(value: T) => T) | undefined =
-  (globalThis as { structuredClone?: <T>(value: T) => T }).structuredClone;
+const structuredCloneFn: (<T>(value: T) => T) | undefined = (
+  globalThis as { structuredClone?: <T>(value: T) => T }
+).structuredClone;
 
 const cloneValue = <T>(value: T): T => {
   if (structuredCloneFn) {
@@ -126,10 +126,7 @@ app.post('/prompt', async (c) => {
     const firstIssue = validation.error.issues[0];
     const message = firstIssue?.message ?? 'Invalid request payload.';
     logger.warn('Prompt request failed validation', { message });
-    return c.json(
-      formatErrorResponse('INVALID_REQUEST', message),
-      400,
-    );
+    return c.json(formatErrorResponse('INVALID_REQUEST', message), 400);
   }
 
   const { genreId, plotPointId, worldSettingId, ...options } = validation.data;
@@ -143,26 +140,37 @@ app.post('/prompt', async (c) => {
   const genre = findGenreById(genreId);
   if (!genre) {
     logger.warn('Prompt request referenced unknown genre', { genreId });
-    return c.json(formatErrorResponse('GENRE_NOT_FOUND', `No genre found for id "${genreId}".`), 400);
+    return c.json(
+      formatErrorResponse('GENRE_NOT_FOUND', `No genre found for id "${genreId}".`),
+      400,
+    );
   }
 
   const plotPoint = findPlotPointById(plotPointId);
   if (!plotPoint) {
     logger.warn('Prompt request referenced unknown plot point', { plotPointId });
-    return c.json(formatErrorResponse('PLOT_POINT_NOT_FOUND', `No plot point found for id "${plotPointId}".`), 400);
+    return c.json(
+      formatErrorResponse('PLOT_POINT_NOT_FOUND', `No plot point found for id "${plotPointId}".`),
+      400,
+    );
   }
 
   const worldSetting = findWorldSettingById(worldSettingId);
   if (!worldSetting) {
     logger.warn('Prompt request referenced unknown world setting', { worldSettingId });
     return c.json(
-      formatErrorResponse('WORLD_SETTING_NOT_FOUND', `No world setting found for id "${worldSettingId}".`),
+      formatErrorResponse(
+        'WORLD_SETTING_NOT_FOUND',
+        `No world setting found for id "${worldSettingId}".`,
+      ),
       400,
     );
   }
 
   try {
-    const prompt = await generatePrompt(buildPromptPayload(genre, plotPoint, worldSetting, options));
+    const prompt = await generatePrompt(
+      buildPromptPayload(genre, plotPoint, worldSetting, options),
+    );
 
     logger.info('Generated prompt for request', {
       genreId,
@@ -178,7 +186,8 @@ app.post('/prompt', async (c) => {
       worldSetting: cloneValue(worldSetting),
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error while generating prompt.';
+    const message =
+      error instanceof Error ? error.message : 'Unknown error while generating prompt.';
     logger.error('Prompt generation failed for request', {
       genreId,
       plotPointId,
@@ -214,7 +223,8 @@ app.get('/prompt/random', async (c) => {
       worldSetting: cloneValue(worldSetting),
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error while generating prompt.';
+    const message =
+      error instanceof Error ? error.message : 'Unknown error while generating prompt.';
     logger.error('Random prompt generation failed', {
       error: message,
       durationMs: Date.now() - start,
@@ -223,14 +233,11 @@ app.get('/prompt/random', async (c) => {
   }
 });
 
-const handler = handle(app);
-
 export const config = {
   runtime: 'nodejs',
 } as const;
 
 export type App = typeof app;
-export type AppHandler = typeof handler;
 export type PromptRequestBody = PromptRequest;
 
-export default handler;
+export default app;
