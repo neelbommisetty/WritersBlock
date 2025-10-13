@@ -1,11 +1,6 @@
 import { config } from 'dotenv';
 import { serve } from '@hono/node-server';
-import {
-  createLogger,
-  getLogLevel,
-  setLogLevel,
-  type LogLevel,
-} from '@writers-block/logger';
+import { createLogger, getLogLevel, setLogLevel, type LogLevel } from '@writers-block/logger';
 
 const configureEnvironment = config as () => void;
 
@@ -28,9 +23,7 @@ const normaliseLogLevel = (value: string | undefined): LogLevel | undefined => {
 
   const allowedLevels: LogLevel[] = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR', 'FATAL'];
 
-  return allowedLevels.includes(candidate as LogLevel)
-    ? (candidate as LogLevel)
-    : undefined;
+  return allowedLevels.includes(candidate as LogLevel) ? (candidate as LogLevel) : undefined;
 };
 
 const rawLogLevel = process.env.LOG_LEVEL;
