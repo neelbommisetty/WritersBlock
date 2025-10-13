@@ -45,34 +45,19 @@ const cloneValue = <T>(value: T): T => {
   return JSON.parse(JSON.stringify(value)) as T;
 };
 
-const resolveGenreLabel = (genre: Genre): string => {
-  return genre.name ?? genre.genre ?? genre.id ?? 'General';
-};
+const resolveGenreLabel = (genre: Genre): string => genre.name ?? genre.id;
 
-const buildPromptGenre = (genre: Genre) => {
-  const label = resolveGenreLabel(genre);
+const buildPromptGenre = (genre: Genre) => ({
+  id: genre.id,
+  name: resolveGenreLabel(genre),
+  description: genre.description,
+});
 
-  return {
-    id: genre.id,
-    genre: label,
-    name: genre.name ?? label,
-    description: genre.description,
-    voiceHints: genre.voiceHints,
-    motifs: genre.motifs,
-  } satisfies Record<string, unknown>;
-};
-
-const buildResponseGenre = (genre: Genre) => {
-  const label = resolveGenreLabel(genre);
-
-  return {
-    ...(genre.id ? { id: genre.id } : {}),
-    name: label,
-    description: genre.description,
-    voiceHints: genre.voiceHints,
-    motifs: genre.motifs,
-  } satisfies Record<string, unknown>;
-};
+const buildResponseGenre = (genre: Genre) => ({
+  id: genre.id,
+  name: resolveGenreLabel(genre),
+  description: genre.description,
+});
 
 const pickRandom = <T>(items: readonly T[], label: string): T => {
   if (items.length === 0) {
@@ -210,7 +195,7 @@ app.get('/prompt/random', async (c) => {
     const prompt = await generatePrompt(buildPromptPayload(genre, plotPoint, worldSetting, {}));
 
     logger.info('Generated random prompt', {
-      genreId: genre.id ?? resolveGenreLabel(genre),
+      genreId: genre.id,
       plotPointId: plotPoint.id,
       worldSettingId: worldSetting.id,
       durationMs: Date.now() - start,
@@ -233,11 +218,14 @@ app.get('/prompt/random', async (c) => {
   }
 });
 
+export const handler = app.fetch.bind(app);
+
 export const config = {
   runtime: 'nodejs',
 } as const;
 
 export type App = typeof app;
 export type PromptRequestBody = PromptRequest;
+export type PromptHandler = typeof handler;
 
-export default app;
+export default handler;

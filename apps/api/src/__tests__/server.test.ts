@@ -35,8 +35,6 @@ const baseGenre = {
   id: 'fantasy.epic',
   name: 'Epic Fantasy',
   description: 'Sweeping quests and ancient prophecies.',
-  voiceHints: ['lyrical'],
-  motifs: ['quest'],
 } as const;
 
 const basePlotPoint = {
@@ -45,7 +43,6 @@ const basePlotPoint = {
   premise: 'A hero is summoned to leave their village.',
   conflict: 'The path forward is full of unknown perils.',
   novelty: 'traditional' as const,
-  stakes: 'Their homeland will fall without intervention.',
 } as const;
 
 const baseWorldSetting = {
@@ -55,8 +52,7 @@ const baseWorldSetting = {
   worldTime: 'Dusk',
   scale: 'Regional',
   worldType: 'Mythic Realm',
-  placeKeywords: ['glade', 'wisps'],
-  texture: ['misty'],
+  novelty: 'traditional' as const,
 } as const;
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -161,12 +157,9 @@ describe('api server', () => {
     const [generateInput] = generatePromptMock.mock.calls[0] ?? [];
     assertDefined(generateInput, 'generatePrompt should receive input');
 
-    expect(generateInput.genre).toMatchObject({
-      name: baseGenre.name,
-      genre: baseGenre.name,
-    });
-    expect(generateInput.plotPoint).toMatchObject({ id: basePlotPoint.id });
-    expect(generateInput.setting).toMatchObject({ id: baseWorldSetting.id });
+    expect(generateInput.genre).toEqual(baseGenre);
+    expect(generateInput.plotPoint).toEqual(basePlotPoint);
+    expect(generateInput.setting).toEqual(baseWorldSetting);
     expect(generateInput.creativity).toBe('balanced');
     expect(generateInput.perspective).toBe('third');
     expect(generateInput.includeHint).toBe(true);
@@ -292,9 +285,9 @@ describe('api server', () => {
     const [randomInput] = generatePromptMock.mock.calls[0] ?? [];
     assertDefined(randomInput, 'generatePrompt should receive input');
 
-    expect(randomInput.genre).toMatchObject({ name: baseGenre.name });
-    expect(randomInput.plotPoint).toMatchObject({ id: basePlotPoint.id });
-    expect(randomInput.setting).toMatchObject({ id: baseWorldSetting.id });
+    expect(randomInput.genre).toEqual(baseGenre);
+    expect(randomInput.plotPoint).toEqual(basePlotPoint);
+    expect(randomInput.setting).toEqual(baseWorldSetting);
     expect(payload.prompt).toMatchObject({
       title: 'Shadows of the Canopy',
     });

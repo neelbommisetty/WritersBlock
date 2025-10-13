@@ -24,10 +24,9 @@ describe('generatePrompt', () => {
 
   const validInput = {
     genre: {
-      genre: 'Science Fiction',
+      id: 'science_fiction.space_opera',
+      name: 'Science Fiction',
       description: 'Futuristic explorations and advanced tech.',
-      voiceHints: ['curious'],
-      motifs: ['discovery'],
     },
     plotPoint: {
       id: 'pp-001',
@@ -37,11 +36,13 @@ describe('generatePrompt', () => {
       novelty: 'novel' as const,
     },
     setting: {
+      id: 'orbital_station',
       name: 'Orbital Station',
       description: 'A bustling research hub orbiting a new world.',
       worldTime: 'Far Future',
       scale: 'Station',
       worldType: 'Science Fiction',
+      novelty: 'novel' as const,
     },
   } as const;
 

@@ -4,14 +4,11 @@ export const NoveltySchema = z.enum(['traditional', 'novel']);
 
 export const GenreSchema = z
   .object({
-    id: z.string().optional(),
-    genre: z.string().optional(),
-    name: z.string().optional(),
-    description: z.string().optional(),
-    voiceHints: z.array(z.string()).optional(),
-    motifs: z.array(z.string()).optional(),
+    id: z.string(),
+    name: z.string(),
+    description: z.string(),
   })
-  .catchall(z.unknown());
+  .strict();
 
 export const PlotPointSchema = z
   .object({
@@ -20,25 +17,20 @@ export const PlotPointSchema = z
     premise: z.string(),
     conflict: z.string(),
     novelty: NoveltySchema,
-    stakes: z.string().optional(),
   })
-  .catchall(z.unknown());
+  .strict();
 
 export const WorldSettingSchema = z
   .object({
-    id: z.string().optional(),
-    setting: z.string().optional(),
-    name: z.string().optional(),
+    id: z.string(),
+    name: z.string(),
     description: z.string(),
     worldTime: z.string(),
     scale: z.string(),
     worldType: z.string(),
-    novelty: NoveltySchema.optional(),
-    texture: z.array(z.string()).optional(),
-    placeKeywords: z.array(z.string()).optional(),
-    worldRulesBlurb: z.string().optional(),
+    novelty: NoveltySchema,
   })
-  .catchall(z.unknown());
+  .strict();
 
 export const GenresFileSchema = z.object({
   genres: z.array(GenreSchema),
