@@ -89,35 +89,39 @@ const toGeminiResponseSchema = (schema: GeminiSchemaInput): ResponseSchema | und
   }
 
   const base: ResponseSchema = {};
-  const type = toSchemaType(schema.type);
+  const schemaRecord = schema as Record<string, unknown>;
+
+  const type = toSchemaType(schemaRecord.type);
   if (type) {
     base.type = type;
   }
 
-  if (typeof schema.description === 'string') {
-    base.description = schema.description;
+  if (typeof schemaRecord.description === 'string') {
+    base.description = schemaRecord.description;
   }
 
-  if (schema.nullable === true) {
+  if (schemaRecord.nullable === true) {
     base.nullable = true;
   }
 
-  if (typeof schema.format === 'string') {
-    base.format = schema.format;
+  if (typeof schemaRecord.format === 'string') {
+    base.format = schemaRecord.format;
   }
 
-  if (Array.isArray(schema.enum) && schema.enum.every((value) => typeof value === 'string')) {
-    base.enum = [...schema.enum];
+  const enumValues = schemaRecord.enum;
+  if (Array.isArray(enumValues) && enumValues.every((value): value is string => typeof value === 'string')) {
+    base.enum = [...enumValues];
   }
 
-  if ('example' in schema) {
-    base.example = schema.example;
+  if ('example' in schemaRecord) {
+    base.example = schemaRecord.example as ResponseSchema['example'];
   }
 
-  if ('properties' in schema && isRecord(schema.properties)) {
+  const propertiesValue = schemaRecord.properties;
+  if (isRecord(propertiesValue)) {
     const properties: Record<string, ResponseSchema> = {};
 
-    for (const [key, value] of Object.entries(schema.properties)) {
+    for (const [key, value] of Object.entries(propertiesValue)) {
       const propertySchema = toGeminiResponseSchema(value as GeminiSchemaInput);
       if (propertySchema) {
         properties[key] = propertySchema;
@@ -129,15 +133,16 @@ const toGeminiResponseSchema = (schema: GeminiSchemaInput): ResponseSchema | und
     }
   }
 
-  if (Array.isArray(schema.required)) {
-    const required = schema.required.filter((value): value is string => typeof value === 'string');
+  const requiredValues = schemaRecord.required;
+  if (Array.isArray(requiredValues)) {
+    const required = requiredValues.filter((value): value is string => typeof value === 'string');
     if (required.length > 0) {
       base.required = required;
     }
   }
 
-  if ('items' in schema) {
-    const items = schema.items;
+  if ('items' in schemaRecord) {
+    const items = schemaRecord.items;
     if (Array.isArray(items)) {
       const first = items[0];
       const itemSchema = toGeminiResponseSchema(first as GeminiSchemaInput);
