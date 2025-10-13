@@ -5,26 +5,25 @@ import type { PromptGenInputType } from './schemas';
 
 const baseInput: PromptGenInputType = {
   genre: {
-    genre: 'Mystery',
+    id: 'mystery.classic',
+    name: 'Mystery',
     description: 'Investigations and hidden motives.',
-    voiceHints: ['tense', 'observant'],
-    motifs: ['secrets', 'betrayal'],
   },
   plotPoint: {
     id: 'plot-secret',
     plotPoint: 'Secret Revealed',
     premise: 'A buried truth crawls back to the surface.',
     conflict: 'Loyalties crumble as the truth spreads.',
-    stakes: 'If the truth escapes, the town will fracture.',
     novelty: 'traditional',
   },
   setting: {
+    id: 'fog_harbor',
     name: 'Fog Harbor',
     description: 'A quiet coastal town cloaked in mist.',
     worldTime: 'Modern',
     scale: 'Town',
     worldType: 'Realistic',
-    placeKeywords: ['docks', 'lighthouse', 'inn'],
+    novelty: 'traditional',
   },
   creativity: 'balanced',
   perspective: 'third',
@@ -40,6 +39,7 @@ describe('buildPromptInstruction', () => {
     expect(instruction).toContain('Premise: A buried truth crawls back to the surface.');
     expect(instruction).toContain('Conflict: Loyalties crumble as the truth spreads.');
     expect(instruction).toContain('Setting details: A quiet coastal town cloaked in mist.');
+    expect(instruction).toContain('Setting context: Modern · Town · Realistic.');
     expect(instruction).toMatch(/\*Hint: .*\*/);
     expect(instruction).toContain('Write a 2–3 sentence prompt under 120 words.');
     expect(instruction).toContain('Respond with a JSON object containing the string keys "title", "prompt", and "hint".');

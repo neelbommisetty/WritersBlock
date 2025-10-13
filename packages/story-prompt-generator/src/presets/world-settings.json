@@ -16,7 +16,7 @@
       "worldType": "Realistic",
       "novelty": "traditional",
       "name": "Big City Neighborhood",
-      "description": "Dense, diverse urban micro-world where lives intersect in apartments, caf\u00e9s, and late-night streets."
+      "description": "Dense, diverse urban micro-world where lives intersect in apartments, cafés, and late-night streets."
     },
     {
       "id": "elite_university_campus",
@@ -25,37 +25,7 @@
       "worldType": "Realistic",
       "novelty": "traditional",
       "name": "Elite University Campus",
-      "description": "Libraries, lecture halls, and old societies; ambition and secrecy flourish after dark.",
-      "texture": [
-        "hushed",
-        "shadowed",
-        "orderly"
-      ],
-      "placeKeywords": [
-        "quad",
-        "archive",
-        "faculty row",
-        "ivy"
-      ],
-      "worldRulesBlurb": "Status counts as currency; silence costs extra."
-    },
-    {
-      "id": "isolated_vacation_home",
-      "worldTime": "Modern",
-      "scale": "Individual / Group",
-      "worldType": "Realistic",
-      "novelty": "traditional",
-      "name": "Isolated Vacation Home",
-      "description": "A picturesque getaway far from help; beautiful by day, claustrophobic by night."
-    },
-    {
-      "id": "suburban_cul_de_sac",
-      "worldTime": "Modern",
-      "scale": "Community",
-      "worldType": "Realistic",
-      "novelty": "traditional",
-      "name": "Suburban Cul-de-sac",
-      "description": "Manicured lawns and HOA rules; perfect fa\u00e7ades conceal complicated lives."
+      "description": "Libraries, lecture halls, and old societies; ambition and secrecy flourish after dark."
     },
     {
       "id": "modern_workplace",
@@ -181,7 +151,7 @@
       "worldType": "Fantastical / Metaphysical",
       "novelty": "novel",
       "name": "Time-Reversed Archipelago",
-      "description": "Islands where cause follows effect; letters arrive before they\u2019re written."
+      "description": "Islands where cause follows effect; letters arrive before they’re written."
     },
     {
       "id": "sentient_city_state",
@@ -227,6 +197,78 @@
       "novelty": "novel",
       "name": "Dream-Brokered Metropolis",
       "description": "Commerce runs on traded dreams and negotiated sleep; reality flexes with the market."
+    },
+    {
+      "id": "arctic_research_station",
+      "worldTime": "Modern",
+      "scale": "Outpost / Regional",
+      "worldType": "Realistic (with Optional Sci-Fi)",
+      "novelty": "traditional",
+      "name": "Arctic Research Station",
+      "description": "Ice-locked labs and prefab dorms where scientists race the polar night, isolation, and failing equipment."
+    },
+    {
+      "id": "desert_caravan_crossroads",
+      "worldTime": "Ancient / Medieval",
+      "scale": "Oasis / Trade Route",
+      "worldType": "Realistic with Mystical Underpinnings",
+      "novelty": "traditional",
+      "name": "Desert Caravan Crossroads",
+      "description": "Shifting dunes, whispered bargains, and caravanserai politics at the edge of empires."
+    },
+    {
+      "id": "floating_sky_archipelago",
+      "worldTime": "Fantastical",
+      "scale": "Floating Isles",
+      "worldType": "Magical / Fantastical",
+      "novelty": "novel",
+      "name": "Floating Sky Archipelago",
+      "description": "Gravity-defying islands linked by windbridges and skyships; storms hide ancient guardians."
+    },
+    {
+      "id": "lunar_mining_colony",
+      "worldTime": "Futuristic / Space Age",
+      "scale": "Colony / Lunar Surface",
+      "worldType": "Science-Fiction (Hard)",
+      "novelty": "traditional",
+      "name": "Lunar Mining Colony",
+      "description": "Regolith tunnels, pressurized domes, and corporate overseers managing scarce water and oxygen."
+    },
+    {
+      "id": "bioluminescent_cavern_network",
+      "worldTime": "Alternate Prehistoric",
+      "scale": "Subterranean",
+      "worldType": "Fantastical Bio-Ecology",
+      "novelty": "novel",
+      "name": "Bioluminescent Cavern Network",
+      "description": "Cathedral caverns lit by living fungi and creatures that communicate through color and song."
+    },
+    {
+      "id": "gothic_mountain_sanctuary",
+      "worldTime": "Gothic / 19th Century",
+      "scale": "Fortress / Monastery",
+      "worldType": "Realistic with Supernatural Elements",
+      "novelty": "traditional",
+      "name": "Gothic Mountain Sanctuary",
+      "description": "Storm-lashed cloisters and hidden catacombs where vows clash with restless spirits."
+    },
+    {
+      "id": "jungle_ruin_expedition",
+      "worldTime": "Pulpy Early 20th Century",
+      "scale": "Expedition / Regional",
+      "worldType": "Realistic with Mystical Remnants",
+      "novelty": "traditional",
+      "name": "Jungle Ruin Expedition",
+      "description": "Canopy-choked trails, rival explorers, and ancient wards protecting secrets from intruders."
+    },
+    {
+      "id": "interdimensional_bazaar",
+      "worldTime": "Timeless / Nexus",
+      "scale": "Market",
+      "worldType": "Fantastical / Multiversal",
+      "novelty": "novel",
+      "name": "Interdimensional Bazaar",
+      "description": "A bustling market where doorways to countless worlds trade in memories, miracles, and destinies."
     }
   ]
 }

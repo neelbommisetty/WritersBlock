@@ -1,19 +1,5 @@
 import type { PromptGenInputType } from './schemas.js';
 
-const joinList = (items: readonly string[]): string => {
-  if (items.length === 0) {
-    return '';
-  }
-
-  if (items.length === 1) {
-    return items[0];
-  }
-
-  const head = items.slice(0, -1);
-  const tail = items[items.length - 1];
-  return `${head.join(', ')} and ${tail}`;
-};
-
 const perspectiveMap: Record<PromptGenInputType['perspective'], string> = {
   first: 'first-person',
   second: 'second-person',
@@ -27,18 +13,9 @@ const creativityNotes: Record<PromptGenInputType['creativity'], string> = {
 };
 
 export const buildPromptInstruction = (input: PromptGenInputType): string => {
-  const genreLabel = input.genre.genre ?? input.genre.name ?? 'Story';
-  const settingLabel = input.setting.setting ?? input.setting.name ?? 'the setting';
-
-  const motifLine = input.genre.motifs?.length
-    ? `Motifs to weave in: ${joinList(input.genre.motifs)}.`
-    : undefined;
-  const voiceLine = input.genre.voiceHints?.length
-    ? `Tone keywords: ${joinList(input.genre.voiceHints)}.`
-    : undefined;
-  const keywordsLine = input.setting.placeKeywords?.length
-    ? `Setting keywords: ${joinList(input.setting.placeKeywords)}.`
-    : undefined;
+  const genreLabel = input.genre.name;
+  const settingLabel = input.setting.name;
+  const settingContext = `Setting context: ${input.setting.worldTime} · ${input.setting.scale} · ${input.setting.worldType}.`;
 
   const audienceLine = input.audience
     ? `Aim the writing at ${input.audience.toLowerCase()}.`
@@ -54,13 +31,10 @@ export const buildPromptInstruction = (input: PromptGenInputType): string => {
     `Write a ${genreLabel.toLowerCase()} story set in ${settingLabel}.`,
     `Premise: ${input.plotPoint.premise}`,
     `Conflict: ${input.plotPoint.conflict}`,
-    input.plotPoint.stakes ? `Stakes: ${input.plotPoint.stakes}` : undefined,
     `Setting details: ${input.setting.description}`,
+    settingContext,
     `Narrative perspective: Use ${perspectiveMap[input.perspective]} narration.`,
     creativityNotes[input.creativity],
-    motifLine,
-    voiceLine,
-    keywordsLine,
     audienceLine,
     '',
     `*Hint: ${hintDirective}*`,

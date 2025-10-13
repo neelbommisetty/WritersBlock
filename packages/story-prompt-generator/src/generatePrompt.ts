@@ -26,10 +26,9 @@ export const generatePrompt = async (
   const payload = PromptGenInput.parse(input);
   const start = Date.now();
 
-  const genreKey = payload.genre.id ?? payload.genre.genre;
+  const genreKey = payload.genre.id;
   const plotPointKey = payload.plotPoint.id;
-  const worldSettingKey =
-    payload.setting.id ?? payload.setting.name ?? payload.setting.setting ?? 'unknown-setting';
+  const worldSettingKey = payload.setting.id;
 
   logger.debug('Generating prompt with resolved payload', {
     genre: genreKey,

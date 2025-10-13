@@ -5,10 +5,9 @@ import { PromptGenInput, PromptGenOutput } from './schemas';
 describe('PromptGenInput schema', () => {
   const baseInput = {
     genre: {
-      genre: 'Mystery',
+      id: 'mystery.classic',
+      name: 'Mystery',
       description: 'Investigations and tension.',
-      voiceHints: ['tense', 'observant'],
-      motifs: ['secrets'],
     },
     plotPoint: {
       id: 'plot-secret',
@@ -18,11 +17,13 @@ describe('PromptGenInput schema', () => {
       novelty: 'traditional' as const,
     },
     setting: {
+      id: 'coastal_town',
       name: 'Coastal Town',
       description: 'Fog-bound docks hide whispers.',
       worldTime: 'Modern',
       scale: 'Town',
       worldType: 'Realistic',
+      novelty: 'traditional' as const,
     },
   };
 

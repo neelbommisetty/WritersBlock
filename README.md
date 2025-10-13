@@ -179,13 +179,10 @@ the upcoming prompt builder.
 
 ## Prompt preset schema
 
-The JSON catalogs were extended with optional descriptive fields to give the generator richer vocabulary:
+The JSON catalogs share a lean, fully required shape so downstream consumers can rely on consistent fields:
 
-- **Genres** may include `voiceHints` and `motifs` arrays alongside existing metadata, providing tonal adjectives and recurring
-  themes.
-- **Plot points** optionally expose a `stakes` string for hinting at consequences in the final sentence.
-- **World settings** can provide `texture` adjectives, `placeKeywords` for concrete imagery, and a `worldRulesBlurb` summarising
-  how the location operates.
+- **Genres** expose `id`, `name`, and `description`.
+- **Plot points** expose `id`, `plotPoint`, `premise`, `conflict`, and `novelty`.
+- **World settings** expose `id`, `name`, `description`, `worldTime`, `scale`, `worldType`, and `novelty`.
 
-All new fields are optional; when absent the generator falls back to safe defaults to avoid gaps in the prose. Remember to
-document further schema changes here as new catalogs or packages join the workspace.
+Document further schema changes here as new catalogs or packages join the workspace.

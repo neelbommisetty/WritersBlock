@@ -24,10 +24,9 @@ import {
 
 const payload: PromptGenInputType = {
   genre: {
-    genre: 'Mystery',
+    id: 'mystery.classic',
+    name: 'Mystery',
     description: 'Investigations and hidden motives.',
-    voiceHints: ['tense', 'observant'],
-    motifs: ['secrets', 'betrayal'],
   },
   plotPoint: {
     id: 'plot-secret',
@@ -37,11 +36,13 @@ const payload: PromptGenInputType = {
     novelty: 'traditional',
   },
   setting: {
+    id: 'fog_harbor',
     name: 'Fog Harbor',
     description: 'A quiet coastal town cloaked in mist.',
     worldTime: 'Modern',
     scale: 'Town',
     worldType: 'Realistic',
+    novelty: 'traditional',
   },
 };
 

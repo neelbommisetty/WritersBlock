@@ -72,27 +72,13 @@ const formatLabel = (value: string | undefined) => {
 };
 
 const resolveGenreGroupId = (genre: Genre) => {
-  if (genre.genre && genre.genre.trim().length > 0) {
-    return genre.genre;
-  }
-
-  if (genre.id) {
-    const [group] = genre.id.split('.');
-    return group ?? genre.id;
-  }
-
-  return 'general';
+  const [group] = genre.id.split('.');
+  return group ?? genre.id;
 };
 
-const resolveGenreLabel = (genre: Genre) => genre.name ?? genre.genre ?? genre.id ?? 'Mystery';
+const resolveGenreLabel = (genre: Genre) => genre.name;
 
-const resolveGenreOptionId = (genre: Genre) => {
-  if (genre.id) {
-    return genre.id;
-  }
-
-  return resolveGenreLabel(genre).toLowerCase().replace(/\s+/g, '-');
-};
+const resolveGenreOptionId = (genre: Genre) => genre.id;
 
 const buildGenreGroups = (genres: readonly Genre[]): GenreGroup[] => {
   const map = new Map<string, { id: string; label: string; options: GenreOption[] }>();

@@ -4,50 +4,49 @@
       "id": "plot_found_family",
       "plotPoint": "Found Family",
       "premise": "A group of strangers, misfits, or outcasts cross paths through chance or circumstance and begin forming deep bonds that substitute for family.",
-      "conflict": "Their newfound unity is threatened by external forces (prejudice, enemies, survival needs) or internal clashes (mistrust, trauma, conflicting goals).",
+      "conflict": "Their newfound unity is threatened by external forces or internal clashes that test trust and loyalty.",
       "novelty": "traditional"
     },
     {
       "id": "plot_enemies_to_lovers",
       "plotPoint": "Enemies to Lovers",
       "premise": "Two characters begin in opposition due to clashing goals, rivalries, or misunderstandings.",
-      "conflict": "Their growing attraction challenges their loyalties and threatens the paths they were committed to.",
+      "conflict": "Growing attraction forces them to question allegiances and risk the worlds they fought to protect.",
       "novelty": "traditional"
     },
     {
       "id": "plot_the_chosen_one",
       "plotPoint": "The Chosen One",
-      "premise": "An ordinary individual discovers they have a special destiny or power only they can fulfill.",
-      "conflict": "They must accept responsibility while resisting manipulation from those who want to control their fate.",
+      "premise": "An ordinary individual discovers a destiny only they can fulfill.",
+      "conflict": "They must accept responsibility while resisting manipulation by forces that covet their power.",
       "novelty": "traditional"
     },
     {
       "id": "plot_betrayal_within",
       "plotPoint": "Betrayal from Within",
-      "premise": "A trusted ally, friend, or family member harbors hidden motives.",
-      "conflict": "Their betrayal destabilizes the protagonist\u2019s plans and forces painful choices about trust and loyalty.",
+      "premise": "A trusted ally harbors hidden motives that undermine the protagonist's plans.",
+      "conflict": "The betrayal destabilizes everything built together, forcing hard choices about trust and justice.",
       "novelty": "traditional"
     },
     {
       "id": "plot_secret_past",
       "plotPoint": "Secrets from the Past",
-      "premise": "A hidden history, identity, or event resurfaces unexpectedly.",
-      "conflict": "The revelation threatens relationships or disrupts the protagonist\u2019s sense of self and safety.",
-      "novelty": "traditional",
-      "stakes": "If the truth spreads, reputations\u2014and livelihoods\u2014will fall."
+      "premise": "A buried history, identity, or event resurfaces unexpectedly.",
+      "conflict": "The revelation threatens relationships or upends the protagonist's sense of self and safety.",
+      "novelty": "traditional"
     },
     {
       "id": "plot_quest_artifact",
       "plotPoint": "Quest for a Lost Artifact",
-      "premise": "The characters embark on a journey to recover a powerful or legendary object.",
-      "conflict": "Rival seekers, treacherous terrain, or the artifact\u2019s own dangers complicate their mission.",
+      "premise": "The characters embark on a perilous journey to recover a legendary object.",
+      "conflict": "Rival seekers, treacherous terrain, and the artifact's own dangers complicate their mission.",
       "novelty": "traditional"
     },
     {
       "id": "plot_prophecy",
       "plotPoint": "The Prophecy",
       "premise": "A prophecy foretells a hero, event, or disaster.",
-      "conflict": "Characters wrestle with whether it is destiny, manipulation, or self-fulfilling misinterpretation.",
+      "conflict": "Characters wrestle with whether destiny is inevitable or a manipulation to be resisted.",
       "novelty": "traditional"
     },
     {
@@ -60,14 +59,14 @@
     {
       "id": "plot_rags_to_riches",
       "plotPoint": "Rags to Riches",
-      "premise": "A character rises from obscurity or poverty into power, fame, or success.",
-      "conflict": "The pressures of wealth, power, or status test their values and relationships.",
+      "premise": "A character rises from obscurity into influence, fame, or success.",
+      "conflict": "Newfound power tests their values, relationships, and the community they left behind.",
       "novelty": "traditional"
     },
     {
       "id": "plot_race_against_time",
       "plotPoint": "Race Against Time",
-      "premise": "The protagonist must complete a mission or solve a problem before a deadline.",
+      "premise": "The protagonist must complete a mission or solve a problem before a looming deadline.",
       "conflict": "Unexpected obstacles, betrayals, or moral dilemmas threaten to make them too late.",
       "novelty": "traditional"
     },
@@ -75,49 +74,105 @@
       "id": "plot_unreliable_narrator",
       "plotPoint": "Unreliable Narrator",
       "premise": "The perspective telling the story hides, distorts, or misunderstands the truth.",
-      "conflict": "The discrepancy between perception and reality unravels into danger, mistrust, or shocking revelations.",
+      "conflict": "The gap between perception and reality spirals into danger, mistrust, or shocking revelations.",
       "novelty": "traditional"
     },
     {
       "id": "plot_moral_dilemma",
       "plotPoint": "Moral Dilemma",
       "premise": "A protagonist faces two equally compelling but conflicting choices.",
-      "conflict": "Whatever decision they make leads to sacrifice, regret, or unintended consequences.",
+      "conflict": "Whatever they decide leads to sacrifice, regret, or unintended consequences.",
+      "novelty": "traditional"
+    },
+    {
+      "id": "plot_lost_heir",
+      "plotPoint": "Hidden Heir Emerges",
+      "premise": "A long-lost heir or rightful leader is discovered amid chaos.",
+      "conflict": "Their return destabilizes existing power structures and sparks battles over legitimacy.",
+      "novelty": "traditional"
+    },
+    {
+      "id": "plot_double_life",
+      "plotPoint": "Double Life Exposed",
+      "premise": "A character's secret identity or dual existence is on the verge of discovery.",
+      "conflict": "Keeping both worlds separate becomes impossible as allies and enemies close in.",
+      "novelty": "traditional"
+    },
+    {
+      "id": "plot_revolution_ignites",
+      "plotPoint": "Revolution Ignites",
+      "premise": "Oppressed characters spark or join an uprising against entrenched power.",
+      "conflict": "They must balance ideals with survival as loyalties shift and sacrifices mount.",
+      "novelty": "traditional"
+    },
+    {
+      "id": "plot_forbidden_alliance",
+      "plotPoint": "Forbidden Alliance",
+      "premise": "Sworn enemies or disparate factions unite for a greater cause.",
+      "conflict": "Old wounds and mutual suspicion threaten to fracture the alliance when unity is crucial.",
+      "novelty": "traditional"
+    },
+    {
+      "id": "plot_mentor_fall",
+      "plotPoint": "Mentor's Fall",
+      "premise": "The protagonist's mentor fails, falls, or turns antagonistic.",
+      "conflict": "The student must step out of their shadow, grieving while confronting new responsibility.",
+      "novelty": "traditional"
+    },
+    {
+      "id": "plot_trial_by_tournament",
+      "plotPoint": "Trial by Tournament",
+      "premise": "A high-stakes competition determines status, survival, or peace.",
+      "conflict": "Allies become rivals as sabotage, politics, and personal stakes heighten every round.",
+      "novelty": "traditional"
+    },
+    {
+      "id": "plot_bargain_with_enemy",
+      "plotPoint": "Bargain with the Enemy",
+      "premise": "The protagonist must negotiate with someone they once opposed.",
+      "conflict": "Trusting the deal risks betrayal, yet refusal may doom everything they protect.",
+      "novelty": "traditional"
+    },
+    {
+      "id": "plot_last_sanctuary",
+      "plotPoint": "Last Sanctuary",
+      "premise": "A dwindling refuge shelters the final survivors of a catastrophe or persecution.",
+      "conflict": "Resource scarcity and external threats force agonizing decisions about who can be saved.",
       "novelty": "traditional"
     },
     {
       "id": "plot_memory_echoes",
       "plotPoint": "Memory Echoes",
-      "premise": "Characters begin experiencing memories that are not their own.",
-      "conflict": "The bleed of identities threatens sanity, relationships, and the nature of self.",
+      "premise": "Characters experience memories that are not their own.",
+      "conflict": "Bleeding identities erode sanity, relationships, and the definition of self.",
       "novelty": "novel"
     },
     {
       "id": "plot_time_loop_ripple",
       "plotPoint": "Time-Loop Ripple",
-      "premise": "Events repeat, but small details shift each time.",
-      "conflict": "The protagonist must discover why and whether they can break free before reality collapses.",
+      "premise": "Events repeat with small but dangerous differences each time.",
+      "conflict": "The protagonist must discover the cause and break free before reality collapses.",
       "novelty": "novel"
     },
     {
       "id": "plot_worlds_collide",
       "plotPoint": "When Worlds Collide",
       "premise": "Two previously separate realities begin to overlap.",
-      "conflict": "Characters must navigate contradictions and threats emerging from the collision.",
+      "conflict": "Characters navigate contradictions and threats emerging from the collision.",
       "novelty": "novel"
     },
     {
       "id": "plot_sentient_place",
       "plotPoint": "Sentient Place",
       "premise": "A city, building, or landmass has a will of its own.",
-      "conflict": "Its desires and actions test the survival, morality, and ingenuity of the inhabitants.",
+      "conflict": "Its desires test the survival, morality, and ingenuity of those inside.",
       "novelty": "novel"
     },
     {
       "id": "plot_reverse_quest",
       "plotPoint": "Reverse Quest",
-      "premise": "Instead of seeking an object, power, or person, the goal seeks the protagonist.",
-      "conflict": "The unwanted attention forces them into choices they never sought to make.",
+      "premise": "Instead of seeking power or relics, destiny hunts the protagonist.",
+      "conflict": "The unwanted pursuit forces them into choices they never sought to make.",
       "novelty": "novel"
     },
     {
@@ -131,14 +186,28 @@
       "id": "plot_cosmic_messenger",
       "plotPoint": "Cosmic Messenger",
       "premise": "An otherworldly being appears with a cryptic warning or mission.",
-      "conflict": "Its true motives are unclear, and following its message may cause more harm than good.",
+      "conflict": "Its motives are unclear, and following its message may cause more harm than good.",
       "novelty": "novel"
     },
     {
       "id": "plot_inherited_burden",
       "plotPoint": "Inherited Burden",
-      "premise": "A protagonist inherits responsibility, debt, or a curse from family or predecessors.",
+      "premise": "A protagonist inherits responsibility, debt, or a curse from their predecessors.",
       "conflict": "Carrying the burden forces them to reconcile identity, destiny, and rebellion against legacy.",
+      "novelty": "novel"
+    },
+    {
+      "id": "plot_fabricated_reality",
+      "plotPoint": "Fabricated Reality",
+      "premise": "Characters uncover evidence that their world is an artificial construct.",
+      "conflict": "Deciding whether to escape or reshape the illusion pits freedom against comfort.",
+      "novelty": "novel"
+    },
+    {
+      "id": "plot_empathy_plague",
+      "plotPoint": "Empathy Plague",
+      "premise": "A contagion causes people to feel one another's emotions and memories.",
+      "conflict": "Society struggles to function as privacy erodes and collective trauma overwhelms communities.",
       "novelty": "novel"
     }
   ]

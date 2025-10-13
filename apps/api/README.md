@@ -90,8 +90,7 @@ If any ids fail validation the route responds with `400` and an error message de
     "plotPoint": "Call to Adventure",
     "premise": "A hero is summoned to leave their village.",
     "conflict": "The path forward is full of unknown perils.",
-    "novelty": "traditional",
-    "stakes": "Their homeland will fall without intervention."
+    "novelty": "traditional"
   },
   "worldSetting": {
     "id": "setting.mystic-forest",
@@ -100,8 +99,7 @@ If any ids fail validation the route responds with `400` and an error message de
     "worldTime": "Dusk",
     "scale": "Regional",
     "worldType": "Mythic Realm",
-    "placeKeywords": ["glade", "wisps"],
-    "texture": ["misty"]
+    "novelty": "traditional"
   }
 }
 ```
