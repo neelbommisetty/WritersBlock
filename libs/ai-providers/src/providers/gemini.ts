@@ -71,7 +71,12 @@ const toSchemaType = (value: unknown): SchemaType | undefined => {
     return undefined;
   }
 
-  return Object.values(SchemaType).find((entry) => entry === value) as SchemaType | undefined;
+  const entries = Object.values(SchemaType) as readonly string[];
+  const normalised = value.toUpperCase();
+
+  const match = entries.find((entry) => entry === value || entry === normalised);
+
+  return match as SchemaType | undefined;
 };
 
 const toGeminiResponseSchema = (schema: GeminiSchemaInput): ResponseSchema | undefined => {
