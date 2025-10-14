@@ -150,6 +150,19 @@ describe('api server', () => {
     authState.current = null;
   });
 
+  it('reports api health without requiring authentication', async () => {
+    authState.current = null;
+    const { app } = await loadApp();
+
+    const response = await app.request('/');
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      status: 'ok',
+      message: 'All systems operational.',
+    });
+  });
+
   it('returns preset catalogs for each list endpoint', async () => {
     const { app } = await loadApp();
 
