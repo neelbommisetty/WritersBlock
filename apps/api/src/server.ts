@@ -90,10 +90,10 @@ const logger = createLogger('api:server');
 
 configureProviderDefaults();
 
-type AuthObject = NonNullable<ReturnType<typeof getAuth>>;
+type AuthObject = NonNullable<Awaited<ReturnType<typeof getAuth>>>;
 
-const requireAuth = (c: Context): Response | AuthObject => {
-  const auth = getAuth(c);
+const requireAuth = async (c: Context): Promise<Response | AuthObject> => {
+  const auth = await getAuth(c);
 
   if (!auth || !auth.userId) {
     const status = auth ? 403 : 401;
@@ -111,8 +111,8 @@ const requireAuth = (c: Context): Response | AuthObject => {
 
 app.use('*', clerkMiddleware());
 
-app.get('/genres', (c) => {
-  const auth = requireAuth(c);
+app.get('/genres', async (c) => {
+  const auth = await requireAuth(c);
   if (auth instanceof Response) {
     return auth;
   }
@@ -122,8 +122,8 @@ app.get('/genres', (c) => {
   return c.json({ genres: listGenres() });
 });
 
-app.get('/plot-points', (c) => {
-  const auth = requireAuth(c);
+app.get('/plot-points', async (c) => {
+  const auth = await requireAuth(c);
   if (auth instanceof Response) {
     return auth;
   }
@@ -133,8 +133,8 @@ app.get('/plot-points', (c) => {
   return c.json({ plotPoints: listPlotPoints() });
 });
 
-app.get('/world-settings', (c) => {
-  const auth = requireAuth(c);
+app.get('/world-settings', async (c) => {
+  const auth = await requireAuth(c);
   if (auth instanceof Response) {
     return auth;
   }
@@ -145,7 +145,7 @@ app.get('/world-settings', (c) => {
 });
 
 app.post('/prompt', async (c) => {
-  const auth = requireAuth(c);
+  const auth = await requireAuth(c);
   if (auth instanceof Response) {
     return auth;
   }
@@ -243,7 +243,7 @@ app.post('/prompt', async (c) => {
 });
 
 app.get('/prompt/random', async (c) => {
-  const auth = requireAuth(c);
+  const auth = await requireAuth(c);
   if (auth instanceof Response) {
     return auth;
   }

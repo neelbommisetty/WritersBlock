@@ -103,7 +103,7 @@ describe('api server', () => {
     const plotPoint = clone(basePlotPoint);
     const worldSetting = clone(baseWorldSetting);
 
-    getAuthMock.mockReturnValue({
+    getAuthMock.mockResolvedValue({
       userId: 'user_123',
       sessionId: 'sess_123',
     });
@@ -347,7 +347,7 @@ describe('api server', () => {
   it('returns 401 when requests are unauthenticated', async () => {
     const { app } = await loadApp();
 
-    getAuthMock.mockReturnValueOnce(null);
+    getAuthMock.mockResolvedValueOnce(null);
 
     const response = await app.request('/prompt/random');
 
@@ -363,7 +363,7 @@ describe('api server', () => {
   it('returns 403 when the auth object is missing a user id', async () => {
     const { app } = await loadApp();
 
-    getAuthMock.mockReturnValueOnce({ sessionId: 'sess_123' });
+    getAuthMock.mockResolvedValueOnce({ sessionId: 'sess_123' });
 
     const response = await app.request('/genres');
 
