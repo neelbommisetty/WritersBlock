@@ -274,6 +274,15 @@ describe('api server', () => {
       error: { code: 'INVALID_JSON', message: 'Request body must be valid JSON.' },
     });
     expect(generatePromptMock).not.toHaveBeenCalled();
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.invalid_json',
+        properties: expect.objectContaining({
+          route: '/prompt',
+          errorCode: 'INVALID_JSON',
+        }),
+      }),
+    );
   });
 
   it('returns 400 when validation fails', async () => {
@@ -357,6 +366,64 @@ describe('api server', () => {
         message: 'No world setting found for id "missing".',
       },
     });
+
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.genre_not_found',
+        properties: expect.objectContaining({
+          route: '/prompt',
+          errorCode: 'GENRE_NOT_FOUND',
+        }),
+      }),
+    );
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.plot_point_not_found',
+        properties: expect.objectContaining({
+          route: '/prompt',
+          errorCode: 'PLOT_POINT_NOT_FOUND',
+        }),
+      }),
+    );
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.world_setting_not_found',
+        properties: expect.objectContaining({
+          route: '/prompt',
+          errorCode: 'WORLD_SETTING_NOT_FOUND',
+        }),
+      }),
+    );
+  });
+
+  it('records analytics when prompt generation fails', async () => {
+    const { app } = await loadApp();
+    generatePromptMock.mockRejectedValueOnce(new Error('Model offline'));
+
+    const response = await app.request('/prompt', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        genreId: baseGenre.id,
+        plotPointId: basePlotPoint.id,
+        worldSettingId: baseWorldSetting.id,
+      }),
+    });
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'PROMPT_GENERATION_FAILED' },
+    });
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.generation_failed',
+        properties: expect.objectContaining({
+          route: '/prompt',
+          generationType: 'custom',
+          errorCode: 'PROMPT_GENERATION_FAILED',
+        }),
+      }),
+    );
   });
 
   it('supports generating random prompts', async () => {
@@ -384,6 +451,12 @@ describe('api server', () => {
     });
     expect(payload.plotPoint).toEqual(basePlotPoint);
     expect(payload.worldSetting).toEqual(baseWorldSetting);
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.generated',
+        properties: expect.objectContaining({ route: '/prompt/random' }),
+      }),
+    );
   });
 
   it('returns 500 when random sampling fails', async () => {
@@ -399,6 +472,38 @@ describe('api server', () => {
       },
     });
     expect(generatePromptMock).not.toHaveBeenCalled();
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.generation_failed',
+        properties: expect.objectContaining({
+          route: '/prompt/random',
+          generationType: 'random',
+          errorCode: 'PROMPT_GENERATION_FAILED',
+        }),
+      }),
+    );
+  });
+
+  it('records analytics when random prompt generation fails downstream', async () => {
+    const { app } = await loadApp();
+    generatePromptMock.mockRejectedValueOnce(new Error('Provider offline'));
+
+    const response = await app.request('/prompt/random');
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'PROMPT_GENERATION_FAILED' },
+    });
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.generation_failed',
+        properties: expect.objectContaining({
+          route: '/prompt/random',
+          generationType: 'random',
+          errorCode: 'PROMPT_GENERATION_FAILED',
+        }),
+      }),
+    );
   });
 
   it('provides the Hono app as the default export', async () => {

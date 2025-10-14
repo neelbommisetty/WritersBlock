@@ -21,7 +21,12 @@ const normaliseDistinctId = (value: string | null | undefined): string => {
 
 export type PromptAnalyticsEvent =
   | 'prompt.generated'
-  | 'prompt.validation_failed';
+  | 'prompt.validation_failed'
+  | 'prompt.invalid_json'
+  | 'prompt.genre_not_found'
+  | 'prompt.plot_point_not_found'
+  | 'prompt.world_setting_not_found'
+  | 'prompt.generation_failed';
 
 export interface CapturePromptEventInput {
   event: PromptAnalyticsEvent;

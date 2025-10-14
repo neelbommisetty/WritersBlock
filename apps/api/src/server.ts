@@ -204,6 +204,15 @@ app.post('/prompt', async (c) => {
     body = await c.req.json();
   } catch {
     logger.warn('Received invalid JSON payload for /prompt');
+    capturePromptEvent({
+      event: 'prompt.invalid_json',
+      distinctId,
+      properties: {
+        route: '/prompt',
+        method: 'POST',
+        errorCode: 'INVALID_JSON',
+      },
+    });
     return c.json(formatErrorResponse('INVALID_JSON', 'Request body must be valid JSON.'), 400);
   }
 
@@ -235,6 +244,16 @@ app.post('/prompt', async (c) => {
   const genre = findGenreById(genreId);
   if (!genre) {
     logger.warn('Prompt request referenced unknown genre', { genreId });
+    capturePromptEvent({
+      event: 'prompt.genre_not_found',
+      distinctId,
+      properties: {
+        route: '/prompt',
+        method: 'POST',
+        genreId,
+        errorCode: 'GENRE_NOT_FOUND',
+      },
+    });
     return c.json(
       formatErrorResponse('GENRE_NOT_FOUND', `No genre found for id "${genreId}".`),
       400,
@@ -244,6 +263,16 @@ app.post('/prompt', async (c) => {
   const plotPoint = findPlotPointById(plotPointId);
   if (!plotPoint) {
     logger.warn('Prompt request referenced unknown plot point', { plotPointId });
+    capturePromptEvent({
+      event: 'prompt.plot_point_not_found',
+      distinctId,
+      properties: {
+        route: '/prompt',
+        method: 'POST',
+        plotPointId,
+        errorCode: 'PLOT_POINT_NOT_FOUND',
+      },
+    });
     return c.json(
       formatErrorResponse('PLOT_POINT_NOT_FOUND', `No plot point found for id "${plotPointId}".`),
       400,
@@ -253,6 +282,16 @@ app.post('/prompt', async (c) => {
   const worldSetting = findWorldSettingById(worldSettingId);
   if (!worldSetting) {
     logger.warn('Prompt request referenced unknown world setting', { worldSettingId });
+    capturePromptEvent({
+      event: 'prompt.world_setting_not_found',
+      distinctId,
+      properties: {
+        route: '/prompt',
+        method: 'POST',
+        worldSettingId,
+        errorCode: 'WORLD_SETTING_NOT_FOUND',
+      },
+    });
     return c.json(
       formatErrorResponse(
         'WORLD_SETTING_NOT_FOUND',
@@ -303,6 +342,21 @@ app.post('/prompt', async (c) => {
       worldSettingId,
       error: message,
       durationMs: Date.now() - start,
+    });
+    capturePromptEvent({
+      event: 'prompt.generation_failed',
+      distinctId,
+      properties: {
+        route: '/prompt',
+        method: 'POST',
+        genreId,
+        plotPointId,
+        worldSettingId,
+        durationMs: Date.now() - start,
+        generationType: 'custom',
+        errorCode: 'PROMPT_GENERATION_FAILED',
+        error: message,
+      },
     });
     return c.json(formatErrorResponse('PROMPT_GENERATION_FAILED', message), 500);
   }
@@ -357,6 +411,18 @@ app.get('/prompt/random', async (c) => {
     logger.error('Random prompt generation failed', {
       error: message,
       durationMs: Date.now() - start,
+    });
+    capturePromptEvent({
+      event: 'prompt.generation_failed',
+      distinctId,
+      properties: {
+        route: '/prompt/random',
+        method: 'GET',
+        durationMs: Date.now() - start,
+        generationType: 'random',
+        errorCode: 'PROMPT_GENERATION_FAILED',
+        error: message,
+      },
     });
     return c.json(formatErrorResponse('PROMPT_GENERATION_FAILED', message), 500);
   }
