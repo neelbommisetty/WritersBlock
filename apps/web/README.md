@@ -29,6 +29,8 @@ Copy `.env.local.example` to `.env.local` and tweak values as needed.
 | Name | Default | Description |
 | ---- | ------- | ----------- |
 | `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:4000` | Base URL used by route handlers to reach the Hono API. |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | — | Publishable key for the Clerk instance backing authentication. |
+| `CLERK_SECRET_KEY` | — | Server-side key consumed by Clerk middleware and server actions. |
 
 ## Theming
 

@@ -8,6 +8,7 @@ import type { PromptRequestBody } from '@writers-block/api/src/server';
 
 import type { PromptGenreSummary } from '@/lib/api/client';
 
+import { requireAuthToken } from '@/lib/server/auth';
 import { proxyRequest } from '@/lib/server/api-proxy';
 import { proxyFailure, proxySuccess } from '@/lib/server/next-proxy';
 
@@ -35,12 +36,14 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const { token } = await requireAuthToken();
     const result = await proxyRequest<PromptResponse>('/prompt', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
       },
       body: JSON.stringify(body satisfies PromptRequestBody),
+      authToken: token,
     });
 
     if (!result.ok) {

@@ -4,6 +4,8 @@ import type { Metadata } from 'next';
 import { Special_Elite, Playfair_Display } from 'next/font/google';
 import type { ReactNode } from 'react';
 
+import { ClerkProvider, type ClerkProviderProps } from '@clerk/nextjs';
+
 import { LayoutShell } from '@/components/layout-shell';
 import { ThemeProvider } from '@/components/theme-provider';
 import { themeConfig } from '@/theme.config';
@@ -15,6 +17,21 @@ if (themeConfig.fonts.typewriter.cssVariable !== '--font-typewriter') {
 if (themeConfig.fonts.calligraphic.cssVariable !== '--font-calligraphic') {
   console.warn('Theme config calligraphic variable mismatch; update layout.tsx to keep in sync.');
 }
+
+const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+
+if (!publishableKey) {
+  throw new Error('Missing NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY environment variable.');
+}
+
+const clerkAppearance = {
+  variables: {
+    colorPrimary: `hsl(${themeConfig.palettes.parchment.tokens.accent})`,
+    colorBackground: `hsl(${themeConfig.palettes.parchment.tokens.background})`,
+    colorText: `hsl(${themeConfig.palettes.parchment.tokens.foreground})`,
+    colorTextSecondary: `hsl(${themeConfig.palettes.ink.tokens.foreground})`,
+  },
+} satisfies ClerkProviderProps['appearance'];
 
 const typewriter = Special_Elite({
   subsets: ['latin'],
@@ -38,13 +55,15 @@ type LayoutProps = {
 
 export default function RootLayout({ children }: LayoutProps) {
   return (
-    <html lang="en" className={`${typewriter.variable} ${calligraphic.variable}`} suppressHydrationWarning>
-      <body className="min-h-screen bg-background text-foreground antialiased">
-        <ThemeProvider>
-          <LayoutShell>{children}</LayoutShell>
-        </ThemeProvider>
-      </body>
-    </html>
+    <ClerkProvider publishableKey={publishableKey} appearance={clerkAppearance} afterSignOutUrl="/">
+      <html lang="en" className={`${typewriter.variable} ${calligraphic.variable}`} suppressHydrationWarning>
+        <body className="min-h-screen bg-background text-foreground antialiased">
+          <ThemeProvider>
+            <LayoutShell>{children}</LayoutShell>
+          </ThemeProvider>
+        </body>
+      </html>
+    </ClerkProvider>
   );
 }
 
