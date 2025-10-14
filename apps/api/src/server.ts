@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import {
   findGenreById,
   findPlotPointById,
@@ -14,6 +14,7 @@ import {
 import { z } from 'zod';
 import { createLogger } from '@writers-block/logger';
 import { configureProviderDefaults } from './bootstrapProviders.js';
+import { clerkMiddleware, getAuth } from '@hono/clerk-auth';
 
 const PromptRequestSchema = z.object({
   genreId: z.string().min(1, 'genreId is required'),
@@ -89,13 +90,67 @@ const logger = createLogger('api:server');
 
 configureProviderDefaults();
 
-app.get('/genres', (c) => c.json({ genres: listGenres() }));
+type AuthObject = NonNullable<ReturnType<typeof getAuth>>;
 
-app.get('/plot-points', (c) => c.json({ plotPoints: listPlotPoints() }));
+const requireAuth = (c: Context): Response | AuthObject => {
+  const auth = getAuth(c);
 
-app.get('/world-settings', (c) => c.json({ worldSettings: listWorldSettings() }));
+  if (!auth || !auth.userId) {
+    const status = auth ? 403 : 401;
+    const code = status === 401 ? 'UNAUTHENTICATED' : 'FORBIDDEN';
+    const message =
+      status === 401
+        ? 'You must sign in to access this resource.'
+        : 'You are not allowed to access this resource.';
+
+    return c.json(formatErrorResponse(code, message), status);
+  }
+
+  return auth;
+};
+
+app.use('*', clerkMiddleware());
+
+app.get('/genres', (c) => {
+  const auth = requireAuth(c);
+  if (auth instanceof Response) {
+    return auth;
+  }
+
+  logger.debug('Serving genres request', { userId: auth.userId });
+
+  return c.json({ genres: listGenres() });
+});
+
+app.get('/plot-points', (c) => {
+  const auth = requireAuth(c);
+  if (auth instanceof Response) {
+    return auth;
+  }
+
+  logger.debug('Serving plot points request', { userId: auth.userId });
+
+  return c.json({ plotPoints: listPlotPoints() });
+});
+
+app.get('/world-settings', (c) => {
+  const auth = requireAuth(c);
+  if (auth instanceof Response) {
+    return auth;
+  }
+
+  logger.debug('Serving world settings request', { userId: auth.userId });
+
+  return c.json({ worldSettings: listWorldSettings() });
+});
 
 app.post('/prompt', async (c) => {
+  const auth = requireAuth(c);
+  if (auth instanceof Response) {
+    return auth;
+  }
+
+  const userId = auth.userId;
   const start = Date.now();
   let body: unknown;
 
@@ -120,6 +175,7 @@ app.post('/prompt', async (c) => {
     genreId,
     plotPointId,
     worldSettingId,
+    userId,
   });
 
   const genre = findGenreById(genreId);
@@ -162,6 +218,7 @@ app.post('/prompt', async (c) => {
       plotPointId,
       worldSettingId,
       durationMs: Date.now() - start,
+      userId,
     });
 
     return c.json({
@@ -179,12 +236,19 @@ app.post('/prompt', async (c) => {
       worldSettingId,
       error: message,
       durationMs: Date.now() - start,
+      userId,
     });
     return c.json(formatErrorResponse('PROMPT_GENERATION_FAILED', message), 500);
   }
 });
 
 app.get('/prompt/random', async (c) => {
+  const auth = requireAuth(c);
+  if (auth instanceof Response) {
+    return auth;
+  }
+
+  const userId = auth.userId;
   const start = Date.now();
   try {
     const genres = listGenres();
@@ -199,6 +263,7 @@ app.get('/prompt/random', async (c) => {
       plotPointId: plotPoint.id,
       worldSettingId: worldSetting.id,
       durationMs: Date.now() - start,
+      userId,
     });
 
     return c.json({
@@ -213,6 +278,7 @@ app.get('/prompt/random', async (c) => {
     logger.error('Random prompt generation failed', {
       error: message,
       durationMs: Date.now() - start,
+      userId,
     });
     return c.json(formatErrorResponse('PROMPT_GENERATION_FAILED', message), 500);
   }

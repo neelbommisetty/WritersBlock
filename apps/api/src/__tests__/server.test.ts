@@ -1,5 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const getAuthMock = vi.fn();
+const clerkMiddlewareMock = vi
+  .fn()
+  .mockImplementation(() => async (_c: unknown, next: () => Promise<void>) => {
+    await next();
+  });
+
+vi.mock('@hono/clerk-auth', () => ({
+  clerkMiddleware: clerkMiddlewareMock,
+  getAuth: getAuthMock,
+}));
+
 type StoryPromptModule = typeof import('@writers-block/story-prompt-generator');
 
 type GeneratePromptArgs = Parameters<StoryPromptModule['generatePrompt']>;
@@ -85,10 +97,16 @@ describe('api server', () => {
   beforeEach(() => {
     vi.resetModules();
     configureProviderDefaultsMock.mockClear();
+    clerkMiddlewareMock.mockClear();
 
     const genre = clone(baseGenre);
     const plotPoint = clone(basePlotPoint);
     const worldSetting = clone(baseWorldSetting);
+
+    getAuthMock.mockReturnValue({
+      userId: 'user_123',
+      sessionId: 'sess_123',
+    });
 
     listGenresMock.mockReturnValue([clone(baseGenre)]);
     listPlotPointsMock.mockReturnValue([clone(basePlotPoint)]);
@@ -113,6 +131,8 @@ describe('api server', () => {
     findGenreByIdMock.mockReset();
     findPlotPointByIdMock.mockReset();
     findWorldSettingByIdMock.mockReset();
+    clerkMiddlewareMock.mockClear();
+    getAuthMock.mockReset();
   });
 
   it('returns preset catalogs for each list endpoint', async () => {
@@ -318,9 +338,41 @@ describe('api server', () => {
     expect(configureProviderDefaultsMock).toHaveBeenCalledTimes(1);
 
     const request = new Request('https://example.test/genres');
-    const response = await handler(request);
+    const response = await handler.fetch(request);
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ genres: [clone(baseGenre)] });
+  });
+
+  it('returns 401 when requests are unauthenticated', async () => {
+    const { app } = await loadApp();
+
+    getAuthMock.mockReturnValueOnce(null);
+
+    const response = await app.request('/prompt/random');
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({
+      error: {
+        code: 'UNAUTHENTICATED',
+        message: 'You must sign in to access this resource.',
+      },
+    });
+  });
+
+  it('returns 403 when the auth object is missing a user id', async () => {
+    const { app } = await loadApp();
+
+    getAuthMock.mockReturnValueOnce({ sessionId: 'sess_123' });
+
+    const response = await app.request('/genres');
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      error: {
+        code: 'FORBIDDEN',
+        message: 'You are not allowed to access this resource.',
+      },
+    });
   });
 });

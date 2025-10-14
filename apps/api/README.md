@@ -14,7 +14,7 @@ pnpm lint --filter @writers-block/api       # Lint the API sources
 pnpm typecheck --filter @writers-block/api  # Type-check the API workspace
 ```
 
-The API automatically loads environment variables from a local [`.env`](./.env.example) file. Copy `.env.example` to `.env` and populate the values that apply to your workspace before starting the server. Set the `PORT` environment variable (default `4000`) or `LOG_LEVEL` to adjust runtime behaviour, and provide provider API keys so bootstrap helpers can register model defaults.
+The API automatically loads environment variables from a local [`.env`](./.env.example) file. Copy `.env.example` to `.env` and populate the values that apply to your workspace before starting the server. Set the `PORT` environment variable (default `4000`) or `LOG_LEVEL` to adjust runtime behaviour, provide provider API keys so bootstrap helpers can register model defaults, and configure Clerk credentials so authentication can protect the routes.
 
 ### Provider credentials
 
@@ -26,13 +26,17 @@ The API bootstraps provider credentials inside [`src/bootstrapProviders.ts`](./s
 
 Provide whichever keys match the models you plan to route. Missing keys simply prevent that provider's models from being registered.
 
+### Authentication
+
+All API routes require a signed-in Clerk session. The Hono server wires up [`@hono/clerk-auth`](https://github.com/honojs/middleware/tree/main/packages/clerk-auth) with the [`CLERK_SECRET_KEY`](https://clerk.com/docs/reference/backend-api/tag/Keys) configured in your `.env`. The Next.js front end should proxy requests with a Clerk-issued JWT created from the `CLERK_JWT_TEMPLATE_NAME` you configure so the API can validate the session. If either value is missing the API will refuse the request with a `401` or `403` response describing the authentication failure.
+
 ## Route reference
 
 All responses are JSON. Error payloads follow the `{ "error": { "code": string, "message": string } }` shape.
 
 ### `GET /genres`
 
-Returns the curated genre catalog from `@writers-block/story-prompt-generator`:
+Returns the curated genre catalog from `@writers-block/story-prompt-generator`. Requests must include a valid Clerk session token; otherwise the API responds with `{ "error": { "code": "UNAUTHENTICATED" } }`.
 
 ```json
 {
@@ -48,11 +52,11 @@ Returns the curated genre catalog from `@writers-block/story-prompt-generator`:
 
 ### `GET /plot-points`
 
-Returns `{ "plotPoints": PlotPoint[] }` from the preset helper.
+Returns `{ "plotPoints": PlotPoint[] }` from the preset helper. The request must be authenticated.
 
 ### `GET /world-settings`
 
-Returns `{ "worldSettings": WorldSetting[] }` from the preset helper.
+Returns `{ "worldSettings": WorldSetting[] }` from the preset helper. The request must be authenticated.
 
 ### `POST /prompt`
 
@@ -71,7 +75,7 @@ Request body:
 }
 ```
 
-If any ids fail validation the route responds with `400` and an error message describing the missing entry. A successful response looks like:
+If any ids fail validation the route responds with `400` and an error message describing the missing entry. Requests without a valid Clerk session are rejected with `401`/`403` so the client can re-authenticate. A successful response looks like:
 
 ```json
 {
