@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Shuffle, Sparkles } from 'lucide-react';
 
 import {
@@ -19,6 +19,9 @@ import type {
   WorldSetting,
 } from '@writers-block/story-prompt-generator';
 import type { PromptRequestBody } from '@writers-block/api/src/server';
+
+import { captureException } from '@/lib/analytics/posthog';
+import { useTrack } from '@/lib/analytics/use-track';
 
 import { LoadingScene } from './loading-scene';
 import { Badge } from './ui/badge';
@@ -147,6 +150,8 @@ export const PromptGenerator = () => {
   const [lastRequest, setLastRequest] = useState<PromptRequestBody | null>(null);
   const [areControlsOpen, setAreControlsOpen] = useState(false);
 
+  const track = useTrack();
+
   useEffect(() => {
     let cancelled = false;
 
@@ -161,6 +166,11 @@ export const PromptGenerator = () => {
         ]);
         if (!cancelled) {
           setCatalogs({ genres, plotPoints, worldSettings });
+          track('prompt_generator.catalogs.loaded', {
+            genres_count: genres.length,
+            plot_points_count: plotPoints.length,
+            world_settings_count: worldSettings.length,
+          });
         }
       } catch (error) {
         if (!cancelled) {
@@ -169,6 +179,12 @@ export const PromptGenerator = () => {
               ? error.message
               : 'We could not load the catalogs. Please try again soon.';
           setCatalogError(message);
+          track('prompt_generator.catalogs.failed', {
+            is_api_error: error instanceof ApiError,
+          });
+          captureException(error, {
+            source: 'prompt_generator.catalogs',
+          });
         }
       } finally {
         if (!cancelled) {
@@ -182,7 +198,7 @@ export const PromptGenerator = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [track]);
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 1024px)');
@@ -215,7 +231,48 @@ export const PromptGenerator = () => {
     setSelectedWorldSettingId('');
   };
 
+  const toggleControls = useCallback(() => {
+    setAreControlsOpen((previous) => {
+      const next = !previous;
+      track('prompt_generator.controls.toggled', {
+        next_open: next,
+      });
+      return next;
+    });
+  }, [track]);
+
+  const handleGenreChange = useCallback(
+    (value: string) => {
+      setSelectedGenreId(value);
+      track('prompt_generator.custom.genre_selected', {
+        genre_id: value,
+      });
+    },
+    [track],
+  );
+
+  const handlePlotPointChange = useCallback(
+    (value: string) => {
+      setSelectedPlotPointId(value);
+      track('prompt_generator.custom.plot_point_selected', {
+        plot_point_id: value,
+      });
+    },
+    [track],
+  );
+
+  const handleWorldSettingChange = useCallback(
+    (value: string) => {
+      setSelectedWorldSettingId(value);
+      track('prompt_generator.custom.world_setting_selected', {
+        world_setting_id: value,
+      });
+    },
+    [track],
+  );
+
   const handleRandomPrompt = async () => {
+    track('prompt_generator.quick_spark.requested');
     setIsActionLoading(true);
     setActionError(null);
     try {
@@ -228,12 +285,23 @@ export const PromptGenerator = () => {
       setLastRequest(derivedPayload);
       setResult(data);
       resetSelectors();
+      track('prompt_generator.quick_spark.succeeded', {
+        genre_id: data.genre.id,
+        plot_point_id: data.plotPoint.id,
+        world_setting_id: data.worldSetting.id,
+      });
     } catch (error) {
       const message =
         error instanceof ApiError
           ? error.message
           : 'We could not spark a random prompt right now. Please try again in a moment.';
       setActionError(message);
+      track('prompt_generator.quick_spark.failed', {
+        is_api_error: error instanceof ApiError,
+      });
+      captureException(error, {
+        source: 'prompt_generator.quick_spark',
+      });
     } finally {
       setIsActionLoading(false);
     }
@@ -241,6 +309,9 @@ export const PromptGenerator = () => {
 
   const handleRandomizeIntentional = () => {
     if (!catalogs) {
+      track('prompt_generator.custom.randomize_blocked', {
+        reason: 'missing_catalogs',
+      });
       return;
     }
 
@@ -257,22 +328,55 @@ export const PromptGenerator = () => {
     if (randomSetting) {
       setSelectedWorldSettingId(randomSetting.id);
     }
+
+    track('prompt_generator.custom.randomize', {
+      next_genre_id: randomGenre ? resolveGenreOptionId(randomGenre) : null,
+      next_plot_point_id: randomPlot ? randomPlot.id : null,
+      next_world_setting_id: randomSetting ? randomSetting.id : null,
+    });
   };
 
-  const executePromptRequest = async (payload: PromptRequestBody) => {
+  const executePromptRequest = async (
+    payload: PromptRequestBody,
+    eventBase: 'prompt_generator.custom.generate' | 'prompt_generator.regenerate',
+  ) => {
     setIsActionLoading(true);
     setActionError(null);
     setLastRequest(payload);
 
+    const baseProperties = {
+      request_genre_id: payload.genreId,
+      request_plot_point_id: payload.plotPointId,
+      request_world_setting_id: payload.worldSettingId,
+    };
+
+    track(`${eventBase}_requested`, baseProperties);
+
     try {
       const data = await createPrompt(payload);
       setResult(data);
+      track(`${eventBase}_succeeded`, {
+        ...baseProperties,
+        response_genre_id: data.genre.id,
+        response_plot_point_id: data.plotPoint.id,
+        response_world_setting_id: data.worldSetting.id,
+      });
     } catch (error) {
       const message =
         error instanceof ApiError
           ? error.message
           : 'We could not create a prompt with those settings. Please try again soon.';
       setActionError(message);
+      track(`${eventBase}_failed`, {
+        ...baseProperties,
+        is_api_error: error instanceof ApiError,
+        error_message: message,
+      });
+      captureException(error, {
+        source: eventBase,
+        ...baseProperties,
+        error_message: message,
+      });
     } finally {
       setIsActionLoading(false);
     }
@@ -285,6 +389,11 @@ export const PromptGenerator = () => {
 
     if (!selectedGenreId || !selectedPlotPointId || !selectedWorldSettingId) {
       setActionError('Please choose a genre, plot point, and world setting before generating a prompt.');
+      track('prompt_generator.custom.generate_blocked', {
+        has_genre: Boolean(selectedGenreId),
+        has_plot_point: Boolean(selectedPlotPointId),
+        has_world_setting: Boolean(selectedWorldSettingId),
+      });
       return;
     }
 
@@ -294,15 +403,16 @@ export const PromptGenerator = () => {
       worldSettingId: selectedWorldSettingId,
     };
 
-    await executePromptRequest(payload);
+    await executePromptRequest(payload, 'prompt_generator.custom.generate');
   };
 
   const handleRegenerate = async () => {
     if (!lastRequest) {
+      track('prompt_generator.regenerate_blocked');
       return;
     }
 
-    await executePromptRequest(lastRequest);
+    await executePromptRequest(lastRequest, 'prompt_generator.regenerate');
   };
 
   if (isCatalogLoading) {
@@ -340,7 +450,7 @@ export const PromptGenerator = () => {
           <Button
             className="w-full"
             variant="outline"
-            onClick={() => setAreControlsOpen((previous) => !previous)}
+            onClick={toggleControls}
           >
             {areControlsOpen ? 'Hide idea builder' : 'Show idea builder'}
           </Button>
@@ -377,7 +487,7 @@ export const PromptGenerator = () => {
                 <Select
                   disabled={isActionLoading}
                   value={selectedGenreId || undefined}
-                  onValueChange={setSelectedGenreId}
+                  onValueChange={handleGenreChange}
                 >
                   <SelectTrigger id="genre-selector">
                     <SelectValue placeholder="Select a genre…" />
@@ -411,7 +521,7 @@ export const PromptGenerator = () => {
                   <Select
                     disabled={isActionLoading}
                     value={selectedPlotPointId || undefined}
-                    onValueChange={setSelectedPlotPointId}
+                    onValueChange={handlePlotPointChange}
                   >
                     <SelectTrigger id="plot-point">
                       <SelectValue placeholder="Choose a plot turn…" />
@@ -438,7 +548,7 @@ export const PromptGenerator = () => {
                   <Select
                     disabled={isActionLoading}
                     value={selectedWorldSettingId || undefined}
-                    onValueChange={setSelectedWorldSettingId}
+                    onValueChange={handleWorldSettingChange}
                   >
                     <SelectTrigger id="world-setting">
                       <SelectValue placeholder="Select a backdrop…" />

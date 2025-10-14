@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 
-import { initPosthog } from '@/lib/analytics/posthog';
+import { capturePageview, initPosthog } from '@/lib/analytics/posthog';
 
 type PosthogProviderProps = {
   readonly children: ReactNode;
@@ -18,13 +18,7 @@ export function PosthogProvider({ children }: PosthogProviderProps) {
   }, []);
 
   useEffect(() => {
-    const analytics = initPosthog();
-
-    if (!analytics) {
-      return;
-    }
-
-    analytics.capture('$pageview', {
+    capturePageview({
       $current_url: window.location.href,
       $pathname: pathname,
     });
