@@ -148,6 +148,14 @@ const ensureAuthenticated = (c: Context): AuthCheckResult => {
 };
 
 export const app = new Hono();
+
+app.get('/', (c) =>
+  c.json({
+    status: 'ok',
+    message: 'All systems operational.',
+  }),
+);
+
 const logger = createLogger('api:server');
 
 configureProviderDefaults();
