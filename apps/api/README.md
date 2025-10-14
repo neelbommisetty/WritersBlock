@@ -26,6 +26,15 @@ The API bootstraps provider credentials inside [`src/bootstrapProviders.ts`](./s
 
 Provide whichever keys match the models you plan to route. Missing keys simply prevent that provider's models from being registered.
 
+### Analytics instrumentation
+
+The API can forward prompt lifecycle events to PostHog. Configure the following environment variables to enable analytics:
+
+- `POSTHOG_API_KEY` – Project API key used to authenticate with PostHog. Leave empty to disable analytics locally.
+- `POSTHOG_HOST` – Optional PostHog host override. Defaults to `https://app.posthog.com`.
+
+When the API key is missing the analytics helpers safely no-op.
+
 ## Route reference
 
 All responses are JSON. Error payloads follow the `{ "error": { "code": string, "message": string } }` shape.

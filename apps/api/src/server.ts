@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import {
   findGenreById,
   findPlotPointById,
@@ -14,6 +14,7 @@ import {
 import { z } from 'zod';
 import { createLogger } from '@writers-block/logger';
 import { configureProviderDefaults } from './bootstrapProviders.js';
+import { capturePromptEvent } from './analytics/posthog.js';
 
 const PromptRequestSchema = z.object({
   genreId: z.string().min(1, 'genreId is required'),
@@ -43,6 +44,32 @@ const cloneValue = <T>(value: T): T => {
   }
 
   return JSON.parse(JSON.stringify(value)) as T;
+};
+
+const resolveDistinctId = (c: Context): string | undefined => {
+  const candidateContextKeys = ['userId', 'authUserId'];
+  for (const key of candidateContextKeys) {
+    const value = c.get(key);
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (trimmed.length > 0) {
+        return trimmed;
+      }
+    }
+  }
+
+  const candidateHeaders = ['x-user-id', 'x-clerk-user-id', 'x-distinct-id'];
+  for (const header of candidateHeaders) {
+    const value = c.req.header(header);
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (trimmed.length > 0) {
+        return trimmed;
+      }
+    }
+  }
+
+  return undefined;
 };
 
 const resolveGenreLabel = (genre: Genre): string => genre.name ?? genre.id;
@@ -97,6 +124,7 @@ app.get('/world-settings', (c) => c.json({ worldSettings: listWorldSettings() })
 
 app.post('/prompt', async (c) => {
   const start = Date.now();
+  const distinctId = resolveDistinctId(c);
   let body: unknown;
 
   try {
@@ -111,6 +139,15 @@ app.post('/prompt', async (c) => {
     const firstIssue = validation.error.issues[0];
     const message = firstIssue?.message ?? 'Invalid request payload.';
     logger.warn('Prompt request failed validation', { message });
+    capturePromptEvent({
+      event: 'prompt.validation_failed',
+      distinctId,
+      properties: {
+        route: '/prompt',
+        method: 'POST',
+        errorCode: 'INVALID_REQUEST',
+      },
+    });
     return c.json(formatErrorResponse('INVALID_REQUEST', message), 400);
   }
 
@@ -164,6 +201,20 @@ app.post('/prompt', async (c) => {
       durationMs: Date.now() - start,
     });
 
+    capturePromptEvent({
+      event: 'prompt.generated',
+      distinctId,
+      properties: {
+        route: '/prompt',
+        method: 'POST',
+        genreId,
+        plotPointId,
+        worldSettingId,
+        durationMs: Date.now() - start,
+        generationType: 'custom',
+      },
+    });
+
     return c.json({
       prompt,
       genre: buildResponseGenre(genre),
@@ -186,6 +237,7 @@ app.post('/prompt', async (c) => {
 
 app.get('/prompt/random', async (c) => {
   const start = Date.now();
+  const distinctId = resolveDistinctId(c);
   try {
     const genres = listGenres();
     const genre = pickRandom(genres, 'genres');
@@ -199,6 +251,20 @@ app.get('/prompt/random', async (c) => {
       plotPointId: plotPoint.id,
       worldSettingId: worldSetting.id,
       durationMs: Date.now() - start,
+    });
+
+    capturePromptEvent({
+      event: 'prompt.generated',
+      distinctId,
+      properties: {
+        route: '/prompt/random',
+        method: 'GET',
+        genreId: genre.id,
+        plotPointId: plotPoint.id,
+        worldSettingId: worldSetting.id,
+        durationMs: Date.now() - start,
+        generationType: 'random',
+      },
     });
 
     return c.json({
