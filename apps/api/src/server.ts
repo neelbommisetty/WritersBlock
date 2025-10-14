@@ -1,4 +1,4 @@
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import {
   findGenreById,
   findPlotPointById,
@@ -14,7 +14,8 @@ import {
 import { z } from 'zod';
 import { createLogger } from '@writers-block/logger';
 import { configureProviderDefaults } from './bootstrapProviders.js';
-import { clerkMiddleware, getAuth } from '@hono/clerk-auth';
+import { clerkMiddleware } from '@hono/clerk-auth';
+import { formatErrorResponse, requireAuth } from './auth.js';
 
 const PromptRequestSchema = z.object({
   genreId: z.string().min(1, 'genreId is required'),
@@ -81,33 +82,10 @@ const buildPromptPayload = (
   ...options,
 });
 
-const formatErrorResponse = (code: string, message: string) => ({
-  error: { code, message },
-});
-
 export const app = new Hono();
 const logger = createLogger('api:server');
 
 configureProviderDefaults();
-
-type AuthObject = NonNullable<Awaited<ReturnType<typeof getAuth>>>;
-
-const requireAuth = async (c: Context): Promise<Response | AuthObject> => {
-  const auth = await getAuth(c);
-
-  if (!auth || !auth.userId) {
-    const status = auth ? 403 : 401;
-    const code = status === 401 ? 'UNAUTHENTICATED' : 'FORBIDDEN';
-    const message =
-      status === 401
-        ? 'You must sign in to access this resource.'
-        : 'You are not allowed to access this resource.';
-
-    return c.json(formatErrorResponse(code, message), status);
-  }
-
-  return auth;
-};
 
 app.use('*', clerkMiddleware());
 
