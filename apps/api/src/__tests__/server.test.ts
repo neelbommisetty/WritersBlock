@@ -176,11 +176,36 @@ describe('api server', () => {
     expect(await settingsResponse.json()).toEqual({ worldSettings: [clone(baseWorldSetting)] });
   });
 
-  it('rejects requests without authentication', async () => {
+  it('allows unauthenticated access to list endpoints', async () => {
     authState.current = null;
     const { app } = await loadApp();
 
-    const response = await app.request('/genres');
+    const genresResponse = await app.request('/genres');
+    expect(genresResponse.status).toBe(200);
+    expect(await genresResponse.json()).toEqual({ genres: [clone(baseGenre)] });
+
+    const plotPointsResponse = await app.request('/plot-points');
+    expect(plotPointsResponse.status).toBe(200);
+    expect(await plotPointsResponse.json()).toEqual({ plotPoints: [clone(basePlotPoint)] });
+
+    const settingsResponse = await app.request('/world-settings');
+    expect(settingsResponse.status).toBe(200);
+    expect(await settingsResponse.json()).toEqual({ worldSettings: [clone(baseWorldSetting)] });
+  });
+
+  it('rejects prompt creation without authentication', async () => {
+    authState.current = null;
+    const { app } = await loadApp();
+
+    const response = await app.request('/prompt', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        genreId: baseGenre.id,
+        plotPointId: basePlotPoint.id,
+        worldSettingId: baseWorldSetting.id,
+      }),
+    });
 
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual(
@@ -190,11 +215,19 @@ describe('api server', () => {
     );
   });
 
-  it('rejects sessions without a user id', async () => {
+  it('rejects prompt creation when session lacks a user id', async () => {
     authState.current = { userId: undefined } as unknown as SessionAuthObject;
     const { app } = await loadApp();
 
-    const response = await app.request('/genres');
+    const response = await app.request('/prompt', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        genreId: baseGenre.id,
+        plotPointId: basePlotPoint.id,
+        worldSettingId: baseWorldSetting.id,
+      }),
+    });
 
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual(
