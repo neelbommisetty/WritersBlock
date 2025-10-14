@@ -58,7 +58,7 @@ export const shutdownPosthog = async (): Promise<void> => {
   }
 
   try {
-    await client._shutdown();
+    await client.shutdown();
   } catch (error) {
     logger.warn('Failed to shutdown PostHog client', {
       error: error instanceof Error ? error.message : error,
