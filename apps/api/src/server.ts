@@ -163,32 +163,11 @@ configureProviderDefaults();
 const clerkConfig = getClerkMiddlewareConfig();
 app.use('*', clerkMiddleware(clerkConfig));
 
-app.get('/genres', (c) => {
-  const authCheck = ensureAuthenticated(c);
-  if ('response' in authCheck) {
-    return authCheck.response;
-  }
+app.get('/genres', (c) => c.json({ genres: listGenres() }));
 
-  return c.json({ genres: listGenres() });
-});
+app.get('/plot-points', (c) => c.json({ plotPoints: listPlotPoints() }));
 
-app.get('/plot-points', (c) => {
-  const authCheck = ensureAuthenticated(c);
-  if ('response' in authCheck) {
-    return authCheck.response;
-  }
-
-  return c.json({ plotPoints: listPlotPoints() });
-});
-
-app.get('/world-settings', (c) => {
-  const authCheck = ensureAuthenticated(c);
-  if ('response' in authCheck) {
-    return authCheck.response;
-  }
-
-  return c.json({ worldSettings: listWorldSettings() });
-});
+app.get('/world-settings', (c) => c.json({ worldSettings: listWorldSettings() }));
 
 app.post('/prompt', async (c) => {
   const authCheck = ensureAuthenticated(c);

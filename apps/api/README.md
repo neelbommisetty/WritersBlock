@@ -18,13 +18,13 @@ The API automatically loads environment variables from a local [`.env`](./.env.e
 
 ### Authentication
 
-All API routes are protected by Clerk. Populate the following environment variables to satisfy the authentication middleware and the Next.js proxy that exchanges session tokens for backend JWTs:
+Clerk secures the prompt generation endpoints while allowing public access to the catalog listings. Populate the following environment variables to satisfy the authentication middleware and the Next.js proxy that exchanges session tokens for backend JWTs:
 
 - `CLERK_PUBLISHABLE_KEY` – Publishable key used by the middleware to validate incoming requests.
 - `CLERK_SECRET_KEY` – Backend secret that authorises server-side API calls.
 - `CLERK_JWT_TEMPLATE_NAME` – Name of the Clerk JWT template that the Next.js proxy should request when forwarding requests to the API.
 
-Requests that arrive without a valid Clerk session receive `401 UNAUTHENTICATED`, while sessions that cannot resolve a `userId` receive `403 FORBIDDEN`.
+`POST /prompt` and `GET /prompt/random` require a valid Clerk session. Requests to those routes that arrive without authentication receive `401 UNAUTHENTICATED`, while sessions that cannot resolve a `userId` receive `403 FORBIDDEN`. The catalog endpoints (`/genres`, `/plot-points`, `/world-settings`) skip the authentication guard so they can be read without signing in.
 
 ### Provider credentials
 
