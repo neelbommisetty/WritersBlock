@@ -53,9 +53,43 @@ logger.info('Bootstrapping WritersBlock API', {
 const { app } = await import('./server.js');
 const { shutdownPosthog } = await import('./analytics/posthog.js');
 
-process.on('beforeExit', async () => {
+type ShutdownReason =
+  | { reason: 'beforeExit'; code: number }
+  | { reason: 'signal'; signal: NodeJS.Signals };
+
+let hasFlushedAnalytics = false;
+
+const flushAnalytics = async (details: ShutdownReason): Promise<void> => {
+  if (hasFlushedAnalytics) {
+    return;
+  }
+
+  hasFlushedAnalytics = true;
+
+  logger.info('Flushing PostHog analytics before shutdown', details);
   await shutdownPosthog();
+  logger.info('Completed PostHog analytics shutdown');
+};
+
+process.once('beforeExit', (code) => {
+  void flushAnalytics({ reason: 'beforeExit', code });
 });
+
+const terminationSignals: NodeJS.Signals[] = ['SIGINT', 'SIGTERM'];
+const signalExitCodes: Partial<Record<NodeJS.Signals, number>> = {
+  SIGINT: 130,
+  SIGTERM: 143,
+};
+
+for (const signal of terminationSignals) {
+  process.once(signal, () => {
+    const exitCode = signalExitCodes[signal] ?? 0;
+
+    void flushAnalytics({ reason: 'signal', signal }).finally(() => {
+      process.exit(exitCode);
+    });
+  });
+}
 
 const port = Number.parseInt(process.env.PORT ?? '4000', 10);
 
