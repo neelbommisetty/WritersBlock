@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import { clerkMiddleware, getAuth } from '@hono/clerk-auth';
 import {
   findGenreById,
   findPlotPointById,
@@ -15,6 +16,7 @@ import { z } from 'zod';
 import { createLogger } from '@writers-block/logger';
 import { configureProviderDefaults } from './bootstrapProviders.js';
 import { capturePromptEvent } from './analytics/posthog.js';
+import { getClerkMiddlewareConfig } from './auth.js';
 
 const PromptRequestSchema = z.object({
   genreId: z.string().min(1, 'genreId is required'),
@@ -111,18 +113,81 @@ const formatErrorResponse = (code: string, message: string) => ({
   error: { code, message },
 });
 
+type AuthCheckResult =
+  | { response: Response }
+  | { userId: string };
+
+const respondUnauthenticated = (c: Context): Response =>
+  c.json(
+    formatErrorResponse('UNAUTHENTICATED', 'Sign-in is required to access this resource.'),
+    401,
+  );
+
+const respondForbidden = (c: Context): Response =>
+  c.json(
+    formatErrorResponse(
+      'FORBIDDEN',
+      'The current session is missing the permissions required to access this resource.',
+    ),
+    403,
+  );
+
+const ensureAuthenticated = (c: Context): AuthCheckResult => {
+  const auth = getAuth(c);
+  if (!auth) {
+    return { response: respondUnauthenticated(c) };
+  }
+
+  const userId = auth.userId;
+  if (!userId) {
+    return { response: respondForbidden(c) };
+  }
+
+  c.set('userId', userId);
+  return { userId };
+};
+
 export const app = new Hono();
 const logger = createLogger('api:server');
 
 configureProviderDefaults();
 
-app.get('/genres', (c) => c.json({ genres: listGenres() }));
+const clerkConfig = getClerkMiddlewareConfig();
+app.use('*', clerkMiddleware(clerkConfig));
 
-app.get('/plot-points', (c) => c.json({ plotPoints: listPlotPoints() }));
+app.get('/genres', (c) => {
+  const authCheck = ensureAuthenticated(c);
+  if ('response' in authCheck) {
+    return authCheck.response;
+  }
 
-app.get('/world-settings', (c) => c.json({ worldSettings: listWorldSettings() }));
+  return c.json({ genres: listGenres() });
+});
+
+app.get('/plot-points', (c) => {
+  const authCheck = ensureAuthenticated(c);
+  if ('response' in authCheck) {
+    return authCheck.response;
+  }
+
+  return c.json({ plotPoints: listPlotPoints() });
+});
+
+app.get('/world-settings', (c) => {
+  const authCheck = ensureAuthenticated(c);
+  if ('response' in authCheck) {
+    return authCheck.response;
+  }
+
+  return c.json({ worldSettings: listWorldSettings() });
+});
 
 app.post('/prompt', async (c) => {
+  const authCheck = ensureAuthenticated(c);
+  if ('response' in authCheck) {
+    return authCheck.response;
+  }
+
   const start = Date.now();
   const distinctId = resolveDistinctId(c);
   let body: unknown;
@@ -236,6 +301,11 @@ app.post('/prompt', async (c) => {
 });
 
 app.get('/prompt/random', async (c) => {
+  const authCheck = ensureAuthenticated(c);
+  if ('response' in authCheck) {
+    return authCheck.response;
+  }
+
   const start = Date.now();
   const distinctId = resolveDistinctId(c);
   try {

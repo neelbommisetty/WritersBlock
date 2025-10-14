@@ -16,6 +16,16 @@ pnpm typecheck --filter @writers-block/api  # Type-check the API workspace
 
 The API automatically loads environment variables from a local [`.env`](./.env.example) file. Copy `.env.example` to `.env` and populate the values that apply to your workspace before starting the server. Set the `PORT` environment variable (default `4000`) or `LOG_LEVEL` to adjust runtime behaviour, and provide provider API keys so bootstrap helpers can register model defaults.
 
+### Authentication
+
+All API routes are protected by Clerk. Populate the following environment variables to satisfy the authentication middleware and the Next.js proxy that exchanges session tokens for backend JWTs:
+
+- `CLERK_PUBLISHABLE_KEY` – Publishable key used by the middleware to validate incoming requests.
+- `CLERK_SECRET_KEY` – Backend secret that authorises server-side API calls.
+- `CLERK_JWT_TEMPLATE_NAME` – Name of the Clerk JWT template that the Next.js proxy should request when forwarding requests to the API.
+
+Requests that arrive without a valid Clerk session receive `401 UNAUTHENTICATED`, while sessions that cannot resolve a `userId` receive `403 FORBIDDEN`.
+
 ### Provider credentials
 
 The API bootstraps provider credentials inside [`src/bootstrapProviders.ts`](./src/bootstrapProviders.ts) by calling the `setOpenAIDefaults`, `setAnthropicDefaults`, and `setGeminiDefaults` helpers from `@writers-block/ai-providers`. Supply the following environment variables before starting the server so those helpers can register defaults:

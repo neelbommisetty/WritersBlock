@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SessionAuthObject } from '@clerk/backend';
 
 type StoryPromptModule = typeof import('@writers-block/story-prompt-generator');
 
@@ -22,6 +23,21 @@ type FindPlotPointReturn = ReturnType<StoryPromptModule['findPlotPointById']>;
 
 type FindWorldSettingArgs = Parameters<StoryPromptModule['findWorldSettingById']>;
 type FindWorldSettingReturn = ReturnType<StoryPromptModule['findWorldSettingById']>;
+
+const authState = vi.hoisted(() => ({
+  current: null as SessionAuthObject | null,
+}));
+
+vi.mock('@hono/clerk-auth', () => ({
+  clerkMiddleware: () => async (c: { set: (key: string, value: unknown) => void }, next: () => Promise<void>) => {
+    c.set('clerkAuth', () => authState.current);
+    await next();
+  },
+  getAuth: (c: { get: (key: string) => unknown }) => {
+    const authFn = c.get('clerkAuth');
+    return typeof authFn === 'function' ? (authFn as () => SessionAuthObject | null)() : null;
+  },
+}));
 
 const generatePromptMock = vi.fn<GeneratePromptArgs, GeneratePromptReturn>();
 const listGenresMock = vi.fn<ListGenresArgs, ListGenresReturn>();
@@ -93,6 +109,12 @@ describe('api server', () => {
     configureProviderDefaultsMock.mockClear();
     capturePromptEventMock.mockReset();
 
+    process.env.CLERK_SECRET_KEY = 'sk_test_123';
+    process.env.CLERK_PUBLISHABLE_KEY = 'pk_test_123';
+    process.env.CLERK_JWT_TEMPLATE_NAME = 'writers-block-api';
+
+    authState.current = { userId: 'user_123' } as SessionAuthObject;
+
     const genre = clone(baseGenre);
     const plotPoint = clone(basePlotPoint);
     const worldSetting = clone(baseWorldSetting);
@@ -121,6 +143,11 @@ describe('api server', () => {
     findPlotPointByIdMock.mockReset();
     findWorldSettingByIdMock.mockReset();
     capturePromptEventMock.mockReset();
+
+    delete process.env.CLERK_SECRET_KEY;
+    delete process.env.CLERK_PUBLISHABLE_KEY;
+    delete process.env.CLERK_JWT_TEMPLATE_NAME;
+    authState.current = null;
   });
 
   it('returns preset catalogs for each list endpoint', async () => {
@@ -134,6 +161,34 @@ describe('api server', () => {
 
     const settingsResponse = await app.request('/world-settings');
     expect(await settingsResponse.json()).toEqual({ worldSettings: [clone(baseWorldSetting)] });
+  });
+
+  it('rejects requests without authentication', async () => {
+    authState.current = null;
+    const { app } = await loadApp();
+
+    const response = await app.request('/genres');
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual(
+      expect.objectContaining({
+        error: expect.objectContaining({ code: 'UNAUTHENTICATED' }),
+      }),
+    );
+  });
+
+  it('rejects sessions without a user id', async () => {
+    authState.current = { userId: undefined } as unknown as SessionAuthObject;
+    const { app } = await loadApp();
+
+    const response = await app.request('/genres');
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual(
+      expect.objectContaining({
+        error: expect.objectContaining({ code: 'FORBIDDEN' }),
+      }),
+    );
   });
 
   it('generates a prompt when ids are valid', async () => {
