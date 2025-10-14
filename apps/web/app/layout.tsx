@@ -30,7 +30,8 @@ const clerkAppearance = {
     colorPrimary: `hsl(${themeConfig.palettes.parchment.tokens.accent})`,
     colorBackground: `hsl(${themeConfig.palettes.parchment.tokens.background})`,
     colorText: `hsl(${themeConfig.palettes.parchment.tokens.foreground})`,
-    colorTextSecondary: `hsl(${themeConfig.palettes.ink.tokens.foreground})`,
+    colorTextSecondary: `hsl(${themeConfig.palettes.parchment.tokens.foreground})`,
+    colorTextOnPrimary: `hsl(${themeConfig.palettes.parchment.tokens.foreground})`,
   },
 };
 
