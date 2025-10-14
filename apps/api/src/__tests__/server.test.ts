@@ -333,15 +333,15 @@ describe('api server', () => {
     expect(generatePromptMock).not.toHaveBeenCalled();
   });
 
-  it('provides a Node runtime handler as the default export', async () => {
-    const { default: handler, config } = await loadApp();
+  it('provides the Hono app as the default export', async () => {
+    const { default: defaultApp, app, config } = await loadApp();
 
-    assertDefined(handler, 'default export should be defined');
+    assertDefined(defaultApp, 'default export should be defined');
+    expect(defaultApp).toBe(app);
     expect(config).toMatchObject({ runtime: 'nodejs' });
     expect(configureProviderDefaultsMock).toHaveBeenCalledTimes(1);
 
-    const request = new Request('https://example.test/genres');
-    const response = await handler(request);
+    const response = await defaultApp.request('/genres');
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ genres: [clone(baseGenre)] });

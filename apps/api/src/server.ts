@@ -291,6 +291,4 @@ export const config = {
 export type App = typeof app;
 export type PromptRequestBody = PromptRequest;
 
-const defaultHandler = app.fetch.bind(app);
-
-export default defaultHandler;
+export default app;
