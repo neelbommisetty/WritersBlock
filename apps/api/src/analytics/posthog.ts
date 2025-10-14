@@ -1,0 +1,67 @@
+import { PostHog } from 'posthog-node';
+import { createLogger } from '@writers-block/logger';
+
+const logger = createLogger('api:analytics:posthog');
+
+const apiKey = process.env.POSTHOG_API_KEY?.trim();
+const host = process.env.POSTHOG_HOST ?? 'https://app.posthog.com';
+
+const client = apiKey ? new PostHog(apiKey, { host }) : undefined;
+
+const normaliseDistinctId = (value: string | null | undefined): string => {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed.length > 0) {
+      return trimmed;
+    }
+  }
+
+  return 'anonymous';
+};
+
+export type PromptAnalyticsEvent =
+  | 'prompt.generated'
+  | 'prompt.validation_failed';
+
+export interface CapturePromptEventInput {
+  event: PromptAnalyticsEvent;
+  distinctId?: string | null;
+  properties?: Record<string, unknown>;
+}
+
+export const capturePromptEvent = ({
+  event,
+  distinctId,
+  properties,
+}: CapturePromptEventInput): void => {
+  if (!client) {
+    return;
+  }
+
+  try {
+    client.capture({
+      event,
+      distinctId: normaliseDistinctId(distinctId),
+      properties,
+    });
+  } catch (error) {
+    logger.warn('Failed to capture PostHog event', {
+      event,
+      error: error instanceof Error ? error.message : error,
+    });
+  }
+};
+
+export const shutdownPosthog = async (): Promise<void> => {
+  if (!client) {
+    return;
+  }
+
+  try {
+    await client._shutdown();
+  } catch (error) {
+    logger.warn('Failed to shutdown PostHog client', {
+      error: error instanceof Error ? error.message : error,
+    });
+  }
+};

@@ -64,9 +64,15 @@ const assertDefined = <T>(value: T | undefined, message: string): asserts value 
 };
 
 const configureProviderDefaultsMock = vi.fn();
+const capturePromptEventMock = vi.fn();
 
 vi.mock('../bootstrapProviders.js', () => ({
   configureProviderDefaults: configureProviderDefaultsMock,
+}));
+
+vi.mock('../analytics/posthog.js', () => ({
+  capturePromptEvent: capturePromptEventMock,
+  shutdownPosthog: vi.fn(),
 }));
 
 vi.mock('@writers-block/story-prompt-generator', (): StoryPromptModule => ({
@@ -85,6 +91,7 @@ describe('api server', () => {
   beforeEach(() => {
     vi.resetModules();
     configureProviderDefaultsMock.mockClear();
+    capturePromptEventMock.mockReset();
 
     const genre = clone(baseGenre);
     const plotPoint = clone(basePlotPoint);
@@ -113,6 +120,7 @@ describe('api server', () => {
     findGenreByIdMock.mockReset();
     findPlotPointByIdMock.mockReset();
     findWorldSettingByIdMock.mockReset();
+    capturePromptEventMock.mockReset();
   });
 
   it('returns preset catalogs for each list endpoint', async () => {
@@ -176,6 +184,12 @@ describe('api server', () => {
     });
     expect(payload.plotPoint).toEqual(basePlotPoint);
     expect(payload.worldSetting).toEqual(baseWorldSetting);
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.generated',
+        properties: expect.objectContaining({ route: '/prompt' }),
+      }),
+    );
   });
 
   it('returns 400 when JSON is malformed', async () => {
@@ -208,6 +222,15 @@ describe('api server', () => {
       error: { code: 'INVALID_REQUEST' },
     });
     expect(generatePromptMock).not.toHaveBeenCalled();
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.validation_failed',
+        properties: expect.objectContaining({
+          route: '/prompt',
+          errorCode: 'INVALID_REQUEST',
+        }),
+      }),
+    );
   });
 
   it('returns 400 when lookups fail', async () => {

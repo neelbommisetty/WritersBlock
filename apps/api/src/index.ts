@@ -51,6 +51,11 @@ logger.info('Bootstrapping WritersBlock API', {
 });
 
 const { app } = await import('./server.js');
+const { shutdownPosthog } = await import('./analytics/posthog.js');
+
+process.on('beforeExit', async () => {
+  await shutdownPosthog();
+});
 
 const port = Number.parseInt(process.env.PORT ?? '4000', 10);
 
