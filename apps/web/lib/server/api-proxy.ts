@@ -23,17 +23,30 @@ const buildUrl = (pathname: string) => {
   return new URL(normalisedPath, API_BASE_URL);
 };
 
-export type ProxyInit = Omit<RequestInit, 'body'> & { readonly body?: BodyInit | null };
+export type ProxyInit = Omit<RequestInit, 'body'> & {
+  readonly body?: BodyInit | null;
+  readonly authToken?: string;
+};
 
 export const proxyRequest = async <TResponse>(pathname: string, init?: ProxyInit) => {
   const target = buildUrl(pathname);
+  const { authToken, headers: initHeaders, next: initNext, body, ...rest } = init ?? {};
+
+  const headers = new Headers(initHeaders ?? {});
+
+  if (!headers.has('accept')) {
+    headers.set('accept', 'application/json');
+  }
+
+  if (authToken) {
+    headers.set('authorization', `Bearer ${authToken}`);
+  }
+
   const response = await fetch(target, {
-    ...init,
-    headers: {
-      accept: 'application/json',
-      ...(init?.headers ?? {}),
-    },
-    next: { revalidate: 0 },
+    ...rest,
+    headers,
+    body,
+    next: { revalidate: 0, ...(initNext ?? {}) },
   });
 
   const text = await response.text();
