@@ -1,5 +1,6 @@
 "use client";
 
+import type { Route } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
 import { NotebookPen } from 'lucide-react';
@@ -40,12 +41,12 @@ export const SiteHeader = () => {
           <SignedOut>
             <div className="flex items-center gap-2">
               <Button asChild size="sm" variant="ghost">
-                <Link href="/sign-in" prefetch>
+                <Link href={"/sign-in" as Route} prefetch>
                   Sign in
                 </Link>
               </Button>
               <Button asChild size="sm">
-                <Link href="/sign-up" prefetch>
+                <Link href={"/sign-up" as Route} prefetch>
                   Sign up
                 </Link>
               </Button>
@@ -61,6 +62,7 @@ export const SiteHeader = () => {
                     sizes="32px"
                     src={profileImageUrl}
                     className="object-cover"
+                    unoptimized
                   />
                 </span>
               ) : null}
