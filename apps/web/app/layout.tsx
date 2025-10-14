@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { ClerkProvider } from '@clerk/nextjs';
 
 import { LayoutShell } from '@/components/layout-shell';
+import { PosthogProvider } from '@/components/posthog-provider';
 import { ThemeProvider } from '@/components/theme-provider';
 import { themeConfig } from '@/theme.config';
 
@@ -58,9 +59,11 @@ export default function RootLayout({ children }: LayoutProps) {
     <ClerkProvider publishableKey={publishableKey} appearance={clerkAppearance} afterSignOutUrl="/">
       <html lang="en" className={`${typewriter.variable} ${calligraphic.variable}`} suppressHydrationWarning>
         <body className="min-h-screen bg-background text-foreground antialiased">
-          <ThemeProvider>
-            <LayoutShell>{children}</LayoutShell>
-          </ThemeProvider>
+          <PosthogProvider>
+            <ThemeProvider>
+              <LayoutShell>{children}</LayoutShell>
+            </ThemeProvider>
+          </PosthogProvider>
         </body>
       </html>
     </ClerkProvider>

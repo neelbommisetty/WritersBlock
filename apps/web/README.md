@@ -30,6 +30,8 @@ Copy `.env.local.example` to `.env.local` and tweak values as needed.
 | ---- | ------- | ----------- |
 | `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:4000` | Base URL used by route handlers to reach the Hono API. |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | — | Publishable key for the Clerk instance backing authentication. |
+| `NEXT_PUBLIC_POSTHOG_KEY` | — | Client key for sending analytics events to PostHog. |
+| `NEXT_PUBLIC_POSTHOG_HOST` | `https://us.i.posthog.com` | Override the PostHog ingestion host (optional). |
 | `CLERK_SECRET_KEY` | — | Server-side key consumed by Clerk middleware and server actions. |
 
 ## Theming
