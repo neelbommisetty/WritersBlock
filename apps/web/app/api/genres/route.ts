@@ -4,11 +4,13 @@ import { requireAuthToken } from '@/lib/server/auth';
 import { proxyJson } from '@/lib/server/api-proxy';
 import { proxyFailure, proxySuccess } from '@/lib/server/next-proxy';
 
+const ONE_DAY_IN_SECONDS = 60 * 60 * 24;
+
+export const revalidate = ONE_DAY_IN_SECONDS;
+
 type GenresResponse = {
   readonly genres: readonly Genre[];
 };
-
-export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
