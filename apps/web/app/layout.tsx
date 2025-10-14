@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { Special_Elite, Playfair_Display } from 'next/font/google';
 import type { ReactNode } from 'react';
 
-import { ClerkProvider, type ClerkProviderProps } from '@clerk/nextjs';
+import { ClerkProvider } from '@clerk/nextjs';
 
 import { LayoutShell } from '@/components/layout-shell';
 import { ThemeProvider } from '@/components/theme-provider';
@@ -31,7 +31,7 @@ const clerkAppearance = {
     colorText: `hsl(${themeConfig.palettes.parchment.tokens.foreground})`,
     colorTextSecondary: `hsl(${themeConfig.palettes.ink.tokens.foreground})`,
   },
-} satisfies ClerkProviderProps['appearance'];
+};
 
 const typewriter = Special_Elite({
   subsets: ['latin'],

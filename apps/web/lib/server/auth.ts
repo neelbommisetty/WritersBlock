@@ -17,7 +17,7 @@ const unauthenticatedError = (message: string) =>
   });
 
 export const requireAuthToken = async (): Promise<AuthContext> => {
-  const { userId, getToken } = auth();
+  const { userId, getToken } = await auth();
 
   if (!userId) {
     throw unauthenticatedError('You must be signed in to access this resource.');
