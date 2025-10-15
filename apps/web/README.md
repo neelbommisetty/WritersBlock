@@ -17,7 +17,7 @@ By default the app expects the API to be reachable at `http://localhost:4000`. A
 - `pnpm --filter @writers-block/web build` – build the production bundle with `next build`.
 - `pnpm --filter @writers-block/web start` – serve the production build.
 - `pnpm --filter @writers-block/web lint` – run `next lint` against the app directory.
-- `pnpm --filter @writers-block/web test` – execute `vitest run` (no suites yet; placeholder for future UI tests).
+- `pnpm --filter @writers-block/web test` – execute the Convex-focused Vitest suites.
 - `pnpm --filter @writers-block/web typecheck` – validate TypeScript types without emitting files.
 
 All scripts are configured to work through Turborepo pipelines when invoked from the repository root.
@@ -33,18 +33,26 @@ Copy `.env.local.example` to `.env.local` and tweak values as needed.
 | `NEXT_PUBLIC_POSTHOG_KEY` | — | Client key for sending analytics events to PostHog. |
 | `NEXT_PUBLIC_POSTHOG_HOST` | `https://us.i.posthog.com` | Override the PostHog ingestion host (optional). |
 | `CLERK_SECRET_KEY` | — | Server-side key consumed by Clerk middleware and server actions. |
+| `CLERK_JWT_ISSUER_DOMAIN` | — | Issuer domain for your Clerk instance (e.g. `https://example.clerk.accounts.dev`) used by Convex to validate Clerk-issued tokens. |
+| `CLERK_CONVEX_JWT_AUDIENCE` | `convex` | Audience configured in the Clerk JWT template that Convex accepts. |
 | `NEXT_PUBLIC_CONVEX_URL` | — | URL to the Convex deployment used by the React client. |
 | `CONVEX_DEPLOYMENT` | — | Deployment name used by the Convex CLI when pushing schema/functions. |
 
 ## Convex development
 
-The frontend ships with a Convex backend scaffold so we can start persisting prompt builder state. Run the Convex dev server alongside Next.js to populate the generated client modules:
+The frontend persists prompt builder state with Convex. Run the Convex tooling alongside Next.js to keep the generated client modules up to date:
 
 ```bash
 pnpm --filter @writers-block/web convex:dev
 ```
 
-This command expects you to authenticate with Convex and will write generated files under `apps/web/convex/_generated/`. Remember to push schema updates with `pnpm --filter @writers-block/web convex:push` before deploying.
+Tips:
+
+1. Authenticate with Convex (`pnpm --filter @writers-block/web convex login`) and set `CONVEX_DEPLOYMENT` before modifying any schema files.
+2. Run `pnpm --filter @writers-block/web convex:dev -- --once` to regenerate `_generated` client files when you are not keeping the dev server running.
+3. Push schema updates with `pnpm --filter @writers-block/web convex:push` once you are ready to deploy changes.
+
+The Convex auth configuration expects Clerk to mint JWTs using the issuer stored in `CLERK_JWT_ISSUER_DOMAIN` and an audience matching `CLERK_CONVEX_JWT_AUDIENCE`. Create a dedicated Clerk JWT template named for Convex, enable it for your application, and copy the issuer + audience into your `.env.local` before testing authenticated mutations locally.
 
 ## Theming
 
@@ -62,6 +70,6 @@ The `app/api/*` route handlers forward requests to the Hono API. Any component t
 
 ## TODO
 
-- Build the interactive prompt builder UI.
-- Add visual regression testing once components stabilise.
+- Replace the manual Convex `_generated` stubs by running the Convex CLI and checking in the emitted clients.
+- Add higher-level integration tests that exercise the prompt generator against a live Convex dev server.
 - Replace placeholder navigation items with real routes.
