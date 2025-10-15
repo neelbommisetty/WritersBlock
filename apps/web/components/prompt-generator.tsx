@@ -12,12 +12,6 @@ import {
   getWorldSettings,
   type PromptGenreSummary,
 } from '@/lib/api/client';
-import {
-  usePersistPromptSelection,
-  usePromptState,
-  useRecordPromptResult,
-} from '@/lib/convex/prompt-state';
-import type { PromptResultSource, PromptResultView, SelectionState } from '@/lib/convex/types';
 import type {
   GeneratePromptResult,
   Genre,
@@ -141,18 +135,10 @@ const resolveWorldLabel = (world: WorldSetting) => world.name ?? world.id ?? 'Un
 
 const resolvePlotPointLabel = (plot: PlotPoint) => plot.plotPoint ?? plot.id;
 
-const toPromptViewModelFromHistory = (entry: PromptResultView): PromptViewModel => ({
-  prompt: entry.response.prompt,
-  genre: entry.response.genre,
-  plotPoint: entry.response.plotPoint,
-  worldSetting: entry.response.worldSetting,
-});
-
 export const PromptGenerator = () => {
   const [catalogs, setCatalogs] = useState<CatalogState | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [isCatalogLoading, setIsCatalogLoading] = useState(true);
-  const [hasRequestedCatalogs, setHasRequestedCatalogs] = useState(false);
 
   const [selectedGenreId, setSelectedGenreId] = useState('');
   const [selectedPlotPointId, setSelectedPlotPointId] = useState('');
@@ -163,14 +149,8 @@ export const PromptGenerator = () => {
   const [result, setResult] = useState<PromptViewModel | null>(null);
   const [lastRequest, setLastRequest] = useState<PromptRequestBody | null>(null);
   const [areControlsOpen, setAreControlsOpen] = useState(false);
-  const [hasHydratedState, setHasHydratedState] = useState(false);
-  const [persistedHistoryId, setPersistedHistoryId] = useState<string | null>(null);
 
   const posthog = usePostHog();
-
-  const { state: promptState, isLoading: isPromptStateLoading } = usePromptState();
-  const persistSelection = usePersistPromptSelection();
-  const recordPromptResult = useRecordPromptResult();
 
   const track = useCallback(
     (eventName: string, properties?: Properties, options?: CaptureOptions) => {
@@ -194,60 +174,7 @@ export const PromptGenerator = () => {
     [posthog],
   );
 
-  const persistSelectionSafely = useCallback(
-    (selection: SelectionState) => {
-      void persistSelection(selection).catch((error: unknown) => {
-        captureException(error, {
-          source: 'prompt_generator.selection.persist',
-          selection_genre_id: selection.genreId,
-          selection_plot_point_id: selection.plotPointId,
-          selection_world_setting_id: selection.worldSettingId,
-        });
-        track('prompt_generator.selection.persist_failed', {
-          selection_genre_id: selection.genreId,
-          selection_plot_point_id: selection.plotPointId,
-          selection_world_setting_id: selection.worldSettingId,
-        });
-      });
-    },
-    [captureException, persistSelection, track],
-  );
-
-  const persistPromptRun = useCallback(
-    async (source: PromptResultSource, payload: { request: PromptRequestBody; response: PromptViewModel }) => {
-      try {
-        await recordPromptResult({
-          source,
-          request: {
-            genreId: payload.request.genreId,
-            plotPointId: payload.request.plotPointId,
-            worldSettingId: payload.request.worldSettingId,
-          },
-          response: {
-            prompt: payload.response.prompt,
-            genre: payload.response.genre,
-            plotPoint: payload.response.plotPoint,
-            worldSetting: payload.response.worldSetting,
-          },
-        });
-      } catch (error) {
-        captureException(error, {
-          source: 'prompt_generator.convex.persist_prompt',
-          event_source: source,
-        });
-        track('prompt_generator.convex.persist_failed', {
-          event_source: source,
-        });
-      }
-    },
-    [captureException, recordPromptResult, track],
-  );
-
   useEffect(() => {
-    if (isPromptStateLoading || hasRequestedCatalogs) {
-      return;
-    }
-
     let cancelled = false;
 
     const fetchCatalogs = async () => {
@@ -288,13 +215,12 @@ export const PromptGenerator = () => {
       }
     };
 
-    setHasRequestedCatalogs(true);
-    void fetchCatalogs();
+    fetchCatalogs();
 
     return () => {
       cancelled = true;
     };
-  }, [captureException, hasRequestedCatalogs, isPromptStateLoading, track]);
+  }, [captureException, track]);
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 1024px)');
@@ -309,88 +235,6 @@ export const PromptGenerator = () => {
       media.removeEventListener('change', syncControlsVisibility);
     };
   }, []);
-
-  useEffect(() => {
-    if (isPromptStateLoading) {
-      return;
-    }
-
-    if (!promptState) {
-      if (!hasHydratedState) {
-        setHasHydratedState(true);
-      }
-      return;
-    }
-
-    if (!hasHydratedState) {
-      setSelectedGenreId(promptState.selection.genreId ?? '');
-      setSelectedPlotPointId(promptState.selection.plotPointId ?? '');
-      setSelectedWorldSettingId(promptState.selection.worldSettingId ?? '');
-
-      if (promptState.lastRequest) {
-        setLastRequest({
-          genreId: promptState.lastRequest.genreId,
-          plotPointId: promptState.lastRequest.plotPointId,
-          worldSettingId: promptState.lastRequest.worldSettingId,
-        });
-      } else {
-        setLastRequest(null);
-      }
-
-      if (promptState.lastResult) {
-        setResult(toPromptViewModelFromHistory(promptState.lastResult));
-        setPersistedHistoryId(promptState.lastResult.id);
-      } else {
-        setResult(null);
-        setPersistedHistoryId(null);
-      }
-
-      setHasHydratedState(true);
-    }
-  }, [hasHydratedState, isPromptStateLoading, promptState]);
-
-  useEffect(() => {
-    if (isPromptStateLoading || !promptState || !hasHydratedState) {
-      return;
-    }
-
-    const lastRequestSnapshot = promptState.lastRequest;
-    if (lastRequestSnapshot) {
-      setLastRequest((previous) => {
-        if (
-          !previous ||
-          previous.genreId !== lastRequestSnapshot.genreId ||
-          previous.plotPointId !== lastRequestSnapshot.plotPointId ||
-          previous.worldSettingId !== lastRequestSnapshot.worldSettingId
-        ) {
-          return {
-            genreId: lastRequestSnapshot.genreId,
-            plotPointId: lastRequestSnapshot.plotPointId,
-            worldSettingId: lastRequestSnapshot.worldSettingId,
-          };
-        }
-        return previous;
-      });
-    } else if (lastRequest) {
-      setLastRequest(null);
-    }
-
-    if (promptState.lastResult) {
-      if (persistedHistoryId !== promptState.lastResult.id) {
-        setResult(toPromptViewModelFromHistory(promptState.lastResult));
-        setPersistedHistoryId(promptState.lastResult.id);
-      }
-    } else if (persistedHistoryId !== null) {
-      setResult(null);
-      setPersistedHistoryId(null);
-    }
-  }, [
-    hasHydratedState,
-    isPromptStateLoading,
-    lastRequest,
-    persistedHistoryId,
-    promptState,
-  ]);
 
   const genreGroups = useMemo(() => {
     if (!catalogs) {
@@ -422,46 +266,31 @@ export const PromptGenerator = () => {
   const handleGenreChange = useCallback(
     (value: string) => {
       setSelectedGenreId(value);
-      persistSelectionSafely({
-        genreId: value || null,
-        plotPointId: selectedPlotPointId ? selectedPlotPointId : null,
-        worldSettingId: selectedWorldSettingId ? selectedWorldSettingId : null,
-      });
       track('prompt_generator.custom.genre_selected', {
         genre_id: value,
       });
     },
-    [persistSelectionSafely, selectedPlotPointId, selectedWorldSettingId, track],
+    [track],
   );
 
   const handlePlotPointChange = useCallback(
     (value: string) => {
       setSelectedPlotPointId(value);
-      persistSelectionSafely({
-        genreId: selectedGenreId ? selectedGenreId : null,
-        plotPointId: value || null,
-        worldSettingId: selectedWorldSettingId ? selectedWorldSettingId : null,
-      });
       track('prompt_generator.custom.plot_point_selected', {
         plot_point_id: value,
       });
     },
-    [persistSelectionSafely, selectedGenreId, selectedWorldSettingId, track],
+    [track],
   );
 
   const handleWorldSettingChange = useCallback(
     (value: string) => {
       setSelectedWorldSettingId(value);
-      persistSelectionSafely({
-        genreId: selectedGenreId ? selectedGenreId : null,
-        plotPointId: selectedPlotPointId ? selectedPlotPointId : null,
-        worldSettingId: value || null,
-      });
       track('prompt_generator.custom.world_setting_selected', {
         world_setting_id: value,
       });
     },
-    [persistSelectionSafely, selectedGenreId, selectedPlotPointId, track],
+    [track],
   );
 
   const handleRandomPrompt = async () => {
@@ -478,12 +307,6 @@ export const PromptGenerator = () => {
       setLastRequest(derivedPayload);
       setResult(data);
       resetSelectors();
-      persistSelectionSafely({
-        genreId: null,
-        plotPointId: null,
-        worldSettingId: null,
-      });
-      await persistPromptRun('random', { request: derivedPayload, response: data });
       track('prompt_generator.quick_spark.succeeded', {
         genre_id: data.genre.id,
         plot_point_id: data.plotPoint.id,
@@ -518,24 +341,20 @@ export const PromptGenerator = () => {
     const randomPlot = sampleFrom(catalogs.plotPoints);
     const randomSetting = sampleFrom(catalogs.worldSettings);
 
-    const nextGenreId = randomGenre ? resolveGenreOptionId(randomGenre) : null;
-    const nextPlotId = randomPlot ? randomPlot.id : null;
-    const nextWorldId = randomSetting ? randomSetting.id : null;
-
-    setSelectedGenreId(nextGenreId ?? '');
-    setSelectedPlotPointId(nextPlotId ?? '');
-    setSelectedWorldSettingId(nextWorldId ?? '');
-
-    persistSelectionSafely({
-      genreId: nextGenreId,
-      plotPointId: nextPlotId,
-      worldSettingId: nextWorldId,
-    });
+    if (randomGenre) {
+      setSelectedGenreId(resolveGenreOptionId(randomGenre));
+    }
+    if (randomPlot) {
+      setSelectedPlotPointId(randomPlot.id);
+    }
+    if (randomSetting) {
+      setSelectedWorldSettingId(randomSetting.id);
+    }
 
     track('prompt_generator.custom.randomize', {
-      next_genre_id: nextGenreId,
-      next_plot_point_id: nextPlotId,
-      next_world_setting_id: nextWorldId,
+      next_genre_id: randomGenre ? resolveGenreOptionId(randomGenre) : null,
+      next_plot_point_id: randomPlot ? randomPlot.id : null,
+      next_world_setting_id: randomSetting ? randomSetting.id : null,
     });
   };
 
@@ -558,9 +377,6 @@ export const PromptGenerator = () => {
     try {
       const data = await createPrompt(payload);
       setResult(data);
-      const mutationSource: PromptResultSource =
-        eventBase === 'prompt_generator.regenerate' ? 'regenerate' : 'custom';
-      await persistPromptRun(mutationSource, { request: payload, response: data });
       track(`${eventBase}_succeeded`, {
         ...baseProperties,
         response_genre_id: data.genre.id,
