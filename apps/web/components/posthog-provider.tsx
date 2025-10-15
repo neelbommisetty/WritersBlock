@@ -1,28 +1,19 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import posthog from 'posthog-js';
+import { PostHogProvider as PHProvider } from 'posthog-js/react';
 import { useEffect } from 'react';
-import { usePathname } from 'next/navigation';
 
-import { capturePageview, initPosthog } from '@/lib/analytics/posthog';
-
-type PosthogProviderProps = {
-  readonly children: ReactNode;
-};
-
-export function PosthogProvider({ children }: PosthogProviderProps) {
-  const pathname = usePathname();
-
+export function PosthogProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
-    initPosthog();
+    posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY!, {
+      api_host: '/ingest',
+      ui_host: 'https://us.posthog.com',
+      defaults: '2025-05-24',
+      capture_exceptions: true,
+      debug: process.env.NODE_ENV === 'development',
+    });
   }, []);
 
-  useEffect(() => {
-    capturePageview({
-      $current_url: window.location.href,
-      $pathname: pathname,
-    });
-  }, [pathname]);
-
-  return <>{children}</>;
+  return <PHProvider client={posthog}>{children}</PHProvider>;
 }
