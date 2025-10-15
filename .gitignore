@@ -10,4 +10,5 @@ libs/*/.turbo/
 coverage/
 .zed
 .env
-apps/web/.convex/
+.env.local
+.convex/
