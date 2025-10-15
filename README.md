@@ -1,8 +1,21 @@
 # WritersBlock
 
-WritersBlock is a multi-package workspace focused on rebuilding the prompt generation experience from the ground up. The repo now
-centres every prompt-related concern around the `@writers-block/story-prompt-generator` package, which owns the curated preset
-catalogs and the AI-backed orchestration layer.
+WritersBlock is a storytelling playground and multi-package workspace dedicated to helping creators and readers grow together. The platform pairs a powerful prompt engine with community features so writers can experiment, learn, and share while readers discover new voices and support the artists they love. The product mission below anchors every technical decision—keep it top of mind when evaluating new contributions.
+
+## For writers
+
+- Spark inspiration through curated prompt catalogs and guided experimentation tools.
+- Save favourite ideas, iterate on drafts, and track progress across writing sessions.
+- Submit stories for blended AI plus peer feedback to refine craft and confidence.
+- Share finished work with the community and surface donation links for direct support.
+
+## For readers
+
+- Discover emerging authors and new genres through curated story feeds.
+- Save standout stories, share them with friends, and follow favourite writers.
+- Encourage creators with thoughtful feedback or optional donations.
+
+WritersBlock's codebase is organised as a TypeScript-first monorepo, with the `@writers-block/story-prompt-generator` package owning curated presets and AI orchestration. Everything else in the workspace consumes that source of truth.
 
 ## Project structure
 
