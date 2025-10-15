@@ -3,8 +3,10 @@ import { createLogger } from '@writers-block/logger';
 
 const logger = createLogger('api:analytics:posthog');
 
+const defaultPosthogHost = 'https://us.i.posthog.com';
+
 const apiKey = process.env.POSTHOG_API_KEY?.trim();
-const host = process.env.POSTHOG_HOST ?? 'https://app.posthog.com';
+const host = process.env.POSTHOG_HOST?.trim() || defaultPosthogHost;
 
 const client = apiKey ? new PostHog(apiKey, { host }) : undefined;
 

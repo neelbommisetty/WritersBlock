@@ -41,7 +41,7 @@ Provide whichever keys match the models you plan to route. Missing keys simply p
 The API can forward prompt lifecycle events to PostHog. Configure the following environment variables to enable analytics:
 
 - `POSTHOG_API_KEY` – Project API key used to authenticate with PostHog. Leave empty to disable analytics locally.
-- `POSTHOG_HOST` – Optional PostHog host override. Defaults to `https://app.posthog.com`.
+- `POSTHOG_HOST` – Optional PostHog host override. Defaults to `https://us.i.posthog.com`.
 
 When the API key is missing the analytics helpers safely no-op.
 
