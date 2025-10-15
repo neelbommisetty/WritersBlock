@@ -20,8 +20,8 @@ import type {
 } from '@writers-block/story-prompt-generator';
 import type { PromptRequestBody } from '@writers-block/api/src/server';
 
-import { captureException } from '@/lib/analytics/posthog';
-import { useTrack } from '@/lib/analytics/use-track';
+import type { CaptureOptions, Properties } from 'posthog-js';
+import { usePostHog } from 'posthog-js/react';
 
 import { LoadingScene } from './loading-scene';
 import { Badge } from './ui/badge';
@@ -150,7 +150,29 @@ export const PromptGenerator = () => {
   const [lastRequest, setLastRequest] = useState<PromptRequestBody | null>(null);
   const [areControlsOpen, setAreControlsOpen] = useState(false);
 
-  const track = useTrack();
+  const posthog = usePostHog();
+
+  const track = useCallback(
+    (eventName: string, properties?: Properties, options?: CaptureOptions) => {
+      if (!posthog) {
+        return;
+      }
+
+      posthog.capture(eventName, properties, options);
+    },
+    [posthog],
+  );
+
+  const captureException = useCallback(
+    (error: unknown, additionalProperties?: Properties) => {
+      if (!posthog) {
+        return;
+      }
+
+      posthog.captureException(error, additionalProperties);
+    },
+    [posthog],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -198,7 +220,7 @@ export const PromptGenerator = () => {
     return () => {
       cancelled = true;
     };
-  }, [track]);
+  }, [captureException, track]);
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 1024px)');
