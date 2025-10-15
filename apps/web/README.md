@@ -33,6 +33,18 @@ Copy `.env.local.example` to `.env.local` and tweak values as needed.
 | `NEXT_PUBLIC_POSTHOG_KEY` | — | Client key for sending analytics events to PostHog. |
 | `NEXT_PUBLIC_POSTHOG_HOST` | `https://us.i.posthog.com` | Override the PostHog ingestion host (optional). |
 | `CLERK_SECRET_KEY` | — | Server-side key consumed by Clerk middleware and server actions. |
+| `NEXT_PUBLIC_CONVEX_URL` | — | URL to the Convex deployment used by the React client. |
+| `CONVEX_DEPLOYMENT` | — | Deployment name used by the Convex CLI when pushing schema/functions. |
+
+## Convex development
+
+The frontend ships with a Convex backend scaffold so we can start persisting prompt builder state. Run the Convex dev server alongside Next.js to populate the generated client modules:
+
+```bash
+pnpm --filter @writers-block/web convex:dev
+```
+
+This command expects you to authenticate with Convex and will write generated files under `apps/web/convex/_generated/`. Remember to push schema updates with `pnpm --filter @writers-block/web convex:push` before deploying.
 
 ## Theming
 
