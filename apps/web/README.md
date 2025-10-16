@@ -54,6 +54,16 @@ Tips:
 
 The Convex auth configuration expects Clerk to mint JWTs using the issuer stored in `CLERK_JWT_ISSUER_DOMAIN` and an audience matching `CLERK_CONVEX_JWT_AUDIENCE`. Create a dedicated Clerk JWT template named for Convex, enable it for your application, and copy the issuer + audience into your `.env.local` before testing authenticated mutations locally.
 
+### Prompt history schema
+
+The Convex schema introduces three tables to track prompt progress for each authenticated user:
+
+- `users` retains the Clerk user linkage along with optional profile metadata so history entries can reference a stable identifier.
+- `promptHistory` stores each generated prompt, the selected genre/plot point/world setting identifiers, and the workflow state. Timestamps capture when entries were created, updated, or last revisited. Indexes on `(userId, status)` and `(userId, isFavorite)` make it simple to group prompts by backlog, in-progress, completed, or favorites, while per-catalog indexes (`genreId`, `plotPointId`, `worldSettingId`) power filtered views.
+- `promptComponents` snapshots the human-readable catalog details (name + description) that were used at generation time so historical prompts remain understandable even if presets change later.
+
+Use `historyId` to join `promptComponents` with `promptHistory` when presenting a user's saved prompt along with its catalog context.
+
 ## Theming
 
 Design tokens live in `theme.config.ts` and the associated CSS custom properties in `app/globals.css`.
