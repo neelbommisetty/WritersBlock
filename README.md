@@ -72,7 +72,11 @@ Follow these steps to get every service running on a fresh clone:
 
 ### Logging defaults
 
-Workspace logging is centralised through `@writers-block/logger` and initialised by the root Turbo scripts. Running `pnpm dev` enables verbose output (`LOG_LEVEL=TRACE`) so trace and debug statements are visible during development. Conversely, `pnpm build` pins the log level to `INFO` so production bundles only emit actionable messages. Override either behaviour by exporting `LOG_LEVEL` before invoking the scripts—runtime helpers such as `setLogLevel` remain available for dynamic adjustments inside services.
+Workspace logging is centralised through `@writers-block/logger`. Each service selects its verbosity at runtime—by default the API enables trace logging whenever `NODE_ENV !== 'production'`, while production builds fall back to `INFO`. Export `LOG_LEVEL` before invoking any script to override the default, or call `setLogLevel` programmatically when you need to adjust logging dynamically.
+
+### Environment-aware caching
+
+Turborepo now forwards deployment metadata and shared runtime secrets from `turbo.json`'s `globalEnv` list (for example `VERCEL_ENV`, Clerk keys, PostHog configuration, and model provider API keys). This keeps preview and production builds from sharing incompatible caches on Vercel. Whenever a new environment variable affects build output, append it to `globalEnv` so Turbo can scope caches correctly.
 
 ### Changeset workflow
 

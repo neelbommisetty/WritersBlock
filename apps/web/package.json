@@ -8,12 +8,12 @@
     "node": ">=22.0.0 <23"
   },
   "scripts": {
+    "workspace:prisma": "node -e \"\"",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
-    "pretypecheck": "pnpm --filter @writers-block/api prisma:generate",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
