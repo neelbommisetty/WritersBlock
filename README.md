@@ -138,6 +138,37 @@ passing an explicit model key from the `ModelKeyName` enum (for example
 GPT-5 and Claude Sonnet tiers. Environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`)
 configure the bundled adapters when custom clients are not supplied.
 
+## Database (Prisma + Neon)
+
+Prompt history now lives in a Neon-hosted Postgres database that Prisma manages for the API. Neon's
+always-free tier (500 MB storage, three branches, one compute up to 20 GB/mo) is enough for local
+development and preview deployments, while production can graduate to a paid compute size without
+changing tooling.
+
+- Create a Neon project, keep `main` for production data, and add a `dev` branch for day-to-day
+  development. Optionally create a dedicated `shadow` branch that Prisma can use when running
+  `prisma migrate dev`.
+- Copy the pooled connection string for each branch with `sslmode=require`. Store the development
+  URI in `apps/api/.env` as `DATABASE_URL`. When you need a dedicated shadow database for
+  `prisma migrate dev`, pass `--override shadow-database-url="postgres://..."` to the Prisma CLI or
+  export `PRISMA_SHADOW_DATABASE_URL` before running the command.
+- Prompt records reference Clerk directly by persisting the `clerkUserId` string on each row instead
+  of duplicating profile data in a local `User` table. Introduce a dedicated profile table later if you
+  need to store non-Clerk metadata (for example difficulty preferences or personalization flags).
+- Generate Prisma types whenever `apps/api/prisma/schema.prisma` changes with
+  `pnpm --filter @writers-block/api prisma:generate` (this command runs automatically before the API
+  package's `build` and `typecheck` scripts, but it's handy to trigger manually after editing the schema).
+- Apply migrations from `apps/api/prisma/migrations` locally and in CI using
+  `pnpm --filter @writers-block/api prisma:migrate`. The command runs against whatever branch your
+  `DATABASE_URL` targets, making it trivial to spin up preview environments via Neon branching.
+- Import the shared Prisma client from `apps/api/src/db/client.ts` inside API route handlers to reuse
+  a single connection per process. Development builds log Prisma queries so you can verify what each
+  endpoint executes.
+
+When onboarding a teammate, point them at Neon's dashboard so they can create personal branches for
+experiments. Once ready to promote schema changes, commit the updated Prisma schema and generated SQL
+so `prisma:migrate` stays deterministic across environments.
+
 ## Story prompt generator (`@writers-block/story-prompt-generator`)
 
 The story prompt generator package is now the single source of truth for curated prompt presets and AI-assisted prompt creation.
