@@ -30,21 +30,14 @@ describe('PromptGenInput schema', () => {
   it('accepts a fully populated payload', () => {
     const result = PromptGenInput.parse({
       ...baseInput,
-      creativity: 'experimental',
-      perspective: 'first',
-      audience: 'Young adult readers',
       includeHint: false,
     });
 
-    expect(result.creativity).toBe('experimental');
-    expect(result.perspective).toBe('first');
     expect(result.includeHint).toBe(false);
   });
 
   it('applies defaults when optional fields are omitted', () => {
     const result = PromptGenInput.parse(baseInput);
-    expect(result.creativity).toBe('balanced');
-    expect(result.perspective).toBe('third');
     expect(result.includeHint).toBe(true);
   });
 

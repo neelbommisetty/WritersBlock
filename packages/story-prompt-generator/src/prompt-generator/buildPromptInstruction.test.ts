@@ -25,8 +25,6 @@ const baseInput: PromptGenInputType = {
     worldType: 'Realistic',
     novelty: 'traditional',
   },
-  creativity: 'balanced',
-  perspective: 'third',
   includeHint: true,
 };
 
@@ -48,10 +46,5 @@ describe('buildPromptInstruction', () => {
   it('adapts when hints are disabled', () => {
     const instruction = buildPromptInstruction({ ...baseInput, includeHint: false });
     expect(instruction).toMatch(/respond with "None" in the hint field/i);
-  });
-
-  it('mentions target audience when provided', () => {
-    const instruction = buildPromptInstruction({ ...baseInput, audience: 'Teen readers' });
-    expect(instruction).toMatch(/aim the writing at teen readers/i);
   });
 });
