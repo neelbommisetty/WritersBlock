@@ -45,6 +45,31 @@ The API can forward prompt lifecycle events to PostHog. Configure the following 
 
 When the API key is missing the analytics helpers safely no-op.
 
+### Database (Prisma + Neon)
+
+Prompt history is persisted with Prisma to a Neon-hosted Postgres instance. Set the following variables in `.env`:
+
+- `DATABASE_URL` – Pooled Neon connection string for the branch you want to run against (append `?sslmode=require`).
+- When you need a dedicated shadow database for `prisma migrate dev`, supply it via
+  `--override shadow-database-url="postgres://..."` or set `PRISMA_SHADOW_DATABASE_URL` before running
+  the command.
+
+Useful commands:
+
+```bash
+pnpm --filter @writers-block/api prisma:generate  # Regenerate Prisma Client types
+pnpm --filter @writers-block/api prisma:migrate   # Apply checked-in migrations with migrate deploy
+```
+
+The `build` and `typecheck` scripts run `prisma:generate` automatically, so freshly cloned environments
+can type-check without extra manual steps. Re-run the command manually whenever you edit the schema to
+refresh generated types ahead of other tasks.
+
+Prompt rows store the Clerk `userId` string in the `clerkUserId` column. There is no local `User`
+table—add one later only if you need to persist metadata that Clerk does not provide.
+
+The Prisma schema lives in [`prisma/schema.prisma`](./prisma/schema.prisma) and migrations are tracked in [`prisma/migrations`](./prisma/migrations). Preview deployments can point to a temporary Neon branch, run `pnpm --filter @writers-block/api prisma:migrate`, and be ready to serve traffic without manual SQL.
+
 ## Route reference
 
 All responses are JSON. Error payloads follow the `{ "error": { "code": string, "message": string } }` shape.

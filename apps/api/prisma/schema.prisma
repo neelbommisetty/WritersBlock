@@ -1,0 +1,60 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+}
+
+enum PromptStatus {
+  BACKLOG
+  IN_PROGRESS
+  COMPLETED
+  ARCHIVED
+}
+
+enum PromptCatalog {
+  GENRE
+  PLOT_POINT
+  WORLD_SETTING
+}
+
+model PromptHistory {
+  id             String          @id @default(uuid())
+  clerkUserId    String
+  status         PromptStatus    @default(BACKLOG)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  includeHint    Boolean         @default(false)
+  isFavorite     Boolean         @default(false)
+  genreId        String
+  plotPointId    String
+  worldSettingId String
+  promptTitle    String?
+  promptBody     String?
+  promptHint     String?
+
+  components PromptComponent[]
+
+  @@index([clerkUserId, status], map: "prompt_history_clerk_user_status_idx")
+  @@index([clerkUserId, isFavorite], map: "prompt_history_clerk_user_favourite_idx")
+  @@index([genreId], map: "prompt_history_genre_idx")
+  @@index([plotPointId], map: "prompt_history_plot_point_idx")
+  @@index([worldSettingId], map: "prompt_history_world_setting_idx")
+}
+
+model PromptComponent {
+  id             String        @id @default(uuid())
+  historyId      String
+  catalog        PromptCatalog
+  catalogEntryId String
+  name           String
+  description    String
+  createdAt      DateTime      @default(now())
+
+  history PromptHistory @relation(fields: [historyId], references: [id], onDelete: Cascade)
+
+  @@unique([historyId, catalog], map: "prompt_component_catalog_unique")
+  @@index([catalog, catalogEntryId], map: "prompt_component_catalog_idx")
+}
