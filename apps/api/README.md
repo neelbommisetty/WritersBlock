@@ -54,11 +54,16 @@ Prompt history is persisted with Prisma to a Neon-hosted Postgres instance. Set 
   `--override shadow-database-url="postgres://..."` or set `PRISMA_SHADOW_DATABASE_URL` before running
   the command.
 
+On boot the API seeds the `GenrePreset`, `PlotPointPreset`, and `WorldSettingPreset` tables from the bundled fallback JSON when
+they are empty. Update those tables (and the fallback files under `src/catalog/fallback/`) together whenever catalog data
+evolves.
+
 Useful commands:
 
 ```bash
 pnpm --filter @writers-block/api prisma:generate  # Regenerate Prisma Client types
 pnpm --filter @writers-block/api prisma:migrate   # Apply checked-in migrations with migrate deploy
+pnpm --filter @writers-block/api db:seed          # Seed catalog tables from the fallback JSON files
 ```
 
 The `build` and `typecheck` scripts run `prisma:generate` automatically, so freshly cloned environments

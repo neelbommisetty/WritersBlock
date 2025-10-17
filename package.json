@@ -14,6 +14,7 @@
     "apps/*"
   ],
   "scripts": {
+    "postinstall": "pnpm --filter @writers-block/api prisma:generate",
     "build": "node --loader ts-node/esm tools/run-task.ts build",
     "dev": "node --loader ts-node/esm tools/run-task.ts dev --parallel",
     "test": "turbo run test",
@@ -53,5 +54,8 @@
     "@rollup/rollup-darwin-x64": "^4.24.2",
     "@rollup/rollup-linux-x64-gnu": "^4.24.2",
     "@rollup/rollup-linux-x64-musl": "^4.24.2"
+  },
+  "dependencies": {
+    "@prisma/client": "6.17.1"
   }
 }

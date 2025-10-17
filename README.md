@@ -42,7 +42,7 @@ with Rollup so the published artefacts ship ready-to-consume ESM and declaration
 
 ```bash
 nvm use 22
-pnpm install
+pnpm install      # postinstall hook runs Prisma generation for the API workspace
 pnpm build        # Runs cached builds for every package via Turborepo
 pnpm test         # Executes each package's Vitest suite with caching
 pnpm lint         # Runs ESLint in every workspace through Turborepo
@@ -164,6 +164,8 @@ changing tooling.
 - Import the shared Prisma client from `apps/api/src/db/client.ts` inside API route handlers to reuse
   a single connection per process. Development builds log Prisma queries so you can verify what each
   endpoint executes.
+- Seed catalog tables with the bundled fallback data by running
+  `pnpm --filter @writers-block/api db:seed` after provisioning a new database.
 
 When onboarding a teammate, point them at Neon's dashboard so they can create personal branches for
 experiments. Once ready to promote schema changes, commit the updated Prisma schema and generated SQL
@@ -171,14 +173,13 @@ so `prisma:migrate` stays deterministic across environments.
 
 ## Story prompt generator (`@writers-block/story-prompt-generator`)
 
-The story prompt generator package is now the single source of truth for curated prompt presets and AI-assisted prompt creation.
-It ships with:
+The story prompt generator package now focuses solely on the AI workflow. It exports:
 
-- Zod-validated preset catalogs for genres, plot points, and world settings.
-- The AI-backed `generatePrompt` workflow used by hosted experiences.
+- Zod schemas and TypeScript types that describe prompt catalog records.
+- The `generatePrompt` helper used by hosted experiences.
 
-Preset JSON lives alongside the package sources and is bundled into the published artefact. Access catalogs with `listGenres()`,
-`listPlotPoints()`, `listWorldSettings()`, or `getPresetCatalogs()`.
+Catalog data is persisted in the API database and seeded from fallback JSON during API startup. Retrieve presets through
+`@writers-block/api` (or the underlying Prisma models), then pass the selected records into `generatePrompt`.
 
 Refer to the [package README](./packages/story-prompt-generator/README.md) for detailed usage examples and exported types.
 
@@ -223,7 +224,7 @@ the upcoming prompt builder.
 
 ## Prompt preset schema
 
-The JSON catalogs share a lean, fully required shape so downstream consumers can rely on consistent fields:
+The database-backed catalogs share a lean, fully required shape so downstream consumers can rely on consistent fields:
 
 - **Genres** expose `id`, `name`, and `description`.
 - **Plot points** expose `id`, `plotPoint`, `premise`, `conflict`, and `novelty`.

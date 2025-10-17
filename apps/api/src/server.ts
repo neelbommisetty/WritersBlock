@@ -1,17 +1,15 @@
 import { Hono, type Context } from 'hono';
 import { clerkMiddleware, getAuth } from '@hono/clerk-auth';
+import { generatePrompt, type Genre, type PlotPoint, type WorldSetting } from '@writers-block/story-prompt-generator';
 import {
+  ensureCatalogsSeeded,
   findGenreById,
   findPlotPointById,
   findWorldSettingById,
-  generatePrompt,
   listGenres,
   listPlotPoints,
   listWorldSettings,
-  type Genre,
-  type PlotPoint,
-  type WorldSetting,
-} from '@writers-block/story-prompt-generator';
+} from './catalog/service.js';
 import { z } from 'zod';
 import { createLogger } from '@writers-block/logger';
 import { configureProviderDefaults } from './bootstrapProviders.js';
@@ -42,7 +40,7 @@ const cloneValue = <T>(value: T): T => {
 const resolveDistinctId = (c: Context): string | undefined => {
   const candidateContextKeys = ['userId', 'authUserId'];
   for (const key of candidateContextKeys) {
-    const value = c.get(key);
+    const value: unknown = c.get(key);
     if (typeof value === 'string') {
       const trimmed = value.trim();
       if (trimmed.length > 0) {
@@ -53,7 +51,7 @@ const resolveDistinctId = (c: Context): string | undefined => {
 
   const candidateHeaders = ['x-user-id', 'x-clerk-user-id', 'x-distinct-id'];
   for (const header of candidateHeaders) {
-    const value = c.req.header(header);
+    const value: unknown = c.req.header(header);
     if (typeof value === 'string') {
       const trimmed = value.trim();
       if (trimmed.length > 0) {
@@ -154,11 +152,13 @@ configureProviderDefaults();
 const clerkConfig = getClerkMiddlewareConfig();
 app.use('*', clerkMiddleware(clerkConfig));
 
-app.get('/genres', (c) => c.json({ genres: listGenres() }));
+await ensureCatalogsSeeded();
 
-app.get('/plot-points', (c) => c.json({ plotPoints: listPlotPoints() }));
+app.get('/genres', async (c) => c.json({ genres: await listGenres() }));
 
-app.get('/world-settings', (c) => c.json({ worldSettings: listWorldSettings() }));
+app.get('/plot-points', async (c) => c.json({ plotPoints: await listPlotPoints() }));
+
+app.get('/world-settings', async (c) => c.json({ worldSettings: await listWorldSettings() }));
 
 app.post('/prompt', async (c) => {
   const authCheck = ensureAuthenticated(c);
@@ -211,7 +211,7 @@ app.post('/prompt', async (c) => {
     worldSettingId,
   });
 
-  const genre = findGenreById(genreId);
+  const genre = await findGenreById(genreId);
   if (!genre) {
     logger.warn('Prompt request referenced unknown genre', { genreId });
     capturePromptEvent({
@@ -230,7 +230,7 @@ app.post('/prompt', async (c) => {
     );
   }
 
-  const plotPoint = findPlotPointById(plotPointId);
+  const plotPoint = await findPlotPointById(plotPointId);
   if (!plotPoint) {
     logger.warn('Prompt request referenced unknown plot point', { plotPointId });
     capturePromptEvent({
@@ -249,7 +249,7 @@ app.post('/prompt', async (c) => {
     );
   }
 
-  const worldSetting = findWorldSettingById(worldSettingId);
+  const worldSetting = await findWorldSettingById(worldSettingId);
   if (!worldSetting) {
     logger.warn('Prompt request referenced unknown world setting', { worldSettingId });
     capturePromptEvent({
@@ -341,10 +341,15 @@ app.get('/prompt/random', async (c) => {
   const start = Date.now();
   const distinctId = resolveDistinctId(c);
   try {
-    const genres = listGenres();
+    const [genres, plotPoints, worldSettings] = await Promise.all([
+      listGenres(),
+      listPlotPoints(),
+      listWorldSettings(),
+    ]);
+
     const genre = pickRandom(genres, 'genres');
-    const plotPoint = pickRandom(listPlotPoints(), 'plot points');
-    const worldSetting = pickRandom(listWorldSettings(), 'world settings');
+    const plotPoint = pickRandom(plotPoints, 'plot points');
+    const worldSetting = pickRandom(worldSettings, 'world settings');
 
     const prompt = await generatePrompt(
       buildPromptPayload(genre, plotPoint, worldSetting, undefined),

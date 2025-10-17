@@ -18,7 +18,7 @@ By default the app expects the API to be reachable at `http://localhost:4000`. A
 - `pnpm --filter @writers-block/web start` – serve the production build.
 - `pnpm --filter @writers-block/web lint` – run `next lint` against the app directory.
 - `pnpm --filter @writers-block/web test` – execute the Vitest suites.
-- `pnpm --filter @writers-block/web typecheck` – validate TypeScript types without emitting files.
+- `pnpm --filter @writers-block/web typecheck` – validate TypeScript types without emitting files (runs Prisma client generation first to keep database types in sync).
 
 All scripts are configured to work through Turborepo pipelines when invoked from the repository root.
 
