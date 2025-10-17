@@ -11,16 +11,6 @@ export type {
 export { generatePrompt } from './generatePrompt.js';
 export type { GeneratePromptOptions, GeneratePromptResult } from './generatePrompt.js';
 
-export {
-  findGenreById,
-  findPlotPointById,
-  findWorldSettingById,
-  getPresetCatalogs,
-  listGenres,
-  listPlotPoints,
-  listWorldSettings,
-} from './presets/index.js';
-
 export type {
   Genre,
   NoveltyType,
@@ -29,3 +19,12 @@ export type {
   WorldSetting,
 } from './presets/index.js';
 
+export {
+  GenreSchema,
+  GenresFileSchema,
+  PlotPointSchema,
+  PlotPointsFileSchema,
+  WorldSettingSchema,
+  WorldSettingsFileSchema,
+  NoveltySchema,
+} from './presets/index.js';

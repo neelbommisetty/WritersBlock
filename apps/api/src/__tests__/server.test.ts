@@ -2,27 +2,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionAuthObject } from '@clerk/backend';
 
 type StoryPromptModule = typeof import('@writers-block/story-prompt-generator');
+type CatalogServiceModule = typeof import('../catalog/service.js');
 
 type GeneratePromptArgs = Parameters<StoryPromptModule['generatePrompt']>;
 type GeneratePromptReturn = ReturnType<StoryPromptModule['generatePrompt']>;
 
-type ListGenresArgs = Parameters<StoryPromptModule['listGenres']>;
-type ListGenresReturn = ReturnType<StoryPromptModule['listGenres']>;
+type ListGenresArgs = Parameters<CatalogServiceModule['listGenres']>;
+type ListGenresReturn = ReturnType<CatalogServiceModule['listGenres']>;
 
-type ListPlotPointsArgs = Parameters<StoryPromptModule['listPlotPoints']>;
-type ListPlotPointsReturn = ReturnType<StoryPromptModule['listPlotPoints']>;
+type ListPlotPointsArgs = Parameters<CatalogServiceModule['listPlotPoints']>;
+type ListPlotPointsReturn = ReturnType<CatalogServiceModule['listPlotPoints']>;
 
-type ListWorldSettingsArgs = Parameters<StoryPromptModule['listWorldSettings']>;
-type ListWorldSettingsReturn = ReturnType<StoryPromptModule['listWorldSettings']>;
+type ListWorldSettingsArgs = Parameters<CatalogServiceModule['listWorldSettings']>;
+type ListWorldSettingsReturn = ReturnType<CatalogServiceModule['listWorldSettings']>;
 
-type FindGenreArgs = Parameters<StoryPromptModule['findGenreById']>;
-type FindGenreReturn = ReturnType<StoryPromptModule['findGenreById']>;
+type FindGenreArgs = Parameters<CatalogServiceModule['findGenreById']>;
+type FindGenreReturn = ReturnType<CatalogServiceModule['findGenreById']>;
 
-type FindPlotPointArgs = Parameters<StoryPromptModule['findPlotPointById']>;
-type FindPlotPointReturn = ReturnType<StoryPromptModule['findPlotPointById']>;
+type FindPlotPointArgs = Parameters<CatalogServiceModule['findPlotPointById']>;
+type FindPlotPointReturn = ReturnType<CatalogServiceModule['findPlotPointById']>;
 
-type FindWorldSettingArgs = Parameters<StoryPromptModule['findWorldSettingById']>;
-type FindWorldSettingReturn = ReturnType<StoryPromptModule['findWorldSettingById']>;
+type FindWorldSettingArgs = Parameters<CatalogServiceModule['findWorldSettingById']>;
+type FindWorldSettingReturn = ReturnType<CatalogServiceModule['findWorldSettingById']>;
 
 const authState = vi.hoisted(() => ({
   current: null as SessionAuthObject | null,
@@ -40,6 +41,7 @@ vi.mock('@hono/clerk-auth', () => ({
 }));
 
 const generatePromptMock = vi.fn<GeneratePromptArgs, GeneratePromptReturn>();
+const ensureCatalogsSeededMock = vi.fn<[], Promise<void>>();
 const listGenresMock = vi.fn<ListGenresArgs, ListGenresReturn>();
 const listPlotPointsMock = vi.fn<ListPlotPointsArgs, ListPlotPointsReturn>();
 const listWorldSettingsMock = vi.fn<ListWorldSettingsArgs, ListWorldSettingsReturn>();
@@ -93,6 +95,10 @@ vi.mock('../analytics/posthog.js', () => ({
 
 vi.mock('@writers-block/story-prompt-generator', (): StoryPromptModule => ({
   generatePrompt: generatePromptMock,
+}));
+
+vi.mock('../catalog/service.js', (): CatalogServiceModule => ({
+  ensureCatalogsSeeded: ensureCatalogsSeededMock,
   listGenres: listGenresMock,
   listPlotPoints: listPlotPointsMock,
   listWorldSettings: listWorldSettingsMock,
@@ -108,6 +114,7 @@ describe('api server', () => {
     vi.resetModules();
     configureProviderDefaultsMock.mockClear();
     capturePromptEventMock.mockReset();
+    ensureCatalogsSeededMock.mockReset();
 
     process.env.CLERK_SECRET_KEY = 'sk_test_123';
     process.env.CLERK_PUBLISHABLE_KEY = 'pk_test_123';
@@ -119,13 +126,22 @@ describe('api server', () => {
     const plotPoint = clone(basePlotPoint);
     const worldSetting = clone(baseWorldSetting);
 
-    listGenresMock.mockReturnValue([clone(baseGenre)]);
-    listPlotPointsMock.mockReturnValue([clone(basePlotPoint)]);
-    listWorldSettingsMock.mockReturnValue([clone(baseWorldSetting)]);
+    ensureCatalogsSeededMock.mockResolvedValue();
 
-    findGenreByIdMock.mockImplementation((id) => (id === genre.id ? clone(genre) : undefined));
-    findPlotPointByIdMock.mockImplementation((id) => (id === plotPoint.id ? clone(plotPoint) : undefined));
-    findWorldSettingByIdMock.mockImplementation((id) => (id === worldSetting.id ? clone(worldSetting) : undefined));
+    listGenresMock.mockResolvedValue([clone(baseGenre)]);
+    listPlotPointsMock.mockResolvedValue([clone(basePlotPoint)]);
+    listWorldSettingsMock.mockResolvedValue([clone(baseWorldSetting)]);
+
+    findGenreByIdMock.mockImplementation((id) =>
+      Promise.resolve(id === genre.id ? clone(genre) : undefined),
+    );
+    findPlotPointByIdMock.mockImplementation((id) =>
+      Promise.resolve(id === plotPoint.id ? clone(plotPoint) : undefined),
+    );
+    findWorldSettingByIdMock.mockImplementation((id) =>
+      Promise.resolve(id === worldSetting.id ? clone(worldSetting) : undefined),
+    );
+
 
     generatePromptMock.mockResolvedValue({
       title: 'Shadows of the Canopy',
@@ -143,6 +159,7 @@ describe('api server', () => {
     findPlotPointByIdMock.mockReset();
     findWorldSettingByIdMock.mockReset();
     capturePromptEventMock.mockReset();
+    ensureCatalogsSeededMock.mockReset();
 
     delete process.env.CLERK_SECRET_KEY;
     delete process.env.CLERK_PUBLISHABLE_KEY;
@@ -153,6 +170,8 @@ describe('api server', () => {
   it('reports api health without requiring authentication', async () => {
     authState.current = null;
     const { app } = await loadApp();
+
+    expect(ensureCatalogsSeededMock).toHaveBeenCalledTimes(1);
 
     const response = await app.request('/');
 
@@ -342,7 +361,7 @@ describe('api server', () => {
   it('returns 400 when lookups fail', async () => {
     const { app } = await loadApp();
 
-    findGenreByIdMock.mockReturnValueOnce(undefined);
+    findGenreByIdMock.mockResolvedValueOnce(undefined);
     const missingGenreResponse = await app.request('/prompt', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -360,7 +379,7 @@ describe('api server', () => {
       },
     });
 
-    findPlotPointByIdMock.mockReturnValueOnce(undefined);
+    findPlotPointByIdMock.mockResolvedValueOnce(undefined);
     const plotPointResponse = await app.request('/prompt', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -378,7 +397,7 @@ describe('api server', () => {
       },
     });
 
-    findWorldSettingByIdMock.mockReturnValueOnce(undefined);
+    findWorldSettingByIdMock.mockResolvedValueOnce(undefined);
     const worldSettingResponse = await app.request('/prompt', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -491,7 +510,7 @@ describe('api server', () => {
   it('returns 500 when random sampling fails', async () => {
     const { app } = await loadApp();
 
-    listGenresMock.mockReturnValueOnce([]);
+    listGenresMock.mockResolvedValueOnce([]);
     const response = await app.request('/prompt/random');
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({

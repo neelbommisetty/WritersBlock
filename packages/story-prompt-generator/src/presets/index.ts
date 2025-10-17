@@ -15,13 +15,3 @@ export {
   WorldSettingSchema,
   WorldSettingsFileSchema,
 } from './schema.js';
-
-export {
-  findGenreById,
-  findPlotPointById,
-  findWorldSettingById,
-  getPresetCatalogs,
-  listGenres,
-  listPlotPoints,
-  listWorldSettings,
-} from './catalogs.js';

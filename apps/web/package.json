@@ -13,6 +13,7 @@
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
+    "pretypecheck": "pnpm --filter @writers-block/api prisma:generate",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

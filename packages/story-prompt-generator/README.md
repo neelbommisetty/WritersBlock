@@ -3,7 +3,7 @@
 Unified story prompt generation utilities for WritersBlock. The package owns:
 
 - The AI-backed `generatePrompt` workflow used by hosted prompt generation.
-- The curated preset catalogs (genres, plot points, world settings).
+- Zod schemas and TypeScript types for genres, plot points, and world settings.
 
 Everything needed to build AI-backed prompts and manage curated presets now lives in a single dependency.
 
@@ -70,19 +70,8 @@ console.log(result.title);
 
 Preset data ships with the package and is accessible at runtime. Each accessor returns cloned objects so callers can safely mutate the results without affecting subsequent reads.
 
-```ts
-import {
-  listGenres,
-  listPlotPoints,
-  listWorldSettings,
-  getPresetCatalogs,
-  findGenreById,
-} from '@writers-block/story-prompt-generator';
-
-const genres = listGenres();
-const preset = findGenreById('fantasy');
-const allCatalogs = getPresetCatalogs();
-```
+Catalog data now lives in the API database. Use the API endpoints or Prisma models to
+retrieve presets, then pass the selected objects into `generatePrompt`.
 
 All catalog data is validated with Zod during module initialisation. Invalid JSON throws on import, preventing partial builds.
 

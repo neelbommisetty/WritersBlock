@@ -20,6 +20,36 @@ enum PromptCatalog {
   WORLD_SETTING
 }
 
+model GenrePreset {
+  id          String   @id
+  name        String
+  description String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model PlotPointPreset {
+  id        String   @id
+  plotPoint String
+  premise   String
+  conflict  String
+  novelty   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model WorldSettingPreset {
+  id          String   @id
+  name        String
+  description String
+  worldTime   String
+  scale       String
+  worldType   String
+  novelty     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 model PromptHistory {
   id             String          @id @default(uuid())
   clerkUserId    String
