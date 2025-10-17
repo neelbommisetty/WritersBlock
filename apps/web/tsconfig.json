@@ -33,9 +33,7 @@
       "@writers-block/api/src/*": ["../../apps/api/src/*"],
       "@writers-block/ai-core": ["../../libs/ai-core/src/index.ts"],
       "@writers-block/ai-providers": ["../../libs/ai-providers/src/index.ts"],
-      "@writers-block/logger": ["../../libs/logger/src/index.ts"],
-      "@/convex/*": ["./convex/*"],
-      "convex/_generated/*": ["./convex/_generated/*"]
+      "@writers-block/logger": ["../../libs/logger/src/index.ts"]
     },
     "plugins": [
       {
