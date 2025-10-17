@@ -247,8 +247,6 @@ describe('api server', () => {
         genreId: baseGenre.id,
         plotPointId: basePlotPoint.id,
         worldSettingId: baseWorldSetting.id,
-        creativity: 'balanced',
-        perspective: 'third',
         includeHint: true,
       }),
     });
@@ -269,8 +267,6 @@ describe('api server', () => {
     expect(generateInput.genre).toEqual(baseGenre);
     expect(generateInput.plotPoint).toEqual(basePlotPoint);
     expect(generateInput.setting).toEqual(baseWorldSetting);
-    expect(generateInput.creativity).toBe('balanced');
-    expect(generateInput.perspective).toBe('third');
     expect(generateInput.includeHint).toBe(true);
 
     expect(payload.prompt).toEqual({

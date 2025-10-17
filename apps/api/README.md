@@ -107,13 +107,11 @@ Request body:
   "genreId": "fantasy.epic",
   "plotPointId": "plot.call-to-adventure",
   "worldSettingId": "setting.mystic-forest",
-  "creativity": "balanced",
-  "perspective": "third",
-  "audience": "Young adult readers",
-  "includeHint": true,
-  "temperature": 0.8
+  "includeHint": true
 }
 ```
+
+Omit `includeHint` to default back to hint generation.
 
 If any ids fail validation the route responds with `400` and an error message describing the missing entry. A successful response looks like:
 

@@ -7,7 +7,6 @@ import { PromptGenInput, PromptGenOutput, type PromptGenInputType } from './prom
 
 export interface GeneratePromptOptions {
   readonly providerOverride?: ModelKey;
-  readonly temperature?: number;
   readonly signal?: AbortSignal;
 }
 
@@ -43,18 +42,11 @@ export const generatePrompt = async (
     modelName: model.name,
     providerOverride: options.providerOverride ?? null,
   });
-  const temperature =
-    typeof options.temperature === 'number'
-      ? options.temperature
-      : typeof payload.temperature === 'number'
-        ? payload.temperature
-        : undefined;
 
-  const callParams: CallJsonParams<typeof PromptGenOutput> & { temperature?: number } = {
+  const callParams: CallJsonParams<typeof PromptGenOutput> = {
     prompt: instruction,
     schema: PromptGenOutput,
     ...(options.signal ? { signal: options.signal } : {}),
-    ...(typeof temperature === 'number' ? { temperature } : {}),
   };
 
   try {

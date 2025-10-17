@@ -33,11 +33,7 @@ export const PromptGenInput = z
     genre: GenreSchema,
     plotPoint: PlotPointSchema,
     setting: WorldSettingSchema,
-    creativity: z.enum(['grounded', 'balanced', 'experimental']).default('balanced'),
-    perspective: z.enum(['first', 'second', 'third']).default('third'),
-    audience: z.string().min(3).max(140).optional(),
     includeHint: z.boolean().default(true),
-    temperature: z.number().min(0).max(2).optional(),
   })
   .strict();
 

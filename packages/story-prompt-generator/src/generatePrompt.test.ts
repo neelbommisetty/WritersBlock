@@ -56,13 +56,11 @@ describe('generatePrompt', () => {
     const { generatePrompt } = await import('./generatePrompt');
     const result = await generatePrompt(validInput, {
       providerOverride: 'anthropic.test',
-      temperature: 1.1,
     });
 
     expect(mockGetModelFor).toHaveBeenCalledWith('promptGen', 'anthropic.test');
     expect(mockCallJson).toHaveBeenCalledTimes(1);
     expect(mockCallJson.mock.calls[0]?.[1]).toMatchObject({
-      temperature: 1.1,
       schema: expect.any(Object),
     });
     expect(result).toEqual({
@@ -72,7 +70,7 @@ describe('generatePrompt', () => {
     });
   });
 
-  it('falls back to input temperature and passes signal', async () => {
+  it('passes abort signal through to callJson', async () => {
     const abort = new AbortController();
     mockCallJson.mockResolvedValue({
       title: 'Fallback Title',
@@ -81,10 +79,10 @@ describe('generatePrompt', () => {
     });
 
     const { generatePrompt } = await import('./generatePrompt');
-    await generatePrompt({ ...validInput, temperature: 0.6 }, { signal: abort.signal });
+    await generatePrompt(validInput, { signal: abort.signal });
 
     const callArgs = mockCallJson.mock.calls[0]?.[1];
-    expect(callArgs).toMatchObject({ temperature: 0.6, signal: abort.signal });
+    expect(callArgs).toMatchObject({ signal: abort.signal });
   });
 
   it('rejects invalid payloads', async () => {

@@ -44,6 +44,7 @@ const payload: PromptGenInputType = {
     worldType: 'Realistic',
     novelty: 'traditional',
   },
+  includeHint: true,
 };
 
 // Optional local validation before calling the AI router
@@ -51,8 +52,9 @@ const validated = PromptGenInput.parse(payload);
 
 const result = await generatePrompt(validated, {
   providerOverride: 'openai.gpt-4o-mini',
-  temperature: 0.8,
 });
+
+// Omitting includeHint in the payload falls back to true.
 
 // Opt into premium tiers by swapping in keys such as 'openai.gpt-5-pro'
 // or 'anthropic.claude-4-sonnet-latest'.

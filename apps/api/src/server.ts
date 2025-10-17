@@ -22,19 +22,10 @@ const PromptRequestSchema = z.object({
   genreId: z.string().min(1, 'genreId is required'),
   plotPointId: z.string().min(1, 'plotPointId is required'),
   worldSettingId: z.string().min(1, 'worldSettingId is required'),
-  creativity: z.enum(['grounded', 'balanced', 'experimental']).optional(),
-  perspective: z.enum(['first', 'second', 'third']).optional(),
-  audience: z.string().trim().min(3).max(140).optional(),
   includeHint: z.boolean().optional(),
-  temperature: z.number().min(0).max(2).optional(),
 });
 
 type PromptRequest = z.infer<typeof PromptRequestSchema>;
-
-type PromptOptions = Pick<
-  PromptRequest,
-  'creativity' | 'perspective' | 'audience' | 'includeHint' | 'temperature'
->;
 
 const structuredCloneFn: (<T>(value: T) => T) | undefined = (
   globalThis as { structuredClone?: <T>(value: T) => T }
@@ -101,12 +92,12 @@ const buildPromptPayload = (
   genre: Genre,
   plotPoint: PlotPoint,
   setting: WorldSetting,
-  options: PromptOptions,
+  includeHint: boolean | undefined,
 ) => ({
   genre: buildPromptGenre(genre),
   plotPoint: cloneValue(plotPoint),
   setting: cloneValue(setting),
-  ...options,
+  ...(typeof includeHint === 'boolean' ? { includeHint } : {}),
 });
 
 const formatErrorResponse = (code: string, message: string) => ({
@@ -212,7 +203,7 @@ app.post('/prompt', async (c) => {
     return c.json(formatErrorResponse('INVALID_REQUEST', message), 400);
   }
 
-  const { genreId, plotPointId, worldSettingId, ...options } = validation.data;
+  const { genreId, plotPointId, worldSettingId, includeHint } = validation.data;
 
   logger.debug('Processing prompt request', {
     genreId,
@@ -282,7 +273,7 @@ app.post('/prompt', async (c) => {
 
   try {
     const prompt = await generatePrompt(
-      buildPromptPayload(genre, plotPoint, worldSetting, options),
+      buildPromptPayload(genre, plotPoint, worldSetting, includeHint),
     );
 
     logger.info('Generated prompt for request', {
@@ -355,7 +346,9 @@ app.get('/prompt/random', async (c) => {
     const plotPoint = pickRandom(listPlotPoints(), 'plot points');
     const worldSetting = pickRandom(listWorldSettings(), 'world settings');
 
-    const prompt = await generatePrompt(buildPromptPayload(genre, plotPoint, worldSetting, {}));
+    const prompt = await generatePrompt(
+      buildPromptPayload(genre, plotPoint, worldSetting, undefined),
+    );
 
     logger.info('Generated random prompt', {
       genreId: genre.id,
