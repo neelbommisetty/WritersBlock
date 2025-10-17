@@ -8,13 +8,12 @@
     "node": ">=22.0.0 <23"
   },
   "scripts": {
-    "prebuild": "pnpm run prisma:generate",
+    "workspace:prisma": "pnpm run prisma:generate",
     "build": "tsc -p tsconfig.build.json && node ./scripts/copy-fallback.mjs",
     "dev": "node --loader ts-node/esm src/index.ts",
     "lint": "eslint \"src/**/*.ts\" --max-warnings=0",
     "test": "vitest run --config vitest.config.ts",
     "test:watch": "vitest --config vitest.config.ts --watch",
-    "pretypecheck": "pnpm run prisma:generate",
     "typecheck": "tsc --noEmit -p tsconfig.build.json",
     "prisma:generate": "prisma generate --schema prisma/schema.prisma",
     "prisma:migrate": "prisma migrate deploy --schema prisma/schema.prisma",
