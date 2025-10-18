@@ -69,6 +69,7 @@ Follow these steps to get every service running on a fresh clone:
 4. **Start the API** – in one terminal run `pnpm dev --filter @writers-block/api`. The Hono server listens on [http://localhost:4000](http://localhost:4000) by default and exposes healthful catalog routes such as `/genres`.
 5. **Start the web app** – in another terminal run `pnpm dev --filter @writers-block/web`. Next.js serves the UI on [http://localhost:3000](http://localhost:3000) and proxies API calls to the 4000 port through `NEXT_PUBLIC_API_BASE_URL`.
 6. **Verify connectivity** – visit the web app or curl the API (`curl http://localhost:4000/genres`) to confirm the proxy is reaching the backend. Adjust `PORT` or `NEXT_PUBLIC_API_BASE_URL` only if you need to customise the topology.
+7. **Review prompt history** – once you generate a few ideas, open [http://localhost:3000/prompt-history](http://localhost:3000/prompt-history) to favourite prompts, track progress, and filter by catalog.
 
 ### Logging defaults
 
@@ -203,8 +204,10 @@ Set `PORT` to override the default `4000` listener when running locally. The ser
 - `GET /genres` – returns `{ "genres": Genre[] }` using the preset accessor.
 - `GET /plot-points` – returns `{ "plotPoints": PlotPoint[] }`.
 - `GET /world-settings` – returns `{ "worldSettings": WorldSetting[] }`.
-- `POST /prompt` – accepts JSON `{ genreId, plotPointId, worldSettingId }` with optional `includeHint`. The endpoint validates each id, returning `400` errors with `{ error: { code, message } }` when lookups fail, and responds with `{ prompt, genre, plotPoint, worldSetting }` on success.
-- `GET /prompt/random` – samples a random genre, plot point, and world setting before delegating to `generatePrompt`, returning the same payload shape as the deterministic route.
+- `POST /prompt` – accepts JSON `{ genreId, plotPointId, worldSettingId }` with optional `includeHint`. The endpoint validates each id, returning `400` errors with `{ error: { code, message } }` when lookups fail, and responds with `{ prompt, genre, plotPoint, worldSetting, history }` on success. The `history` payload captures the persisted prompt record tied to the Clerk user.
+- `GET /prompt/random` – samples a random genre, plot point, and world setting before delegating to `generatePrompt`, returning the same payload shape (including `history`) as the deterministic route.
+- `GET /prompt/history` – lists prompt history for the authenticated user. Supply `status`, `favorite`, `genreId`, `plotPointId`, or `worldSettingId` query parameters to filter, and add `group=collection` to receive grouped results (`favorites`, `inProgress`, `completed`, `backlog`, `archived`).
+- `PATCH /prompt/history/:historyId` – updates the `status` and/or `isFavorite` flags for a specific prompt history record owned by the authenticated user.
 
 Refer to [`apps/api/README.md`](./apps/api/README.md) for expanded examples or response payload samples as the service grows.
 
@@ -224,6 +227,17 @@ pnpm build --filter @writers-block/web      # Create the production build
 Copy [`apps/web/.env.local.example`](./apps/web/.env.local.example) to `.env.local` and adjust `NEXT_PUBLIC_API_BASE_URL` if the
 API is not running on `http://localhost:4000`. The app shell currently ships with a placeholder dashboard and TODO markers for
 the upcoming prompt builder.
+
+### Prompt history dashboard
+
+Visit `/prompt-history` in the web app to review saved prompts. The page lets writers:
+
+- Toggle favourites with a single click.
+- Move prompts between `Backlog`, `In progress`, `Completed`, and `Archived` states.
+- Switch between a flat list and grouped collections (Favorites, In progress, Completed, Backlog, Archived).
+- Filter prompts by catalog (`genre`, `plot point`, `world setting`) or favourite status to focus on the next writing session.
+
+All interactions forward to the API endpoints above so progress stays in sync across devices and future clients.
 
 
 ## Prompt preset schema

@@ -58,7 +58,7 @@ export const generatePrompt = async (
       plotPoint: plotPointKey,
       worldSetting: worldSettingKey,
       durationMs: Date.now() - start,
-      includeHint: payload.includeHint ?? false,
+      includeHint: payload.includeHint ?? true,
     });
 
     return {

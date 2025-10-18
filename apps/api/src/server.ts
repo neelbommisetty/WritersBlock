@@ -15,15 +15,35 @@ import { createLogger } from '@writers-block/logger';
 import { configureProviderDefaults } from './bootstrapProviders.js';
 import { capturePromptEvent } from './analytics/posthog.js';
 import { getClerkMiddlewareConfig } from './auth.js';
+import {
+  createPromptHistory,
+  groupPromptHistory,
+  listPromptHistory,
+  updatePromptHistory,
+} from './history/service.js';
+import {
+  PROMPT_STATUS_VALUES,
+  type PromptHistoryFilterOptions,
+  type PromptHistoryGroupedResponse,
+  type PromptHistoryListResponse,
+  type PromptHistoryUpdatePayload,
+  type PromptStatusValue,
+  isPromptStatusValue,
+} from './history/types.js';
+import { PromptRequestSchema } from './prompt/contract.js';
+import type { PromptRequestBody } from './prompt/contract.js';
 
-const PromptRequestSchema = z.object({
-  genreId: z.string().min(1, 'genreId is required'),
-  plotPointId: z.string().min(1, 'plotPointId is required'),
-  worldSettingId: z.string().min(1, 'worldSettingId is required'),
-  includeHint: z.boolean().optional(),
-});
+const UpdatePromptHistorySchema = z
+  .object({
+    status: z.enum(['BACKLOG', 'IN_PROGRESS', 'COMPLETED', 'ARCHIVED']).optional(),
+    isFavorite: z.boolean().optional(),
+  })
+  .refine(
+    (value) => value.status !== undefined || value.isFavorite !== undefined,
+    'At least one field must be provided.',
+  );
 
-type PromptRequest = z.infer<typeof PromptRequestSchema>;
+type UpdatePromptHistoryRequest = z.infer<typeof UpdatePromptHistorySchema>;
 
 const structuredCloneFn: (<T>(value: T) => T) | undefined = (
   globalThis as { structuredClone?: <T>(value: T) => T }
@@ -101,6 +121,102 @@ const buildPromptPayload = (
 const formatErrorResponse = (code: string, message: string) => ({
   error: { code, message },
 });
+
+const parseOptionalBoolean = (
+  value: string | null,
+  label: string,
+): { success: true; value: boolean | undefined } | { success: false; message: string } => {
+  if (value === null) {
+    return { success: true, value: undefined };
+  }
+
+  const normalised = value.trim().toLowerCase();
+
+  if (['true', '1', 'yes', 'y'].includes(normalised)) {
+    return { success: true, value: true };
+  }
+
+  if (['false', '0', 'no', 'n'].includes(normalised)) {
+    return { success: true, value: false };
+  }
+
+  return {
+    success: false,
+    message: `${label} must be a boolean (true/false).`,
+  };
+};
+
+const parseStatuses = (
+  rawValues: readonly string[],
+): { success: true; value: PromptStatusValue[] } | { success: false; message: string } => {
+  if (rawValues.length === 0) {
+    return { success: true, value: [] };
+  }
+
+  const flattened = rawValues.flatMap((value) => value.split(','));
+  const normalised = flattened
+    .map((value) => value.trim())
+    .filter((value): value is string => value.length > 0)
+    .map((value) => value.toUpperCase());
+
+  if (normalised.length === 0) {
+    return { success: true, value: [] };
+  }
+
+  const invalid = normalised.filter((value) => !isPromptStatusValue(value));
+
+  if (invalid.length > 0) {
+    const uniqueInvalid = Array.from(new Set(invalid));
+    const suffix = uniqueInvalid.length > 1 ? 'values' : 'value';
+    return {
+      success: false,
+      message: `Unsupported status ${suffix}: ${uniqueInvalid.join(', ')}. Allowed values: ${PROMPT_STATUS_VALUES.join(', ')}.`,
+    };
+  }
+
+  return {
+    success: true,
+    value: normalised as PromptStatusValue[],
+  };
+};
+
+const parseHistoryQuery = (
+  url: URL,
+): { success: true; filters: PromptHistoryFilterOptions; grouped: boolean } | { success: false; message: string } => {
+  const statusParam = parseStatuses(url.searchParams.getAll('status'));
+  if (!statusParam.success) {
+    return statusParam;
+  }
+
+  const favoriteParam = parseOptionalBoolean(url.searchParams.get('favorite'), 'favorite');
+  if (!favoriteParam.success) {
+    return favoriteParam;
+  }
+
+  const genreId = url.searchParams.get('genreId');
+  const plotPointId = url.searchParams.get('plotPointId');
+  const worldSettingId = url.searchParams.get('worldSettingId');
+
+  const trimmedGenreId = genreId?.trim();
+  const trimmedPlotPointId = plotPointId?.trim();
+  const trimmedWorldSettingId = worldSettingId?.trim();
+
+  const filters: PromptHistoryFilterOptions = {
+    ...(statusParam.value.length > 0 ? { statuses: statusParam.value } : {}),
+    ...(favoriteParam.value !== undefined ? { favorite: favoriteParam.value } : {}),
+    ...(trimmedGenreId ? { genreId: trimmedGenreId } : {}),
+    ...(trimmedPlotPointId ? { plotPointId: trimmedPlotPointId } : {}),
+    ...(trimmedWorldSettingId ? { worldSettingId: trimmedWorldSettingId } : {}),
+  };
+
+  const grouped = url.searchParams.get('group') === 'collection';
+
+  return {
+    success: true,
+    filters,
+    grouped,
+  };
+};
 
 type AuthCheckResult =
   | { response: Response }
@@ -204,6 +320,7 @@ app.post('/prompt', async (c) => {
   }
 
   const { genreId, plotPointId, worldSettingId, includeHint } = validation.data;
+  const includeHintFlag = includeHint ?? true;
 
   logger.debug('Processing prompt request', {
     genreId,
@@ -272,14 +389,57 @@ app.post('/prompt', async (c) => {
   }
 
   try {
-    const prompt = await generatePrompt(
-      buildPromptPayload(genre, plotPoint, worldSetting, includeHint),
+    const promptResult = await generatePrompt(
+      buildPromptPayload(genre, plotPoint, worldSetting, includeHintFlag),
     );
+
+    let historyEntry;
+
+    try {
+      historyEntry = await createPromptHistory({
+        userId: authCheck.userId,
+        genre,
+        plotPoint,
+        worldSetting,
+        prompt: promptResult,
+        includeHint: includeHintFlag,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Unknown error while storing prompt history.';
+      logger.error('Failed to persist prompt history entry', {
+        genreId,
+        plotPointId,
+        worldSettingId,
+        error: message,
+      });
+      capturePromptEvent({
+        event: 'prompt.history_persist_failed',
+        distinctId,
+        properties: {
+          route: '/prompt',
+          method: 'POST',
+          genreId,
+          plotPointId,
+          worldSettingId,
+          errorCode: 'PROMPT_HISTORY_PERSIST_FAILED',
+          error: message,
+        },
+      });
+      return c.json(
+        formatErrorResponse(
+          'PROMPT_HISTORY_PERSIST_FAILED',
+          'Unable to store prompt history for this request.',
+        ),
+        500,
+      );
+    }
 
     logger.info('Generated prompt for request', {
       genreId,
       plotPointId,
       worldSettingId,
+      historyId: historyEntry.id,
       durationMs: Date.now() - start,
     });
 
@@ -292,16 +452,18 @@ app.post('/prompt', async (c) => {
         genreId,
         plotPointId,
         worldSettingId,
+        historyId: historyEntry.id,
         durationMs: Date.now() - start,
         generationType: 'custom',
       },
     });
 
     return c.json({
-      prompt,
+      prompt: promptResult,
       genre: buildResponseGenre(genre),
       plotPoint: cloneValue(plotPoint),
       worldSetting: cloneValue(worldSetting),
+      history: historyEntry,
     });
   } catch (error) {
     const message =
@@ -351,14 +513,57 @@ app.get('/prompt/random', async (c) => {
     const plotPoint = pickRandom(plotPoints, 'plot points');
     const worldSetting = pickRandom(worldSettings, 'world settings');
 
-    const prompt = await generatePrompt(
-      buildPromptPayload(genre, plotPoint, worldSetting, undefined),
+    const promptResult = await generatePrompt(
+      buildPromptPayload(genre, plotPoint, worldSetting, true),
     );
+
+    let historyEntry;
+
+    try {
+      historyEntry = await createPromptHistory({
+        userId: authCheck.userId,
+        genre,
+        plotPoint,
+        worldSetting,
+        prompt: promptResult,
+        includeHint: true,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Unknown error while storing prompt history.';
+      logger.error('Failed to persist prompt history entry for random prompt', {
+        genreId: genre.id,
+        plotPointId: plotPoint.id,
+        worldSettingId: worldSetting.id,
+        error: message,
+      });
+      capturePromptEvent({
+        event: 'prompt.history_persist_failed',
+        distinctId,
+        properties: {
+          route: '/prompt/random',
+          method: 'GET',
+          genreId: genre.id,
+          plotPointId: plotPoint.id,
+          worldSettingId: worldSetting.id,
+          errorCode: 'PROMPT_HISTORY_PERSIST_FAILED',
+          error: message,
+        },
+      });
+      return c.json(
+        formatErrorResponse(
+          'PROMPT_HISTORY_PERSIST_FAILED',
+          'Unable to store prompt history for this request.',
+        ),
+        500,
+      );
+    }
 
     logger.info('Generated random prompt', {
       genreId: genre.id,
       plotPointId: plotPoint.id,
       worldSettingId: worldSetting.id,
+      historyId: historyEntry.id,
       durationMs: Date.now() - start,
     });
 
@@ -371,16 +576,18 @@ app.get('/prompt/random', async (c) => {
         genreId: genre.id,
         plotPointId: plotPoint.id,
         worldSettingId: worldSetting.id,
+        historyId: historyEntry.id,
         durationMs: Date.now() - start,
         generationType: 'random',
       },
     });
 
     return c.json({
-      prompt,
+      prompt: promptResult,
       genre: buildResponseGenre(genre),
       plotPoint: cloneValue(plotPoint),
       worldSetting: cloneValue(worldSetting),
+      history: historyEntry,
     });
   } catch (error) {
     const message =
@@ -405,11 +612,197 @@ app.get('/prompt/random', async (c) => {
   }
 });
 
+app.get('/prompt/history', async (c) => {
+  const authCheck = ensureAuthenticated(c);
+  if ('response' in authCheck) {
+    return authCheck.response;
+  }
+
+  const start = Date.now();
+  const distinctId = resolveDistinctId(c);
+  const route = '/prompt/history';
+  const method = 'GET';
+
+  const url = new URL(c.req.url, 'http://localhost');
+  const parsed = parseHistoryQuery(url);
+
+  if (!parsed.success) {
+    logger.warn('Prompt history query failed validation', { reason: parsed.message });
+    capturePromptEvent({
+      event: 'prompt.history_query_invalid',
+      distinctId,
+      properties: {
+        route,
+        method,
+        durationMs: Date.now() - start,
+        errorCode: 'INVALID_QUERY',
+        reason: parsed.message,
+      },
+    });
+    return c.json(formatErrorResponse('INVALID_QUERY', parsed.message), 400);
+  }
+
+  let entries: PromptHistoryListResponse['prompts'] = [];
+
+  try {
+    entries = await listPromptHistory({
+      userId: authCheck.userId,
+      filters: parsed.filters,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : 'Unknown error while retrieving prompt history.';
+    logger.error('Failed to retrieve prompt history', { error: message });
+    capturePromptEvent({
+      event: 'prompt.history_query_failed',
+      distinctId,
+      properties: {
+        route,
+        method,
+        durationMs: Date.now() - start,
+        errorCode: 'PROMPT_HISTORY_QUERY_FAILED',
+        error: message,
+        filters: parsed.filters,
+        grouped: parsed.grouped,
+      },
+    });
+    return c.json(formatErrorResponse('PROMPT_HISTORY_QUERY_FAILED', message), 500);
+  }
+
+  const baseProperties = {
+    route,
+    method,
+    durationMs: Date.now() - start,
+    total: entries.length,
+    grouped: parsed.grouped,
+    filters: parsed.filters,
+  };
+
+  if (parsed.grouped) {
+    const groups = groupPromptHistory(entries);
+    const response: PromptHistoryGroupedResponse = {
+      total: entries.length,
+      groups,
+    };
+    capturePromptEvent({
+      event: 'prompt.history_listed',
+      distinctId,
+      properties: {
+        ...baseProperties,
+        responseKind: 'grouped',
+      },
+    });
+    return c.json(response);
+  }
+
+  const response: PromptHistoryListResponse = {
+    total: entries.length,
+    prompts: entries,
+  };
+
+  capturePromptEvent({
+    event: 'prompt.history_listed',
+    distinctId,
+    properties: {
+      ...baseProperties,
+      responseKind: 'list',
+    },
+  });
+
+  return c.json(response);
+});
+
+app.patch('/prompt/history/:historyId', async (c) => {
+  const authCheck = ensureAuthenticated(c);
+  if ('response' in authCheck) {
+    return authCheck.response;
+  }
+
+  const historyId = c.req.param('historyId') ?? '';
+  const trimmedHistoryId = historyId.trim();
+
+  if (trimmedHistoryId.length === 0) {
+    return c.json(
+      formatErrorResponse('INVALID_HISTORY_ID', 'historyId parameter is required.'),
+      400,
+    );
+  }
+
+  let payload: unknown;
+
+  try {
+    payload = await c.req.json();
+  } catch {
+    return c.json(formatErrorResponse('INVALID_JSON', 'Request body must be valid JSON.'), 400);
+  }
+
+  const validation = UpdatePromptHistorySchema.safeParse(payload);
+  if (!validation.success) {
+    const message = validation.error.issues[0]?.message ?? 'Invalid request payload.';
+    return c.json(formatErrorResponse('INVALID_REQUEST', message), 400);
+  }
+
+  const updates: PromptHistoryUpdatePayload = validation.data;
+
+  let updated;
+
+  try {
+    updated = await updatePromptHistory({
+      userId: authCheck.userId,
+      historyId: trimmedHistoryId,
+      updates,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : 'Unknown error while updating prompt history.';
+    logger.error('Failed to update prompt history entry', { historyId: trimmedHistoryId, error: message });
+    return c.json(formatErrorResponse('PROMPT_HISTORY_UPDATE_FAILED', message), 500);
+  }
+
+  if (!updated) {
+    return c.json(
+      formatErrorResponse('PROMPT_HISTORY_NOT_FOUND', 'Prompt history entry was not found.'),
+      404,
+    );
+  }
+
+  logger.info('Updated prompt history entry', {
+    historyId: trimmedHistoryId,
+    ...(updates.status ? { status: updates.status } : {}),
+    ...(updates.isFavorite !== undefined ? { isFavorite: updates.isFavorite } : {}),
+  });
+
+  capturePromptEvent({
+    event: 'prompt.history_updated',
+    distinctId: resolveDistinctId(c),
+    properties: {
+      route: `/prompt/history/${trimmedHistoryId}`,
+      method: 'PATCH',
+      historyId: trimmedHistoryId,
+      ...(updates.status ? { status: updates.status } : {}),
+      ...(updates.isFavorite !== undefined ? { isFavorite: updates.isFavorite } : {}),
+    },
+  });
+
+  return c.json({ prompt: updated });
+});
+
 export const config = {
   runtime: 'nodejs',
 } as const;
 
 export type App = typeof app;
-export type PromptRequestBody = PromptRequest;
+export type { PromptRequestBody } from './prompt/contract.js';
+
+export {
+  PROMPT_STATUS_VALUES,
+  type PromptHistoryEntry,
+  type PromptHistoryGroupedResponse,
+  type PromptHistoryGroups,
+  type PromptHistoryGroupKey,
+  type PromptHistoryListResponse,
+  type PromptHistoryUpdatePayload,
+  type PromptStatusValue,
+} from './history/types.js';
 
 export default app;

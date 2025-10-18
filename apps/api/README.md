@@ -147,10 +147,93 @@ If any ids fail validation the route responds with `400` and an error message de
     "scale": "Regional",
     "worldType": "Mythic Realm",
     "novelty": "traditional"
+  },
+  "history": {
+    "id": "history_123",
+    "status": "BACKLOG",
+    "isFavorite": false,
+    "includeHint": true,
+    "createdAt": "2024-01-01T00:00:00.000Z",
+    "updatedAt": "2024-01-01T00:00:00.000Z",
+    "prompt": {
+      "title": "Shadows of the Canopy",
+      "body": "Write about a young mage charting the glowing forest.",
+      "hint": "Lean into sensory details that highlight the mystery."
+    },
+    "genre": {
+      "id": "fantasy.epic",
+      "name": "Epic Fantasy",
+      "description": "Sweeping quests and ancient prophecies."
+    },
+    "plotPoint": {
+      "id": "plot.call-to-adventure",
+      "name": "Call to Adventure",
+      "premise": "A hero is summoned to leave their village.",
+      "conflict": "The path forward is full of unknown perils."
+    },
+    "worldSetting": {
+      "id": "setting.mystic-forest",
+      "name": "Mystic Forest",
+      "description": "An ancient forest humming with arcane energy.",
+      "worldTime": "Dusk",
+      "scale": "Regional",
+      "worldType": "Mythic Realm"
+    }
   }
 }
 ```
 
+Every successful response persists a prompt history record tied to the Clerk `userId`. Use the history endpoints below to
+surface those records in UIs.
+
 ### `GET /prompt/random`
 
-Samples a random genre, plot point, and world setting before calling `generatePrompt`. The response structure matches `POST /prompt`.
+Samples a random genre, plot point, and world setting before calling `generatePrompt`. The response structure matches `POST /prompt`,
+including the persisted `history` entry.
+
+### `GET /prompt/history`
+
+Returns saved prompt history entries for the authenticated Clerk user. Query parameters:
+
+- `status` – Optional prompt status filter. Accepts comma-separated values from `BACKLOG`, `IN_PROGRESS`, `COMPLETED`, or `ARCHIVED`.
+- `favorite` – Optional boolean (`true` / `false`) to restrict results to favorites.
+- `genreId`, `plotPointId`, `worldSettingId` – Optional catalog filters.
+- `group` – When set to `collection`, the response groups prompts into `favorites`, `inProgress`, `completed`, `backlog`, and `archived`.
+
+Without the `group` query parameter, the endpoint responds with:
+
+```json
+{
+  "total": 1,
+  "prompts": [/* PromptHistoryEntry */]
+}
+```
+
+When `group=collection`, the response changes to:
+
+```json
+{
+  "total": 5,
+  "groups": {
+    "favorites": [/* PromptHistoryEntry */],
+    "inProgress": [],
+    "completed": [],
+    "backlog": [/* … */],
+    "archived": []
+  }
+}
+```
+
+### `PATCH /prompt/history/:historyId`
+
+Updates the `status` and/or `isFavorite` fields for a prompt history record. Provide a JSON body with at least one field:
+
+```json
+{
+  "status": "IN_PROGRESS",
+  "isFavorite": true
+}
+```
+
+When the record belongs to the authenticated user the endpoint returns `{ "prompt": PromptHistoryEntry }`. Attempts to update a record
+that is missing or owned by another user respond with `404 PROMPT_HISTORY_NOT_FOUND`.

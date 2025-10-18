@@ -28,6 +28,11 @@ export const SiteHeader = () => {
                 Prompt generator
               </Link>
             </Button>
+            <Button asChild variant="ghost">
+              <Link href="/prompt-history" prefetch>
+                Prompt history
+              </Link>
+            </Button>
           </nav>
         </div>
         <div className="flex items-center gap-2">

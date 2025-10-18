@@ -31,6 +31,12 @@
   types through the `/types` directory.
 - When modifying Prisma schemas, generate migrations via the Prisma CLI (`prisma migrate ...`)—do **not** hand-edit files in `prisma/migrations/`; tracked migration SQL must always be tool-generated.
 
+## Analytics
+- Treat PostHog instrumentation as non-optional. Every feature should emit success and failure events that include `route`, `method`, `durationMs`, and relevant identifiers.
+- Reuse `capturePromptEvent` on the API and the PostHog provider helpers on the web app; avoid wiring analytics directly to third-party clients in feature code.
+- When introducing reusable UI primitives, expose props that let callers forward metadata into existing tracking events rather than creating ad-hoc analytics logic.
+- Document any newly introduced event families or naming conventions so downstream dashboards stay coherent.
+
 ## API & UI expectations
 - The API should provide endpoints for both deterministic and randomized prompt creation.
 - The UI must support selecting genre, plot point, and setting, with fallbacks to random values.

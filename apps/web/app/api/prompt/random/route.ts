@@ -1,8 +1,5 @@
-import type {
-  GeneratePromptResult,
-  PlotPoint,
-  WorldSetting,
-} from '@writers-block/story-prompt-generator';
+import type { GeneratePromptResult, PlotPoint, WorldSetting } from '@writers-block/story-prompt-generator';
+import type { PromptHistoryEntry } from '@writers-block/api/src/history/types';
 
 import type { PromptGenreSummary } from '@/lib/api/client';
 
@@ -15,6 +12,7 @@ type RandomPromptResponse = {
   readonly genre: PromptGenreSummary;
   readonly plotPoint: PlotPoint;
   readonly worldSetting: WorldSetting;
+  readonly history: PromptHistoryEntry;
 };
 
 export const dynamic = 'force-dynamic';

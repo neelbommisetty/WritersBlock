@@ -17,7 +17,7 @@ These rules apply to everything inside `apps/web/`.
 
 ## Data & side effects
 - Validate required environment variables in server components or utilities just like `app/layout.tsx` does; fail fast rather than silently degrading behaviour.
-- When adding analytics, reuse the PostHog utilities in `components/posthog-provider.tsx` and `lib/analytics/` so configuration stays centralised.
+- When adding analytics, reuse the PostHog utilities in `components/posthog-provider.tsx` and `lib/analytics/` so configuration stays centralised, and have interactive flows emit both success and failure events with consistent naming (e.g. `prompt_history.*`, `prompt_generator.*`).
 
 ## Testing & verification
 - After modifying this app run, at minimum, `pnpm --filter @writers-block/web lint` and `pnpm --filter @writers-block/web typecheck`. Add `pnpm --filter @writers-block/web test` once UI tests exist.
