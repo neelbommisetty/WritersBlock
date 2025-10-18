@@ -1,3 +1,6 @@
+import { createLogger } from '@writers-block/logger';
+
+const logger = createLogger('web:server:api-proxy');
 const DEFAULT_BASE_URL = 'http://localhost:4000';
 
 const resolveBaseUrl = () => {
@@ -9,7 +12,7 @@ const resolveBaseUrl = () => {
   try {
     return new URL(candidate);
   } catch (error) {
-    console.warn('Invalid NEXT_PUBLIC_API_BASE_URL provided; falling back to default', {
+    logger.warn('Invalid NEXT_PUBLIC_API_BASE_URL provided; falling back to default', {
       error,
     });
     return new URL(DEFAULT_BASE_URL);
@@ -31,6 +34,8 @@ export type ProxyInit = Omit<RequestInit, 'body'> & {
 export const proxyRequest = async <TResponse>(pathname: string, init?: ProxyInit) => {
   const target = buildUrl(pathname);
   const { authToken, headers: initHeaders, next: initNext, body, ...rest } = init ?? {};
+  const method =
+    typeof rest.method === 'string' && rest.method.length > 0 ? rest.method.toUpperCase() : 'GET';
 
   const headers = new Headers(initHeaders ?? {});
 
@@ -42,12 +47,24 @@ export const proxyRequest = async <TResponse>(pathname: string, init?: ProxyInit
     headers.set('authorization', `Bearer ${authToken}`);
   }
 
-  const response = await fetch(target, {
-    ...rest,
-    headers,
-    body,
-    next: { revalidate: 0, ...(initNext ?? {}) },
-  });
+  let response: Response;
+
+  try {
+    response = await fetch(target, {
+      ...rest,
+      headers,
+      body,
+      next: { revalidate: 0, ...(initNext ?? {}) },
+    });
+  } catch (error) {
+    logger.error('Proxy request failed before receiving a response', {
+      error,
+      pathname,
+      target: target.toString(),
+      method,
+    });
+    throw error;
+  }
 
   const text = await response.text();
   let payload: unknown = null;
@@ -56,12 +73,25 @@ export const proxyRequest = async <TResponse>(pathname: string, init?: ProxyInit
     try {
       payload = JSON.parse(text) as unknown;
     } catch (error) {
-      console.warn('Failed to parse API response as JSON', { error, pathname });
+      logger.warn('Failed to parse API response as JSON', {
+        error,
+        pathname,
+        target: target.toString(),
+        method,
+        status: response.status,
+      });
       payload = text;
     }
   }
 
   if (!response.ok) {
+    logger.error('Proxy request received non-success response', {
+      pathname,
+      target: target.toString(),
+      method,
+      status: response.status,
+      payload,
+    });
     return {
       ok: false as const,
       status: response.status,

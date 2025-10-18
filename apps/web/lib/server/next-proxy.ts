@@ -1,4 +1,7 @@
+import { createLogger } from '@writers-block/logger';
 import { NextResponse } from 'next/server';
+
+const logger = createLogger('web:server:next-proxy');
 
 type ProxyError = Error & {
   readonly status?: number;
@@ -21,8 +24,14 @@ const isSerializableObject = (value: unknown): value is Record<string, unknown> 
 export const proxyFailure = (error: unknown) => {
   const proxyError = error as ProxyError | undefined;
   const status = proxyError?.status ?? 500;
+  const context = {
+    status,
+    message: proxyError?.message,
+    payload: proxyError?.payload,
+  };
 
   if (isSerializableObject(proxyError?.payload)) {
+    logger.error('Proxy failure returning upstream payload', context);
     return NextResponse.json(proxyError?.payload, { status });
   }
 
@@ -35,5 +44,6 @@ export const proxyFailure = (error: unknown) => {
     },
   };
 
+  logger.error('Proxy failure returning normalised error response', context);
   return NextResponse.json(response, { status });
 };
