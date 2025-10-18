@@ -3,6 +3,7 @@ import type { SessionAuthObject } from '@clerk/backend';
 
 type StoryPromptModule = typeof import('@writers-block/story-prompt-generator');
 type CatalogServiceModule = typeof import('../catalog/service.js');
+type HistoryServiceModule = typeof import('../history/service.js');
 
 type GeneratePromptArgs = Parameters<StoryPromptModule['generatePrompt']>;
 type GeneratePromptReturn = ReturnType<StoryPromptModule['generatePrompt']>;
@@ -24,6 +25,18 @@ type FindPlotPointReturn = ReturnType<CatalogServiceModule['findPlotPointById']>
 
 type FindWorldSettingArgs = Parameters<CatalogServiceModule['findWorldSettingById']>;
 type FindWorldSettingReturn = ReturnType<CatalogServiceModule['findWorldSettingById']>;
+
+type CreatePromptHistoryArgs = Parameters<HistoryServiceModule['createPromptHistory']>;
+type CreatePromptHistoryReturn = ReturnType<HistoryServiceModule['createPromptHistory']>;
+
+type ListPromptHistoryArgs = Parameters<HistoryServiceModule['listPromptHistory']>;
+type ListPromptHistoryReturn = ReturnType<HistoryServiceModule['listPromptHistory']>;
+
+type GroupPromptHistoryArgs = Parameters<HistoryServiceModule['groupPromptHistory']>;
+type GroupPromptHistoryReturn = ReturnType<HistoryServiceModule['groupPromptHistory']>;
+
+type UpdatePromptHistoryArgs = Parameters<HistoryServiceModule['updatePromptHistory']>;
+type UpdatePromptHistoryReturn = ReturnType<HistoryServiceModule['updatePromptHistory']>;
 
 const authState = vi.hoisted(() => ({
   current: null as SessionAuthObject | null,
@@ -48,6 +61,10 @@ const listWorldSettingsMock = vi.fn<ListWorldSettingsArgs, ListWorldSettingsRetu
 const findGenreByIdMock = vi.fn<FindGenreArgs, FindGenreReturn>();
 const findPlotPointByIdMock = vi.fn<FindPlotPointArgs, FindPlotPointReturn>();
 const findWorldSettingByIdMock = vi.fn<FindWorldSettingArgs, FindWorldSettingReturn>();
+const createPromptHistoryMock = vi.fn<CreatePromptHistoryArgs, CreatePromptHistoryReturn>();
+const listPromptHistoryMock = vi.fn<ListPromptHistoryArgs, ListPromptHistoryReturn>();
+const groupPromptHistoryMock = vi.fn<GroupPromptHistoryArgs, GroupPromptHistoryReturn>();
+const updatePromptHistoryMock = vi.fn<UpdatePromptHistoryArgs, UpdatePromptHistoryReturn>();
 
 const baseGenre = {
   id: 'fantasy.epic',
@@ -71,6 +88,41 @@ const baseWorldSetting = {
   scale: 'Regional',
   worldType: 'Mythic Realm',
   novelty: 'traditional' as const,
+} as const;
+
+const basePromptHistory = {
+  id: 'history_123',
+  status: 'BACKLOG' as const,
+  isFavorite: false,
+  includeHint: true,
+  createdAt: new Date('2024-01-01T00:00:00.000Z').toISOString(),
+  updatedAt: new Date('2024-01-01T00:00:00.000Z').toISOString(),
+  prompt: {
+    title: 'Shadows of the Canopy',
+    body: 'Write about a young mage charting the glowing forest.',
+    hint: 'Lean into sensory details that highlight the mystery.',
+  },
+  genre: {
+    id: baseGenre.id,
+    name: baseGenre.name,
+    description: baseGenre.description,
+  },
+  plotPoint: {
+    id: basePlotPoint.id,
+    name: basePlotPoint.plotPoint,
+    premise: basePlotPoint.premise,
+    conflict: basePlotPoint.conflict,
+    novelty: basePlotPoint.novelty,
+    description: `${basePlotPoint.premise}\n\n${basePlotPoint.conflict}`,
+  },
+  worldSetting: {
+    id: baseWorldSetting.id,
+    name: baseWorldSetting.name,
+    description: baseWorldSetting.description,
+    worldTime: baseWorldSetting.worldTime,
+    scale: baseWorldSetting.scale,
+    worldType: baseWorldSetting.worldType,
+  },
 } as const;
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -107,6 +159,13 @@ vi.mock('../catalog/service.js', (): CatalogServiceModule => ({
   findWorldSettingById: findWorldSettingByIdMock,
 }));
 
+vi.mock('../history/service.js', (): HistoryServiceModule => ({
+  createPromptHistory: createPromptHistoryMock,
+  listPromptHistory: listPromptHistoryMock,
+  groupPromptHistory: groupPromptHistoryMock,
+  updatePromptHistory: updatePromptHistoryMock,
+}));
+
 const loadApp = async () => import('../server.js');
 
 describe('api server', () => {
@@ -115,6 +174,10 @@ describe('api server', () => {
     configureProviderDefaultsMock.mockClear();
     capturePromptEventMock.mockReset();
     ensureCatalogsSeededMock.mockReset();
+    createPromptHistoryMock.mockReset();
+    listPromptHistoryMock.mockReset();
+    groupPromptHistoryMock.mockReset();
+    updatePromptHistoryMock.mockReset();
 
     process.env.CLERK_SECRET_KEY = 'sk_test_123';
     process.env.CLERK_PUBLISHABLE_KEY = 'pk_test_123';
@@ -142,7 +205,16 @@ describe('api server', () => {
       Promise.resolve(id === worldSetting.id ? clone(worldSetting) : undefined),
     );
 
-
+    createPromptHistoryMock.mockResolvedValue(clone(basePromptHistory));
+    listPromptHistoryMock.mockResolvedValue([clone(basePromptHistory)]);
+    groupPromptHistoryMock.mockReturnValue({
+      favorites: [],
+      inProgress: [],
+      completed: [],
+      backlog: [clone(basePromptHistory)],
+      archived: [],
+    });
+    updatePromptHistoryMock.mockResolvedValue(clone(basePromptHistory));
     generatePromptMock.mockResolvedValue({
       title: 'Shadows of the Canopy',
       prompt: 'Write about a young mage charting the glowing forest.',
@@ -160,6 +232,10 @@ describe('api server', () => {
     findWorldSettingByIdMock.mockReset();
     capturePromptEventMock.mockReset();
     ensureCatalogsSeededMock.mockReset();
+    createPromptHistoryMock.mockReset();
+    listPromptHistoryMock.mockReset();
+    groupPromptHistoryMock.mockReset();
+    updatePromptHistoryMock.mockReset();
 
     delete process.env.CLERK_SECRET_KEY;
     delete process.env.CLERK_PUBLISHABLE_KEY;
@@ -277,6 +353,7 @@ describe('api server', () => {
       genre: Record<string, unknown>;
       plotPoint: typeof basePlotPoint;
       worldSetting: typeof baseWorldSetting;
+      history: typeof basePromptHistory;
     };
 
     expect(generatePromptMock).toHaveBeenCalledTimes(1);
@@ -300,10 +377,21 @@ describe('api server', () => {
     });
     expect(payload.plotPoint).toEqual(basePlotPoint);
     expect(payload.worldSetting).toEqual(baseWorldSetting);
+    expect(payload.history).toEqual(basePromptHistory);
+    expect(createPromptHistoryMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user_123',
+        genre: expect.objectContaining({ id: baseGenre.id }),
+        plotPoint: expect.objectContaining({ id: basePlotPoint.id }),
+        worldSetting: expect.objectContaining({ id: baseWorldSetting.id }),
+        includeHint: true,
+        prompt: expect.objectContaining({ title: 'Shadows of the Canopy' }),
+      }),
+    );
     expect(capturePromptEventMock).toHaveBeenCalledWith(
       expect.objectContaining({
         event: 'prompt.generated',
-        properties: expect.objectContaining({ route: '/prompt' }),
+        properties: expect.objectContaining({ route: '/prompt', historyId: basePromptHistory.id }),
       }),
     );
   });
@@ -328,6 +416,35 @@ describe('api server', () => {
         properties: expect.objectContaining({
           route: '/prompt',
           errorCode: 'INVALID_JSON',
+        }),
+      }),
+    );
+  });
+
+  it('returns 500 when prompt history persistence fails', async () => {
+    const { app } = await loadApp();
+    createPromptHistoryMock.mockRejectedValueOnce(new Error('database offline'));
+
+    const response = await app.request('/prompt', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        genreId: baseGenre.id,
+        plotPointId: basePlotPoint.id,
+        worldSettingId: baseWorldSetting.id,
+      }),
+    });
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'PROMPT_HISTORY_PERSIST_FAILED' },
+    });
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.history_persist_failed',
+        properties: expect.objectContaining({
+          route: '/prompt',
+          errorCode: 'PROMPT_HISTORY_PERSIST_FAILED',
         }),
       }),
     );
@@ -485,6 +602,7 @@ describe('api server', () => {
       genre: Record<string, unknown>;
       plotPoint: typeof basePlotPoint;
       worldSetting: typeof baseWorldSetting;
+      history: typeof basePromptHistory;
     };
 
     expect(generatePromptMock).toHaveBeenCalledTimes(1);
@@ -499,10 +617,20 @@ describe('api server', () => {
     });
     expect(payload.plotPoint).toEqual(basePlotPoint);
     expect(payload.worldSetting).toEqual(baseWorldSetting);
+    expect(payload.history).toEqual(basePromptHistory);
+    expect(createPromptHistoryMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user_123',
+        includeHint: true,
+        genre: expect.objectContaining({ id: baseGenre.id }),
+        plotPoint: expect.objectContaining({ id: basePlotPoint.id }),
+        worldSetting: expect.objectContaining({ id: baseWorldSetting.id }),
+      }),
+    );
     expect(capturePromptEventMock).toHaveBeenCalledWith(
       expect.objectContaining({
         event: 'prompt.generated',
-        properties: expect.objectContaining({ route: '/prompt/random' }),
+        properties: expect.objectContaining({ route: '/prompt/random', historyId: basePromptHistory.id }),
       }),
     );
   });
@@ -552,6 +680,271 @@ describe('api server', () => {
         }),
       }),
     );
+  });
+
+  it('returns 500 when random prompt history persistence fails', async () => {
+    const { app } = await loadApp();
+    createPromptHistoryMock.mockRejectedValueOnce(new Error('writer-db unavailable'));
+
+    const response = await app.request('/prompt/random');
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'PROMPT_HISTORY_PERSIST_FAILED' },
+    });
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.history_persist_failed',
+        properties: expect.objectContaining({
+          route: '/prompt/random',
+          errorCode: 'PROMPT_HISTORY_PERSIST_FAILED',
+        }),
+      }),
+    );
+  });
+
+  it('requires authentication to access prompt history', async () => {
+    authState.current = null;
+    const { app } = await loadApp();
+
+    const response = await app.request('/prompt/history');
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'UNAUTHENTICATED' },
+    });
+  });
+
+  it('returns a flat prompt history list', async () => {
+    const { app } = await loadApp();
+
+    const response = await app.request('/prompt/history?status=BACKLOG');
+    expect(response.status).toBe(200);
+
+    expect(listPromptHistoryMock).toHaveBeenCalledWith({
+      userId: 'user_123',
+      filters: expect.objectContaining({ statuses: ['BACKLOG'] }),
+    });
+    expect(groupPromptHistoryMock).not.toHaveBeenCalled();
+
+    expect(await response.json()).toEqual({
+      total: 1,
+      prompts: [clone(basePromptHistory)],
+    });
+
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.history_listed',
+        properties: expect.objectContaining({
+          route: '/prompt/history',
+          method: 'GET',
+          responseKind: 'list',
+          grouped: false,
+          total: 1,
+          filters: expect.objectContaining({
+            statuses: ['BACKLOG'],
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('returns grouped prompt history collections', async () => {
+    const { app } = await loadApp();
+
+    const grouped = {
+      favorites: [clone({ ...basePromptHistory, isFavorite: true })],
+      inProgress: [],
+      completed: [],
+      backlog: [clone(basePromptHistory)],
+      archived: [],
+    };
+    groupPromptHistoryMock.mockReturnValueOnce(grouped);
+
+    const response = await app.request('/prompt/history?group=collection&favorite=true');
+    expect(response.status).toBe(200);
+
+    expect(listPromptHistoryMock).toHaveBeenCalledWith({
+      userId: 'user_123',
+      filters: expect.objectContaining({ favorite: true }),
+    });
+    expect(groupPromptHistoryMock).toHaveBeenCalledTimes(1);
+
+    expect(await response.json()).toEqual({
+      total: 1,
+      groups: grouped,
+    });
+
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.history_listed',
+        properties: expect.objectContaining({
+          route: '/prompt/history',
+          method: 'GET',
+          responseKind: 'grouped',
+          grouped: true,
+          total: 1,
+          filters: expect.objectContaining({
+            favorite: true,
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('rejects invalid prompt history filters', async () => {
+    const { app } = await loadApp();
+
+    const response = await app.request('/prompt/history?status=UNKNOWN');
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'INVALID_QUERY' },
+    });
+    expect(listPromptHistoryMock).not.toHaveBeenCalled();
+
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.history_query_invalid',
+        properties: expect.objectContaining({
+          route: '/prompt/history',
+          method: 'GET',
+          errorCode: 'INVALID_QUERY',
+        }),
+      }),
+    );
+  });
+
+  it('records analytics when prompt history retrieval fails', async () => {
+    const { app } = await loadApp();
+    listPromptHistoryMock.mockRejectedValueOnce(new Error('db offline'));
+
+    const response = await app.request('/prompt/history');
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'PROMPT_HISTORY_QUERY_FAILED' },
+    });
+
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.history_query_failed',
+        properties: expect.objectContaining({
+          route: '/prompt/history',
+          method: 'GET',
+          errorCode: 'PROMPT_HISTORY_QUERY_FAILED',
+        }),
+      }),
+    );
+  });
+
+  it('requires authentication to update prompt history', async () => {
+    authState.current = null;
+    const { app } = await loadApp();
+
+    const response = await app.request('/prompt/history/history_123', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status: 'IN_PROGRESS' }),
+    });
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'UNAUTHENTICATED' },
+    });
+  });
+
+  it('validates prompt history update payloads', async () => {
+    const { app } = await loadApp();
+
+    const missingIdResponse = await app.request('/prompt/history/%20', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status: 'IN_PROGRESS' }),
+    });
+    expect(missingIdResponse.status).toBe(400);
+    expect(await missingIdResponse.json()).toMatchObject({
+      error: { code: 'INVALID_HISTORY_ID' },
+    });
+
+    const invalidJsonResponse = await app.request('/prompt/history/history_123', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: '{ not json',
+    });
+    expect(invalidJsonResponse.status).toBe(400);
+    expect(await invalidJsonResponse.json()).toMatchObject({
+      error: { code: 'INVALID_JSON' },
+    });
+
+    const invalidPayloadResponse = await app.request('/prompt/history/history_123', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    expect(invalidPayloadResponse.status).toBe(400);
+    expect(await invalidPayloadResponse.json()).toMatchObject({
+      error: { code: 'INVALID_REQUEST' },
+    });
+  });
+
+  it('returns 404 when prompt history entry is missing', async () => {
+    const { app } = await loadApp();
+    updatePromptHistoryMock.mockResolvedValueOnce(undefined);
+
+    const response = await app.request('/prompt/history/unknown', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status: 'COMPLETED' }),
+    });
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'PROMPT_HISTORY_NOT_FOUND' },
+    });
+  });
+
+  it('updates prompt history entries', async () => {
+    const { app } = await loadApp();
+    const updatedEntry = clone({ ...basePromptHistory, status: 'IN_PROGRESS' as const, isFavorite: true });
+    updatePromptHistoryMock.mockResolvedValueOnce(updatedEntry);
+
+    const response = await app.request('/prompt/history/history_123', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status: 'IN_PROGRESS', isFavorite: true }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ prompt: updatedEntry });
+    expect(updatePromptHistoryMock).toHaveBeenCalledWith({
+      userId: 'user_123',
+      historyId: 'history_123',
+      updates: { status: 'IN_PROGRESS', isFavorite: true },
+    });
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'prompt.history_updated',
+        properties: expect.objectContaining({
+          historyId: 'history_123',
+          status: 'IN_PROGRESS',
+          isFavorite: true,
+        }),
+      }),
+    );
+  });
+
+  it('returns 500 when prompt history update fails', async () => {
+    const { app } = await loadApp();
+    updatePromptHistoryMock.mockRejectedValueOnce(new Error('db failure'));
+
+    const response = await app.request('/prompt/history/history_123', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status: 'ARCHIVED' }),
+    });
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'PROMPT_HISTORY_UPDATE_FAILED' },
+    });
   });
 
   it('provides the Hono app as the default export', async () => {

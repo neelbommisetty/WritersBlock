@@ -27,15 +27,15 @@ import { LoadingScene } from './loading-scene';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
+import type { CatalogGroup } from './catalog/prompt-catalog-select';
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from './ui/select';
+  buildGenreGroups,
+  buildPlotPointOptions,
+  buildWorldSettingOptions,
+  resolvePlotPointLabel,
+  resolveWorldLabel,
+} from './catalog/catalog-utils';
+import { PromptCatalogSelect } from './catalog/prompt-catalog-select';
 
 interface CatalogState {
   readonly genres: readonly Genre[];
@@ -50,67 +50,8 @@ interface PromptViewModel {
   readonly worldSetting: WorldSetting;
 }
 
-type GenreGroup = {
-  readonly id: string;
-  readonly label: string;
-  readonly options: readonly GenreOption[];
-};
-
-type GenreOption = {
-  readonly id: string;
-  readonly label: string;
-  readonly description?: string;
-};
-
-const formatLabel = (value: string | undefined) => {
-  if (!value) {
-    return 'General';
-  }
-
-  return value
-    .split(/[._-]/)
-    .filter(Boolean)
-    .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
-    .join(' ');
-};
-
-const resolveGenreGroupId = (genre: Genre) => {
-  const [group] = genre.id.split('.');
-  return group ?? genre.id;
-};
-
-const resolveGenreLabel = (genre: Genre) => genre.name;
-
 const resolveGenreOptionId = (genre: Genre) => genre.id;
-
-const buildGenreGroups = (genres: readonly Genre[]): GenreGroup[] => {
-  const map = new Map<string, { id: string; label: string; options: GenreOption[] }>();
-
-  genres.forEach((genre) => {
-    const groupId = resolveGenreGroupId(genre);
-    const option: GenreOption = {
-      id: resolveGenreOptionId(genre),
-      label: resolveGenreLabel(genre),
-      description: genre.description,
-    };
-
-    const entry = map.get(groupId);
-    if (entry) {
-      entry.options.push(option);
-    } else {
-      map.set(groupId, {
-        id: groupId,
-        label: formatLabel(groupId),
-        options: [option],
-      });
-    }
-  });
-
-  return Array.from(map.values()).map((group) => ({
-    ...group,
-    options: [...group.options].sort((a, b) => a.label.localeCompare(b.label)),
-  }));
-};
+const resolveGenreLabel = (genre: Genre) => genre.name;
 
 const sampleFrom = <T,>(items: readonly T[]) => {
   if (items.length === 0) {
@@ -130,10 +71,6 @@ const findGenreById = (genres: readonly Genre[], id: string | undefined) => {
     genres.find((genre) => resolveGenreLabel(genre) === id)
   );
 };
-
-const resolveWorldLabel = (world: WorldSetting) => world.name ?? world.id ?? 'Unknown setting';
-
-const resolvePlotPointLabel = (plot: PlotPoint) => plot.plotPoint ?? plot.id;
 
 export const PromptGenerator = () => {
   const [catalogs, setCatalogs] = useState<CatalogState | null>(null);
@@ -238,10 +175,26 @@ export const PromptGenerator = () => {
 
   const genreGroups = useMemo(() => {
     if (!catalogs) {
-      return [] as GenreGroup[];
+      return [] as CatalogGroup[];
     }
 
     return buildGenreGroups(catalogs.genres);
+  }, [catalogs]);
+
+  const plotPointOptions = useMemo(() => {
+    if (!catalogs) {
+      return [];
+    }
+
+    return buildPlotPointOptions(catalogs.plotPoints);
+  }, [catalogs]);
+
+  const worldSettingOptions = useMemo(() => {
+    if (!catalogs) {
+      return [];
+    }
+
+    return buildWorldSettingOptions(catalogs.worldSettings);
   }, [catalogs]);
 
   const isGenerateDisabled =
@@ -410,7 +363,9 @@ export const PromptGenerator = () => {
     }
 
     if (!selectedGenreId || !selectedPlotPointId || !selectedWorldSettingId) {
-      setActionError('Please choose a genre, plot point, and world setting before generating a prompt.');
+      setActionError(
+        'Please choose a genre, plot point, and world setting before generating a prompt.',
+      );
       track('prompt_generator.custom.generate_blocked', {
         has_genre: Boolean(selectedGenreId),
         has_plot_point: Boolean(selectedPlotPointId),
@@ -463,17 +418,15 @@ export const PromptGenerator = () => {
 
   const currentGenre = findGenreById(catalogs.genres, selectedGenreId);
   const currentPlot = catalogs.plotPoints.find((plot) => plot.id === selectedPlotPointId);
-  const currentWorld = catalogs.worldSettings.find((setting) => setting.id === selectedWorldSettingId);
+  const currentWorld = catalogs.worldSettings.find(
+    (setting) => setting.id === selectedWorldSettingId,
+  );
 
   return (
     <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:space-y-0">
       <div className="space-y-4">
         <div className="lg:hidden">
-          <Button
-            className="w-full"
-            variant="outline"
-            onClick={toggleControls}
-          >
+          <Button className="w-full" variant="outline" onClick={toggleControls}>
             {areControlsOpen ? 'Hide idea builder' : 'Show idea builder'}
           </Button>
         </div>
@@ -502,94 +455,38 @@ export const PromptGenerator = () => {
               <CardDescription>Pick the ingredients you want to explore.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground" htmlFor="genre-selector">
-                  Genre
-                </label>
-                <Select
-                  disabled={isActionLoading}
-                  value={selectedGenreId || undefined}
-                  onValueChange={handleGenreChange}
-                >
-                  <SelectTrigger id="genre-selector">
-                    <SelectValue placeholder="Select a genre…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {genreGroups
-                      .slice()
-                      .sort((a, b) => a.label.localeCompare(b.label))
-                      .map((group) => (
-                        <SelectGroup key={group.id}>
-                          <SelectLabel>{group.label}</SelectLabel>
-                          {group.options.map((option) => (
-                            <SelectItem key={option.id} value={option.id}>
-                              {option.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      ))}
-                  </SelectContent>
-                </Select>
-                {currentGenre?.description ? (
-                  <p className="text-xs text-foreground/70">{currentGenre.description}</p>
-                ) : null}
-              </div>
+              <PromptCatalogSelect
+                id="genre-selector"
+                label="Genre"
+                placeholder="Select a genre…"
+                value={selectedGenreId || undefined}
+                onValueChange={handleGenreChange}
+                disabled={isActionLoading}
+                groups={[...genreGroups].sort((a, b) => a.label.localeCompare(b.label))}
+                helperText={currentGenre?.description ?? null}
+              />
 
               <div className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-foreground" htmlFor="plot-point">
-                    Plot point
-                  </label>
-                  <Select
-                    disabled={isActionLoading}
-                    value={selectedPlotPointId || undefined}
-                    onValueChange={handlePlotPointChange}
-                  >
-                    <SelectTrigger id="plot-point">
-                      <SelectValue placeholder="Choose a plot turn…" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {catalogs.plotPoints
-                        .slice()
-                        .sort((a, b) => resolvePlotPointLabel(a).localeCompare(resolvePlotPointLabel(b)))
-                        .map((plot) => (
-                          <SelectItem key={plot.id} value={plot.id}>
-                            {resolvePlotPointLabel(plot)}
-                          </SelectItem>
-                        ))}
-                    </SelectContent>
-                  </Select>
-                  {currentPlot?.premise ? (
-                    <p className="text-xs text-foreground/70">{currentPlot.premise}</p>
-                  ) : null}
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-foreground" htmlFor="world-setting">
-                    World setting
-                  </label>
-                  <Select
-                    disabled={isActionLoading}
-                    value={selectedWorldSettingId || undefined}
-                    onValueChange={handleWorldSettingChange}
-                  >
-                    <SelectTrigger id="world-setting">
-                      <SelectValue placeholder="Select a backdrop…" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {catalogs.worldSettings
-                        .slice()
-                        .sort((a, b) => resolveWorldLabel(a).localeCompare(resolveWorldLabel(b)))
-                        .map((setting) => (
-                          <SelectItem key={setting.id} value={setting.id}>
-                            {resolveWorldLabel(setting)}
-                          </SelectItem>
-                        ))}
-                    </SelectContent>
-                  </Select>
-                  {currentWorld?.description ? (
-                    <p className="text-xs text-foreground/70">{currentWorld.description}</p>
-                  ) : null}
-                </div>
+                <PromptCatalogSelect
+                  id="plot-point"
+                  label="Plot point"
+                  placeholder="Choose a plot turn…"
+                  value={selectedPlotPointId || undefined}
+                  onValueChange={handlePlotPointChange}
+                  disabled={isActionLoading}
+                  options={plotPointOptions}
+                  helperText={currentPlot?.premise ?? null}
+                />
+                <PromptCatalogSelect
+                  id="world-setting"
+                  label="World setting"
+                  placeholder="Select a backdrop…"
+                  value={selectedWorldSettingId || undefined}
+                  onValueChange={handleWorldSettingChange}
+                  disabled={isActionLoading}
+                  options={worldSettingOptions}
+                  helperText={currentWorld?.description ?? null}
+                />
               </div>
 
               <div className="flex flex-col gap-3 sm:flex-row">

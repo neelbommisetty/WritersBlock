@@ -1,10 +1,7 @@
 import type { NextRequest } from 'next/server';
-import type {
-  GeneratePromptResult,
-  PlotPoint,
-  WorldSetting,
-} from '@writers-block/story-prompt-generator';
-import type { PromptRequestBody } from '@writers-block/api/src/server';
+import type { GeneratePromptResult, PlotPoint, WorldSetting } from '@writers-block/story-prompt-generator';
+import type { PromptHistoryEntry } from '@writers-block/api/src/history/types';
+import type { PromptRequestBody } from '@writers-block/api/src/prompt/contract';
 
 import type { PromptGenreSummary } from '@/lib/api/client';
 
@@ -17,6 +14,7 @@ type PromptResponse = {
   readonly genre: PromptGenreSummary;
   readonly plotPoint: PlotPoint;
   readonly worldSetting: WorldSetting;
+  readonly history: PromptHistoryEntry;
 };
 
 export const dynamic = 'force-dynamic';

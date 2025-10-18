@@ -28,7 +28,12 @@ export type PromptAnalyticsEvent =
   | 'prompt.genre_not_found'
   | 'prompt.plot_point_not_found'
   | 'prompt.world_setting_not_found'
-  | 'prompt.generation_failed';
+  | 'prompt.generation_failed'
+  | 'prompt.history_persist_failed'
+  | 'prompt.history_updated'
+  | 'prompt.history_listed'
+  | 'prompt.history_query_failed'
+  | 'prompt.history_query_invalid';
 
 export interface CapturePromptEventInput {
   event: PromptAnalyticsEvent;

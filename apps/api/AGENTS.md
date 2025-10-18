@@ -11,7 +11,7 @@ These conventions apply to everything within `apps/api/`.
 - Mount new HTTP routes on the shared `app` instance in `src/server.ts` and return JSON payloads via `c.json(...)`.
 - Validate request bodies with Zod schemas; extend `PromptRequestSchema`-style helpers rather than performing ad-hoc checks.
 - Preserve unauthenticated access for catalog endpoints. Any route that mutates or generates prompts must gate access with the Clerk middleware helpers.
-- When adding new analytics, funnel events through `capturePromptEvent` and include `route`, `method`, and `generationType` (if applicable) in the event properties.
+- When adding new analytics, funnel events through `capturePromptEvent`. Emit events for both success and failure paths, always including `route`, `method`, `durationMs`, and context-specific codes (`generationType`, `errorCode`, identifiers, etc.).
 
 ## Environment configuration
 - Resolve configuration exclusively from environment variables. When introducing a new variable, provide clear error messaging, update `README.md`, and ensure tests cover missing-variable scenarios when behaviour changes.

@@ -56,7 +56,7 @@ model PromptHistory {
   status         PromptStatus    @default(BACKLOG)
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
-  includeHint    Boolean         @default(false)
+  includeHint    Boolean         @default(true)
   isFavorite     Boolean         @default(false)
   genreId        String
   plotPointId    String
