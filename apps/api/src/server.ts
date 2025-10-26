@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { clerkMiddleware, getAuth } from '@hono/clerk-auth';
 import { generatePrompt, type Genre, type PlotPoint, type WorldSetting } from '@writers-block/story-prompt-generator';
+import type { Prisma } from '@prisma/client';
 import {
   ensureCatalogsSeeded,
   findGenreById,
@@ -17,6 +18,7 @@ import { capturePromptEvent } from './analytics/posthog.js';
 import { getClerkMiddlewareConfig } from './auth.js';
 import {
   createPromptHistory,
+  findPromptHistoryForUser,
   groupPromptHistory,
   listPromptHistory,
   updatePromptHistory,
@@ -26,12 +28,34 @@ import {
   type PromptHistoryFilterOptions,
   type PromptHistoryGroupedResponse,
   type PromptHistoryListResponse,
+  type PromptHistoryEntry,
   type PromptHistoryUpdatePayload,
   type PromptStatusValue,
   isPromptStatusValue,
 } from './history/types.js';
 import { PromptRequestSchema } from './prompt/contract.js';
 import type { PromptRequestBody } from './prompt/contract.js';
+import {
+  EvaluateWritingSessionSchema,
+  UpdateWritingSessionSchema,
+  WritingSessionIdSchema,
+} from './sessions/contract.js';
+import {
+  recordWritingSessionEvaluation,
+  saveWritingSession,
+  fetchSessionForUser,
+} from './sessions/service.js';
+import {
+  mapEvaluationToResponse,
+  mapSessionToResponse,
+  type WritingSessionEvaluationResponse,
+  type WritingSessionResponse,
+} from './sessions/types.js';
+import {
+  requestNextSteps,
+  requestPromptAdherence,
+  type PromptContext,
+} from './storyEvaluation/service.js';
 
 const UpdatePromptHistorySchema = z
   .object({
@@ -116,6 +140,13 @@ const buildPromptPayload = (
   plotPoint: cloneValue(plotPoint),
   setting: cloneValue(setting),
   ...(typeof includeHint === 'boolean' ? { includeHint } : {}),
+});
+
+const buildPromptContext = (history: PromptHistoryEntry): PromptContext => ({
+  promptHistoryId: history.id,
+  genre: history.genre,
+  plotPoint: history.plotPoint,
+  worldSetting: history.worldSetting,
 });
 
 const formatErrorResponse = (code: string, message: string) => ({
@@ -785,6 +816,376 @@ app.patch('/prompt/history/:historyId', async (c) => {
   });
 
   return c.json({ prompt: updated });
+});
+
+app.patch('/sessions/:sessionId', async (c) => {
+  const authCheck = ensureAuthenticated(c);
+  if ('response' in authCheck) {
+    return authCheck.response;
+  }
+
+  const distinctId = resolveDistinctId(c);
+  const start = Date.now();
+
+  const rawSessionId = c.req.param('sessionId') ?? '';
+  const sessionIdValidation = WritingSessionIdSchema.safeParse(rawSessionId);
+  if (!sessionIdValidation.success) {
+    const message = sessionIdValidation.error.issues[0]?.message ?? 'Invalid session id.';
+    capturePromptEvent({
+      event: 'session.save_invalid',
+      distinctId,
+      properties: {
+        route: `/sessions/${rawSessionId}`,
+        method: 'PATCH',
+        sessionId: rawSessionId,
+        errorCode: 'INVALID_SESSION_ID',
+      },
+    });
+    return c.json(formatErrorResponse('INVALID_SESSION_ID', message), 400);
+  }
+
+  const sessionId = sessionIdValidation.data;
+
+  let payload: unknown;
+  try {
+    payload = await c.req.json();
+  } catch {
+    capturePromptEvent({
+      event: 'session.save_invalid',
+      distinctId,
+      properties: {
+        route: `/sessions/${sessionId}`,
+        method: 'PATCH',
+        sessionId,
+        errorCode: 'INVALID_JSON',
+      },
+    });
+    return c.json(formatErrorResponse('INVALID_JSON', 'Request body must be valid JSON.'), 400);
+  }
+
+  const validation = UpdateWritingSessionSchema.safeParse(payload);
+  if (!validation.success) {
+    const message = validation.error.issues[0]?.message ?? 'Invalid session update payload.';
+    capturePromptEvent({
+      event: 'session.save_invalid',
+      distinctId,
+      properties: {
+        route: `/sessions/${sessionId}`,
+        method: 'PATCH',
+        sessionId,
+        errorCode: 'INVALID_SESSION_UPDATE',
+      },
+    });
+    return c.json(formatErrorResponse('INVALID_SESSION_UPDATE', message), 400);
+  }
+
+  const body = validation.data;
+
+  const promptHistoryId =
+    body.promptHistoryId === undefined ? undefined : body.promptHistoryId ?? null;
+
+  if (typeof promptHistoryId === 'string') {
+    const history = await findPromptHistoryForUser({
+      userId: authCheck.userId,
+      historyId: promptHistoryId,
+    });
+
+    if (!history) {
+      capturePromptEvent({
+        event: 'session.save_invalid',
+        distinctId,
+        properties: {
+          route: `/sessions/${sessionId}`,
+          method: 'PATCH',
+          sessionId,
+          promptHistoryId,
+          errorCode: 'PROMPT_HISTORY_NOT_FOUND',
+        },
+      });
+      return c.json(
+        formatErrorResponse(
+          'PROMPT_HISTORY_NOT_FOUND',
+          'Prompt history entry was not found for the current user.',
+        ),
+        404,
+      );
+    }
+  }
+
+  try {
+    const session = await saveWritingSession({
+      sessionId,
+      userId: authCheck.userId,
+      promptHistoryId,
+      status: body.status,
+      includePromptAdherence: body.includePromptAdherence,
+      content:
+        body.content === undefined ? undefined : (body.content as Prisma.InputJsonValue | null),
+      plainText: body.plainText ?? undefined,
+    });
+
+    capturePromptEvent({
+      event: 'session.save_succeeded',
+      distinctId,
+      properties: {
+        route: `/sessions/${sessionId}`,
+        method: 'PATCH',
+        sessionId,
+        promptHistoryId: session.promptHistoryId ?? null,
+        includePromptAdherence: session.includePromptAdherence,
+        status: session.status,
+        durationMs: Date.now() - start,
+      },
+    });
+
+    const response: { session: WritingSessionResponse } = {
+      session: mapSessionToResponse(session),
+    };
+
+    return c.json(response, 200);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error during session save.';
+    const errorCode = message === 'FORBIDDEN_SESSION_ACCESS' ? 'FORBIDDEN' : 'SESSION_SAVE_FAILED';
+
+    capturePromptEvent({
+      event: 'session.save_failed',
+      distinctId,
+      properties: {
+        route: `/sessions/${sessionId}`,
+        method: 'PATCH',
+        sessionId,
+        promptHistoryId,
+        errorCode,
+        durationMs: Date.now() - start,
+      },
+    });
+
+    if (errorCode === 'FORBIDDEN') {
+      return respondForbidden(c);
+    }
+
+    logger.error('Failed to persist writing session', {
+      sessionId,
+      error: message,
+    });
+
+    return c.json(
+      formatErrorResponse('SESSION_SAVE_FAILED', 'Failed to persist writing session.'),
+      500,
+    );
+  }
+});
+
+app.post('/sessions/:sessionId/evaluations', async (c) => {
+  const authCheck = ensureAuthenticated(c);
+  if ('response' in authCheck) {
+    return authCheck.response;
+  }
+
+  const distinctId = resolveDistinctId(c);
+  const route = `/sessions/${c.req.param('sessionId') ?? ''}/evaluations`;
+  const requestStart = Date.now();
+
+  const sessionIdValidation = WritingSessionIdSchema.safeParse(c.req.param('sessionId') ?? '');
+  if (!sessionIdValidation.success) {
+    const message = sessionIdValidation.error.issues[0]?.message ?? 'Invalid session id.';
+    capturePromptEvent({
+      event: 'brainDump.evaluate.failure',
+      distinctId,
+      properties: {
+        route,
+        method: 'POST',
+        errorCode: 'INVALID_SESSION_ID',
+      },
+    });
+    return c.json(formatErrorResponse('INVALID_SESSION_ID', message), 400);
+  }
+
+  const sessionId = sessionIdValidation.data;
+
+  let payload: unknown;
+  try {
+    payload = await c.req.json();
+  } catch {
+    capturePromptEvent({
+      event: 'brainDump.evaluate.failure',
+      distinctId,
+      properties: {
+        route,
+        method: 'POST',
+        sessionId,
+        errorCode: 'INVALID_JSON',
+      },
+    });
+    return c.json(formatErrorResponse('INVALID_JSON', 'Request body must be valid JSON.'), 400);
+  }
+
+  const validation = EvaluateWritingSessionSchema.safeParse(payload ?? {});
+  if (!validation.success) {
+    const message = validation.error.issues[0]?.message ?? 'Invalid evaluation payload.';
+    capturePromptEvent({
+      event: 'brainDump.evaluate.failure',
+      distinctId,
+      properties: {
+        route,
+        method: 'POST',
+        sessionId,
+        errorCode: 'INVALID_EVALUATION_REQUEST',
+      },
+    });
+    return c.json(formatErrorResponse('INVALID_EVALUATION_REQUEST', message), 400);
+  }
+
+  const session = await fetchSessionForUser({
+    sessionId,
+    userId: authCheck.userId,
+  });
+
+  if (!session) {
+    capturePromptEvent({
+      event: 'brainDump.evaluate.failure',
+      distinctId,
+      properties: {
+        route,
+        method: 'POST',
+        sessionId,
+        errorCode: 'SESSION_NOT_FOUND',
+      },
+    });
+    return c.json(formatErrorResponse('SESSION_NOT_FOUND', 'Writing session not found.'), 404);
+  }
+
+  const includePromptAdherence =
+    validation.data.includePromptAdherence ?? session.includePromptAdherence;
+
+  let promptContext: PromptContext | undefined;
+  if (session.promptHistoryId) {
+    const promptHistory = await findPromptHistoryForUser({
+      userId: authCheck.userId,
+      historyId: session.promptHistoryId,
+    });
+    if (promptHistory) {
+      promptContext = buildPromptContext(promptHistory);
+    }
+  }
+
+  const brainDump = {
+    plainText: session.contentText ?? '',
+    richText: session.content ?? null,
+  };
+
+  try {
+    const adherenceResult = includePromptAdherence
+      ? await requestPromptAdherence({
+          sessionId,
+          userId: authCheck.userId,
+          includePromptAdherence,
+          brainDump,
+          promptContext,
+        })
+      : {
+          promptAdherenceScore: null,
+          breakdown: null,
+          metadata: null,
+          durationMs: null,
+        };
+
+    const nextStepsResult = await requestNextSteps({
+      sessionId,
+      userId: authCheck.userId,
+      includePromptAdherence,
+      brainDump,
+      promptContext,
+    });
+
+    const evaluation = await recordWritingSessionEvaluation({
+      sessionId,
+      userId: authCheck.userId,
+      includePromptAdherence,
+      promptAdherenceScore: adherenceResult.promptAdherenceScore,
+      breakdown: adherenceResult.breakdown as Prisma.InputJsonValue | null,
+      nextSteps: nextStepsResult.nextSteps as Prisma.InputJsonValue | null,
+      metadata: {
+        adherence: adherenceResult.metadata,
+        nextSteps: nextStepsResult.metadata,
+      } as Prisma.InputJsonValue,
+      durationMs:
+        adherenceResult.durationMs !== null && nextStepsResult.durationMs !== null
+          ? adherenceResult.durationMs + nextStepsResult.durationMs
+          : adherenceResult.durationMs ?? nextStepsResult.durationMs ?? null,
+    });
+
+    if (!evaluation) {
+      capturePromptEvent({
+        event: 'brainDump.evaluate.failure',
+        distinctId,
+        properties: {
+          route,
+          method: 'POST',
+          sessionId,
+          errorCode: 'SESSION_NOT_FOUND',
+        },
+      });
+      return c.json(formatErrorResponse('SESSION_NOT_FOUND', 'Writing session not found.'), 404);
+    }
+
+    const updatedSession = await fetchSessionForUser({
+      sessionId,
+      userId: authCheck.userId,
+    });
+
+    const durationMs = Date.now() - requestStart;
+
+    capturePromptEvent({
+      event: 'brainDump.evaluate.success',
+      distinctId,
+      properties: {
+        route,
+        method: 'POST',
+        sessionId,
+        promptHistoryId: updatedSession?.promptHistoryId ?? null,
+        includePromptAdherence,
+        promptAdherenceScore: evaluation.promptAdherenceScore ?? null,
+        durationMs,
+      },
+    });
+
+    const response: {
+      evaluation: WritingSessionEvaluationResponse;
+      session?: WritingSessionResponse;
+    } = {
+      evaluation: mapEvaluationToResponse(evaluation),
+      ...(updatedSession ? { session: mapSessionToResponse(updatedSession) } : {}),
+    };
+
+    return c.json(response, 201);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown evaluation failure.';
+
+    capturePromptEvent({
+      event: 'brainDump.evaluate.failure',
+      distinctId,
+      properties: {
+        route,
+        method: 'POST',
+        sessionId,
+        promptHistoryId: session.promptHistoryId ?? null,
+        includePromptAdherence,
+        errorCode: 'EVALUATION_FAILED',
+        durationMs: Date.now() - requestStart,
+      },
+    });
+
+    logger.error('Failed to evaluate writing session', {
+      sessionId,
+      error: message,
+    });
+
+    return c.json(
+      formatErrorResponse('EVALUATION_FAILED', 'Writing session evaluation failed.'),
+      502,
+    );
+  }
 });
 
 export const config = {

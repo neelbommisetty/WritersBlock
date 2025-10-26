@@ -20,6 +20,12 @@ enum PromptCatalog {
   WORLD_SETTING
 }
 
+enum WritingSessionStatus {
+  IN_PROGRESS
+  COMPLETED
+  ARCHIVED
+}
+
 model GenrePreset {
   id          String   @id
   name        String
@@ -66,6 +72,7 @@ model PromptHistory {
   promptHint     String?
 
   components PromptComponent[]
+  writingSessions WritingSession[]
 
   @@index([clerkUserId, status], map: "prompt_history_clerk_user_status_idx")
   @@index([clerkUserId, isFavorite], map: "prompt_history_clerk_user_favourite_idx")
@@ -87,4 +94,44 @@ model PromptComponent {
 
   @@unique([historyId, catalog], map: "prompt_component_catalog_unique")
   @@index([catalog, catalogEntryId], map: "prompt_component_catalog_idx")
+}
+
+model WritingSession {
+  id                     String                     @id @default(uuid())
+  clerkUserId            String
+  promptHistoryId        String?
+  status                 WritingSessionStatus       @default(IN_PROGRESS)
+  includePromptAdherence Boolean                    @default(true)
+  content                Json?
+  contentText            String?                    @db.Text
+  currentEvaluationId    String?                    @unique
+  createdAt              DateTime                   @default(now())
+  updatedAt              DateTime                   @updatedAt
+
+  promptHistory          PromptHistory?             @relation(fields: [promptHistoryId], references: [id], onDelete: SetNull)
+  currentEvaluation      WritingSessionEvaluation?  @relation("CurrentSessionEvaluation", fields: [currentEvaluationId], references: [id])
+  evaluations            WritingSessionEvaluation[]
+
+  @@index([clerkUserId], map: "writing_session_user_idx")
+  @@index([promptHistoryId], map: "writing_session_prompt_history_idx")
+  @@index([status], map: "writing_session_status_idx")
+}
+
+model WritingSessionEvaluation {
+  id                     String             @id @default(uuid())
+  sessionId              String
+  includePromptAdherence Boolean            @default(true)
+  promptAdherenceScore   Float?
+  breakdown              Json?
+  nextSteps              Json?
+  metadata               Json?
+  errorCode              String?
+  durationMs             Int?
+  evaluatedAt            DateTime           @default(now())
+
+  session                WritingSession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  currentForSession      WritingSession?    @relation("CurrentSessionEvaluation")
+
+  @@index([sessionId], map: "writing_session_eval_session_idx")
+  @@index([evaluatedAt], map: "writing_session_eval_evaluated_at_idx")
 }

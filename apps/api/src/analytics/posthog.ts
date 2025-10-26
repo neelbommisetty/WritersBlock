@@ -33,7 +33,12 @@ export type PromptAnalyticsEvent =
   | 'prompt.history_updated'
   | 'prompt.history_listed'
   | 'prompt.history_query_failed'
-  | 'prompt.history_query_invalid';
+  | 'prompt.history_query_invalid'
+  | 'session.save_succeeded'
+  | 'session.save_failed'
+  | 'session.save_invalid'
+  | 'brainDump.evaluate.success'
+  | 'brainDump.evaluate.failure';
 
 export interface CapturePromptEventInput {
   event: PromptAnalyticsEvent;

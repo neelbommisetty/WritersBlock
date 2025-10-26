@@ -4,6 +4,7 @@ import type { SessionAuthObject } from '@clerk/backend';
 type StoryPromptModule = typeof import('@writers-block/story-prompt-generator');
 type CatalogServiceModule = typeof import('../catalog/service.js');
 type HistoryServiceModule = typeof import('../history/service.js');
+type SessionsServiceModule = typeof import('../sessions/service.js');
 
 type GeneratePromptArgs = Parameters<StoryPromptModule['generatePrompt']>;
 type GeneratePromptReturn = ReturnType<StoryPromptModule['generatePrompt']>;
@@ -38,6 +39,16 @@ type GroupPromptHistoryReturn = ReturnType<HistoryServiceModule['groupPromptHist
 type UpdatePromptHistoryArgs = Parameters<HistoryServiceModule['updatePromptHistory']>;
 type UpdatePromptHistoryReturn = ReturnType<HistoryServiceModule['updatePromptHistory']>;
 
+type FindPromptHistoryForUserArgs = Parameters<HistoryServiceModule['findPromptHistoryForUser']>;
+type FindPromptHistoryForUserReturn = ReturnType<HistoryServiceModule['findPromptHistoryForUser']>;
+
+type SaveWritingSessionArgs = Parameters<SessionsServiceModule['saveWritingSession']>;
+type SaveWritingSessionReturn = ReturnType<SessionsServiceModule['saveWritingSession']>;
+type FetchSessionForUserArgs = Parameters<SessionsServiceModule['fetchSessionForUser']>;
+type FetchSessionForUserReturn = ReturnType<SessionsServiceModule['fetchSessionForUser']>;
+type RecordWritingSessionEvaluationArgs = Parameters<SessionsServiceModule['recordWritingSessionEvaluation']>;
+type RecordWritingSessionEvaluationReturn = ReturnType<SessionsServiceModule['recordWritingSessionEvaluation']>;
+
 const authState = vi.hoisted(() => ({
   current: null as SessionAuthObject | null,
 }));
@@ -65,6 +76,13 @@ const createPromptHistoryMock = vi.fn<CreatePromptHistoryArgs, CreatePromptHisto
 const listPromptHistoryMock = vi.fn<ListPromptHistoryArgs, ListPromptHistoryReturn>();
 const groupPromptHistoryMock = vi.fn<GroupPromptHistoryArgs, GroupPromptHistoryReturn>();
 const updatePromptHistoryMock = vi.fn<UpdatePromptHistoryArgs, UpdatePromptHistoryReturn>();
+const findPromptHistoryForUserMock = vi.fn<FindPromptHistoryForUserArgs, FindPromptHistoryForUserReturn>();
+const saveWritingSessionMock = vi.fn<SaveWritingSessionArgs, SaveWritingSessionReturn>();
+const fetchSessionForUserMock = vi.fn<FetchSessionForUserArgs, FetchSessionForUserReturn>();
+const recordWritingSessionEvaluationMock = vi.fn<
+  RecordWritingSessionEvaluationArgs,
+  RecordWritingSessionEvaluationReturn
+>();
 
 const baseGenre = {
   id: 'fantasy.epic',
@@ -125,6 +143,53 @@ const basePromptHistory = {
   },
 } as const;
 
+const baseWritingSession = {
+  id: 'session_123',
+  clerkUserId: 'user_123',
+  promptHistoryId: basePromptHistory.id,
+  status: 'IN_PROGRESS' as const,
+  includePromptAdherence: true,
+  content: { type: 'doc', content: [] },
+  contentText: 'The mage ventures deeper into the glowing woods.',
+  currentEvaluationId: null as string | null,
+  createdAt: new Date('2024-01-02T00:00:00.000Z'),
+  updatedAt: new Date('2024-01-02T00:00:00.000Z'),
+  currentEvaluation: null,
+} as const;
+
+const baseEvaluation = {
+  id: 'evaluation_123',
+  sessionId: baseWritingSession.id,
+  includePromptAdherence: true,
+  promptAdherenceScore: 6.6,
+  breakdown: {
+    genre: {
+      status: 'worksWell',
+      rationale: 'Stub evaluator: overall genre tone matches expectations.',
+    },
+    plotPoint: {
+      status: 'partially',
+      rationale: 'Stub evaluator: call out the key plot beat explicitly to strengthen alignment.',
+    },
+    worldSetting: {
+      status: 'missing',
+      rationale: 'Stub evaluator: add vivid details about the world to anchor the setting.',
+    },
+  },
+  nextSteps: [
+    { bucket: 'refine the brain dump', tip: 'Tighten the central spark into one vivid sentence.' },
+    { bucket: 'build characters', tip: 'Add a contrasting trait that pushes your protagonist.' },
+    { bucket: 'define stakes & conflict', tip: 'Spell out what happens if the plan fails.' },
+  ],
+  metadata: {
+    adherence: { durationMs: 320, source: 'stub-evaluator' },
+    nextSteps: { durationMs: 210, source: 'stub-evaluator' },
+  },
+  durationMs: 530,
+  errorCode: null,
+  evaluatedAt: new Date('2024-01-02T00:02:00.000Z'),
+} as const;
+
 const clone = <T>(value: T): T => structuredClone(value);
 
 const assertDefined = <T>(value: T | undefined, message: string): asserts value is T => {
@@ -164,6 +229,13 @@ vi.mock('../history/service.js', (): HistoryServiceModule => ({
   listPromptHistory: listPromptHistoryMock,
   groupPromptHistory: groupPromptHistoryMock,
   updatePromptHistory: updatePromptHistoryMock,
+  findPromptHistoryForUser: findPromptHistoryForUserMock,
+}));
+
+vi.mock('../sessions/service.js', (): SessionsServiceModule => ({
+  saveWritingSession: saveWritingSessionMock,
+  fetchSessionForUser: fetchSessionForUserMock,
+  recordWritingSessionEvaluation: recordWritingSessionEvaluationMock,
 }));
 
 const loadApp = async () => import('../server.js');
@@ -178,6 +250,10 @@ describe('api server', () => {
     listPromptHistoryMock.mockReset();
     groupPromptHistoryMock.mockReset();
     updatePromptHistoryMock.mockReset();
+    findPromptHistoryForUserMock.mockReset();
+    saveWritingSessionMock.mockReset();
+    fetchSessionForUserMock.mockReset();
+    recordWritingSessionEvaluationMock.mockReset();
 
     process.env.CLERK_SECRET_KEY = 'sk_test_123';
     process.env.CLERK_PUBLISHABLE_KEY = 'pk_test_123';
@@ -214,11 +290,19 @@ describe('api server', () => {
       archived: [],
     });
     updatePromptHistoryMock.mockResolvedValue(clone(basePromptHistory));
+    findPromptHistoryForUserMock.mockResolvedValue(clone(basePromptHistory));
     generatePromptMock.mockResolvedValue({
       title: 'Shadows of the Canopy',
       prompt: 'Write about a young mage charting the glowing forest.',
       hint: 'Lean into sensory details that highlight the mystery.',
     });
+
+    const sessionClone = clone(baseWritingSession);
+    const evaluationClone = clone(baseEvaluation);
+
+    saveWritingSessionMock.mockResolvedValue(clone(sessionClone));
+    fetchSessionForUserMock.mockResolvedValue(clone(sessionClone));
+    recordWritingSessionEvaluationMock.mockResolvedValue(clone(evaluationClone));
   });
 
   afterEach(() => {
@@ -235,6 +319,10 @@ describe('api server', () => {
     listPromptHistoryMock.mockReset();
     groupPromptHistoryMock.mockReset();
     updatePromptHistoryMock.mockReset();
+    findPromptHistoryForUserMock.mockReset();
+    saveWritingSessionMock.mockReset();
+    fetchSessionForUserMock.mockReset();
+    recordWritingSessionEvaluationMock.mockReset();
 
     delete process.env.CLERK_SECRET_KEY;
     delete process.env.CLERK_PUBLISHABLE_KEY;
@@ -943,6 +1031,167 @@ describe('api server', () => {
     expect(await response.json()).toMatchObject({
       error: { code: 'PROMPT_HISTORY_UPDATE_FAILED' },
     });
+  });
+
+  it('persists writing session updates', async () => {
+    const { app } = await loadApp();
+
+    const response = await app.request('/sessions/session_123', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        content: { type: 'doc', content: [{ type: 'paragraph', content: [] }] },
+        plainText: 'Fresh thoughts about the glowing forest.',
+      }),
+    });
+
+    expect(response.status).toBe(200);
+
+    expect(saveWritingSessionMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: 'session_123',
+        userId: 'user_123',
+        plainText: 'Fresh thoughts about the glowing forest.',
+      }),
+    );
+
+    const body = await response.json();
+    expect(body.session).toMatchObject({
+      id: 'session_123',
+      includePromptAdherence: true,
+      status: 'IN_PROGRESS',
+    });
+
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'session.save_succeeded',
+        properties: expect.objectContaining({
+          route: '/sessions/session_123',
+          method: 'PATCH',
+          sessionId: 'session_123',
+        }),
+      }),
+    );
+  });
+
+  it('rejects prompt history links that are not owned by the user', async () => {
+    const { app } = await loadApp();
+    findPromptHistoryForUserMock.mockResolvedValueOnce(undefined);
+
+    const response = await app.request('/sessions/session_123', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        promptHistoryId: 'history_missing',
+        content: { type: 'doc', content: [] },
+      }),
+    });
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'PROMPT_HISTORY_NOT_FOUND' },
+    });
+    expect(saveWritingSessionMock).not.toHaveBeenCalled();
+  });
+
+  it('evaluates a writing session and records the latest evaluation', async () => {
+    const { app } = await loadApp();
+
+    fetchSessionForUserMock.mockResolvedValueOnce(clone(baseWritingSession));
+    fetchSessionForUserMock.mockResolvedValueOnce(
+      clone({ ...baseWritingSession, currentEvaluationId: baseEvaluation.id }),
+    );
+
+    const response = await app.request('/sessions/session_123/evaluations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+
+    expect(response.status).toBe(201);
+
+    expect(recordWritingSessionEvaluationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: 'session_123',
+        userId: 'user_123',
+        includePromptAdherence: true,
+        promptAdherenceScore: baseEvaluation.promptAdherenceScore,
+        durationMs: 530,
+        breakdown: expect.objectContaining({
+          genre: expect.objectContaining({ status: 'worksWell' }),
+          plotPoint: expect.objectContaining({ status: 'partially' }),
+          worldSetting: expect.objectContaining({ status: 'missing' }),
+        }),
+        nextSteps: expect.arrayContaining([
+          expect.objectContaining({ bucket: 'refine the brain dump' }),
+        ]),
+      }),
+    );
+
+    const body = await response.json();
+    expect(body.evaluation).toMatchObject({
+      id: baseEvaluation.id,
+      promptAdherenceScore: baseEvaluation.promptAdherenceScore,
+      includePromptAdherence: true,
+    });
+    expect(body.session).toMatchObject({
+      id: baseWritingSession.id,
+      currentEvaluationId: baseEvaluation.id,
+    });
+
+    expect(capturePromptEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'brainDump.evaluate.success',
+        properties: expect.objectContaining({
+          sessionId: 'session_123',
+          includePromptAdherence: true,
+        }),
+      }),
+    );
+  });
+
+  it('skips prompt adherence when explicitly disabled', async () => {
+    const { app } = await loadApp();
+
+    const sessionWithoutAdherence = clone({
+      ...baseWritingSession,
+      includePromptAdherence: true,
+    });
+    fetchSessionForUserMock.mockResolvedValueOnce(sessionWithoutAdherence);
+    fetchSessionForUserMock.mockResolvedValueOnce(
+      clone({ ...sessionWithoutAdherence, currentEvaluationId: baseEvaluation.id }),
+    );
+
+    const response = await app.request('/sessions/session_123/evaluations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ includePromptAdherence: false }),
+    });
+
+    expect(response.status).toBe(201);
+    expect(recordWritingSessionEvaluationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        includePromptAdherence: false,
+        promptAdherenceScore: null,
+      }),
+    );
+  });
+
+  it('returns 502 when the evaluation service fails', async () => {
+    const { app } = await loadApp();
+    recordWritingSessionEvaluationMock.mockRejectedValueOnce(new Error('service unavailable'));
+
+    const response = await app.request('/sessions/session_123/evaluations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'EVALUATION_FAILED' },
+    });
+    expect(recordWritingSessionEvaluationMock).toHaveBeenCalledTimes(1);
   });
 
   it('provides the Hono app as the default export', async () => {

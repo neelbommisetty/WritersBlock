@@ -283,6 +283,28 @@ export const listPromptHistory = async ({
   );
 };
 
+export const findPromptHistoryForUser = async ({
+  userId,
+  historyId,
+}: {
+  readonly userId: string;
+  readonly historyId: string;
+}): Promise<PromptHistoryEntry | undefined> => {
+  const record = await prisma.promptHistory.findFirst({
+    where: {
+      id: historyId,
+      clerkUserId: userId,
+    },
+    include: { components: true },
+  });
+
+  if (!record) {
+    return undefined;
+  }
+
+  return mapPromptHistoryRecord(record);
+};
+
 export const groupPromptHistory = (entries: readonly PromptHistoryEntry[]): PromptHistoryGroups => {
   const groups: PromptHistoryGroups = {
     backlog: [],
