@@ -208,7 +208,6 @@ describe('api server', () => {
     createPromptHistoryMock.mockResolvedValue(clone(basePromptHistory));
     listPromptHistoryMock.mockResolvedValue([clone(basePromptHistory)]);
     groupPromptHistoryMock.mockReturnValue({
-      favorites: [],
       inProgress: [],
       completed: [],
       backlog: [clone(basePromptHistory)],
@@ -752,10 +751,9 @@ describe('api server', () => {
     const { app } = await loadApp();
 
     const grouped = {
-      favorites: [clone({ ...basePromptHistory, isFavorite: true })],
       inProgress: [],
       completed: [],
-      backlog: [clone(basePromptHistory)],
+      backlog: [clone({ ...basePromptHistory, isFavorite: true })],
       archived: [],
     };
     groupPromptHistoryMock.mockReturnValueOnce(grouped);

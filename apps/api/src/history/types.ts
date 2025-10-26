@@ -7,13 +7,7 @@ export const PROMPT_STATUS_VALUES: readonly PromptStatusValue[] = [
   'ARCHIVED',
 ] as const;
 
-export const PROMPT_HISTORY_GROUP_KEYS = [
-  'favorites',
-  'backlog',
-  'inProgress',
-  'completed',
-  'archived',
-] as const;
+export const PROMPT_HISTORY_GROUP_KEYS = ['backlog', 'inProgress', 'completed', 'archived'] as const;
 
 export type PromptHistoryGroupKey = (typeof PROMPT_HISTORY_GROUP_KEYS)[number];
 

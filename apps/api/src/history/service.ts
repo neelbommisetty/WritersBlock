@@ -285,7 +285,6 @@ export const listPromptHistory = async ({
 
 export const groupPromptHistory = (entries: readonly PromptHistoryEntry[]): PromptHistoryGroups => {
   const groups: PromptHistoryGroups = {
-    favorites: [],
     backlog: [],
     inProgress: [],
     completed: [],
@@ -293,10 +292,6 @@ export const groupPromptHistory = (entries: readonly PromptHistoryEntry[]): Prom
   };
 
   for (const entry of entries) {
-    if (entry.isFavorite) {
-      groups.favorites.push(entry);
-    }
-
     switch (entry.status) {
       case 'BACKLOG':
         groups.backlog.push(entry);

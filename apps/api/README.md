@@ -198,7 +198,7 @@ Returns saved prompt history entries for the authenticated Clerk user. Query par
 - `status` – Optional prompt status filter. Accepts comma-separated values from `BACKLOG`, `IN_PROGRESS`, `COMPLETED`, or `ARCHIVED`.
 - `favorite` – Optional boolean (`true` / `false`) to restrict results to favorites.
 - `genreId`, `plotPointId`, `worldSettingId` – Optional catalog filters.
-- `group` – When set to `collection`, the response groups prompts into `favorites`, `inProgress`, `completed`, `backlog`, and `archived`.
+- `group` – When set to `collection`, the response groups prompts by status (`inProgress`, `completed`, `backlog`, `archived`). Combine with `favorite=true` to narrow the entries included in each group.
 
 Without the `group` query parameter, the endpoint responds with:
 
@@ -215,7 +215,6 @@ When `group=collection`, the response changes to:
 {
   "total": 5,
   "groups": {
-    "favorites": [/* PromptHistoryEntry */],
     "inProgress": [],
     "completed": [],
     "backlog": [/* … */],

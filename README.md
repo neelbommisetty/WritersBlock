@@ -206,7 +206,7 @@ Set `PORT` to override the default `4000` listener when running locally. The ser
 - `GET /world-settings` – returns `{ "worldSettings": WorldSetting[] }`.
 - `POST /prompt` – accepts JSON `{ genreId, plotPointId, worldSettingId }` with optional `includeHint`. The endpoint validates each id, returning `400` errors with `{ error: { code, message } }` when lookups fail, and responds with `{ prompt, genre, plotPoint, worldSetting, history }` on success. The `history` payload captures the persisted prompt record tied to the Clerk user.
 - `GET /prompt/random` – samples a random genre, plot point, and world setting before delegating to `generatePrompt`, returning the same payload shape (including `history`) as the deterministic route.
-- `GET /prompt/history` – lists prompt history for the authenticated user. Supply `status`, `favorite`, `genreId`, `plotPointId`, or `worldSettingId` query parameters to filter, and add `group=collection` to receive grouped results (`favorites`, `inProgress`, `completed`, `backlog`, `archived`).
+- `GET /prompt/history` – lists prompt history for the authenticated user. Supply `status`, `favorite`, `genreId`, `plotPointId`, or `worldSettingId` query parameters to filter, and add `group=collection` to receive grouped results by status (`inProgress`, `completed`, `backlog`, `archived`). Combine with `favorite=true` to focus on starred prompts without changing the response shape.
 - `PATCH /prompt/history/:historyId` – updates the `status` and/or `isFavorite` flags for a specific prompt history record owned by the authenticated user.
 
 Refer to [`apps/api/README.md`](./apps/api/README.md) for expanded examples or response payload samples as the service grows.
@@ -234,7 +234,7 @@ Visit `/prompt-history` in the web app to review saved prompts. The page lets wr
 
 - Toggle favourites with a single click.
 - Move prompts between `Backlog`, `In progress`, `Completed`, and `Archived` states.
-- Switch between a flat list and grouped collections (Favorites, In progress, Completed, Backlog, Archived).
+- Switch between a flat list and grouped collections by status (`In progress`, `Completed`, `Backlog`, `Archived`). Use the favourites toggle to filter within either view.
 - Filter prompts by catalog (`genre`, `plot point`, `world setting`) or favourite status to focus on the next writing session.
 
 All interactions forward to the API endpoints above so progress stays in sync across devices and future clients.

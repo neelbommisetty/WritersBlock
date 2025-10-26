@@ -57,16 +57,9 @@ const PROMPT_STATUS_LABELS: Record<PromptStatusValue, string> = {
   ARCHIVED: 'Archived',
 };
 
-const HISTORY_GROUP_ORDER: PromptHistoryGroupKey[] = [
-  'favorites',
-  'inProgress',
-  'completed',
-  'backlog',
-  'archived',
-];
+const HISTORY_GROUP_ORDER: PromptHistoryGroupKey[] = ['inProgress', 'completed', 'backlog', 'archived'];
 
 const HISTORY_GROUP_LABELS: Record<PromptHistoryGroupKey, string> = {
-  favorites: 'Favorites',
   inProgress: 'In progress',
   completed: 'Completed',
   backlog: 'Backlog',
