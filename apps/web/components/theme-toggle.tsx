@@ -2,7 +2,7 @@
 
 import { Moon, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
-import { useEffect, useMemo, useState } from 'react';
+import { startTransition, useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 
@@ -10,28 +10,33 @@ const THEME_SEQUENCE = ['parchment', 'ink'] as const;
 
 type ThemeKey = (typeof THEME_SEQUENCE)[number];
 
+const isThemeKey = (value: unknown): value is ThemeKey =>
+  typeof value === 'string' && (THEME_SEQUENCE as readonly string[]).includes(value);
+
 export const ThemeToggle = () => {
   const { setTheme, theme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
+    startTransition(() => {
+      setMounted(true);
+    });
   }, []);
 
-  const currentTheme = useMemo(() => {
+  const currentTheme: ThemeKey = useMemo(() => {
     if (!mounted) {
-      return 'parchment' satisfies ThemeKey;
+      return 'parchment';
     }
 
     if (theme === 'system') {
-      return (resolvedTheme as ThemeKey | undefined) ?? 'parchment';
+      return isThemeKey(resolvedTheme) ? resolvedTheme : 'parchment';
     }
 
-    return (theme as ThemeKey | undefined) ?? 'parchment';
+    return isThemeKey(theme) ? theme : 'parchment';
   }, [mounted, resolvedTheme, theme]);
 
   const toggleTheme = () => {
-    const currentIndex = THEME_SEQUENCE.indexOf(currentTheme as ThemeKey);
+    const currentIndex = THEME_SEQUENCE.findIndex((value) => value === currentTheme);
     const safeIndex = currentIndex === -1 ? 0 : currentIndex;
     const nextTheme = THEME_SEQUENCE[(safeIndex + 1) % THEME_SEQUENCE.length];
     setTheme(nextTheme);

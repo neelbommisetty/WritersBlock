@@ -2,13 +2,11 @@ import type { NextRequest } from 'next/server';
 import type {
   PromptHistoryGroupedResponse,
   PromptHistoryListResponse,
-} from '@writers-block/api/src/server';
+} from '@writers-block/api/src/history/types';
 
 import { requireAuthToken } from '@/lib/server/auth';
 import { proxyRequest } from '@/lib/server/api-proxy';
 import { proxyFailure, proxySuccess } from '@/lib/server/next-proxy';
-
-export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {

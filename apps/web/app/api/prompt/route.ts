@@ -17,8 +17,6 @@ type PromptResponse = {
   readonly history: PromptHistoryEntry;
 };
 
-export const dynamic = 'force-dynamic';
-
 export async function POST(request: NextRequest) {
   let body: PromptRequestBody;
 

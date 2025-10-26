@@ -1,14 +1,18 @@
 import type { NextRequest } from 'next/server';
-import type { PromptHistoryEntry, PromptHistoryUpdatePayload } from '@writers-block/api/src/server';
+import type {
+  PromptHistoryEntry,
+  PromptHistoryUpdatePayload,
+} from '@writers-block/api/src/history/types';
 
 import { requireAuthToken } from '@/lib/server/auth';
 import { proxyRequest } from '@/lib/server/api-proxy';
 import { proxyFailure, proxySuccess } from '@/lib/server/next-proxy';
 
-export const dynamic = 'force-dynamic';
-
-export async function PATCH(request: NextRequest, context: { params: { historyId: string } }) {
-  const historyId = context.params.historyId;
+export async function PATCH(
+  request: NextRequest,
+  context: { params: Promise<{ historyId: string }> },
+) {
+  const { historyId } = await context.params;
 
   if (!historyId || historyId.trim().length === 0) {
     return proxyFailure(

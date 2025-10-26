@@ -1,6 +1,4 @@
-import type { Metadata } from 'next';
-
-export const dynamic = 'force-static';
+import type { Metadata } from '@/lib/next-metadata';
 
 const LAST_UPDATED = 'October 17, 2025';
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ReactElement } from 'react';
 import {
   Columns,
   Loader2,
@@ -613,7 +614,7 @@ interface PromptHistoryCardProps {
   readonly entry: PromptHistoryEntry;
   readonly onToggleFavorite: (entry: PromptHistoryEntry) => Promise<void>;
   readonly onStatusChange: (entry: PromptHistoryEntry, status: PromptStatusValue) => Promise<void>;
-  readonly renderStatusBadge: (status: PromptStatusValue) => JSX.Element;
+  readonly renderStatusBadge: (status: PromptStatusValue) => ReactElement;
   readonly isUpdating: boolean;
 }
 

@@ -3,10 +3,6 @@ import type { Genre } from '@writers-block/story-prompt-generator';
 import { proxyJson } from '@/lib/server/api-proxy';
 import { proxyFailure, proxySuccess } from '@/lib/server/next-proxy';
 
-const ONE_DAY_IN_SECONDS = 60 * 60 * 24;
-
-export const revalidate = ONE_DAY_IN_SECONDS;
-
 type GenresResponse = {
   readonly genres: readonly Genre[];
 };

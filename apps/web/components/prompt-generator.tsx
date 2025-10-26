@@ -12,13 +12,8 @@ import {
   getWorldSettings,
   type PromptGenreSummary,
 } from '@/lib/api/client';
-import type {
-  GeneratePromptResult,
-  Genre,
-  PlotPoint,
-  WorldSetting,
-} from '@writers-block/story-prompt-generator';
-import type { PromptRequestBody } from '@writers-block/api/src/server';
+import type { GeneratePromptResult, Genre, PlotPoint, WorldSetting } from '@writers-block/story-prompt-generator';
+import type { PromptRequestBody } from '@writers-block/api/src/prompt/contract';
 
 import type { CaptureOptions, Properties } from 'posthog-js';
 import { usePostHog } from 'posthog-js/react';
@@ -152,7 +147,7 @@ export const PromptGenerator = () => {
       }
     };
 
-    fetchCatalogs();
+    void fetchCatalogs();
 
     return () => {
       cancelled = true;
@@ -441,7 +436,9 @@ export const PromptGenerator = () => {
               <Button
                 className="w-full"
                 disabled={isActionLoading}
-                onClick={handleRandomPrompt}
+                onClick={() => {
+                  void handleRandomPrompt();
+                }}
                 variant="default"
               >
                 <Sparkles className="mr-2 h-4 w-4" aria-hidden /> Generate random prompt
@@ -504,7 +501,9 @@ export const PromptGenerator = () => {
                   type="button"
                   className="w-full sm:w-auto"
                   disabled={isGenerateDisabled}
-                  onClick={handleCreatePrompt}
+                  onClick={() => {
+                    void handleCreatePrompt();
+                  }}
                   variant="default"
                 >
                   Generate
@@ -528,7 +527,9 @@ export const PromptGenerator = () => {
               type="button"
               className="w-full sm:w-auto"
               disabled={isActionLoading || !lastRequest}
-              onClick={handleRegenerate}
+              onClick={() => {
+                void handleRegenerate();
+              }}
               variant="default"
             >
               Regenerate
