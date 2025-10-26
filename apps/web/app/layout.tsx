@@ -1,6 +1,6 @@
 import './globals.css';
 
-import type { Metadata } from 'next';
+import type { Metadata } from '@/lib/next-metadata';
 import { Special_Elite, Playfair_Display } from 'next/font/google';
 import type { ReactNode } from 'react';
 

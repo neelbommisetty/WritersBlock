@@ -13,7 +13,7 @@ const themeValueMap: Record<ThemeName, string> = {
   ink: 'ink',
 };
 
-const themeNames = Object.keys(themeConfig.palettes) as ThemeName[];
+const themeNames = Object.keys(themeConfig.palettes) satisfies ThemeName[];
 
 export const ThemeProvider = ({ children, ...props }: ProviderProps) => {
   return (

@@ -15,8 +15,6 @@ type RandomPromptResponse = {
   readonly history: PromptHistoryEntry;
 };
 
-export const dynamic = 'force-dynamic';
-
 export async function GET() {
   try {
     const { token } = await requireAuthToken();
