@@ -75,6 +75,11 @@ table—add one later only if you need to persist metadata that Clerk does not p
 
 The Prisma schema lives in [`prisma/schema.prisma`](./prisma/schema.prisma) and migrations are tracked in [`prisma/migrations`](./prisma/migrations). Preview deployments can point to a temporary Neon branch, run `pnpm --filter @writers-block/api prisma:migrate`, and be ready to serve traffic without manual SQL.
 
+Writing sessions and their AI evaluations persist to the `WritingSession` and `WritingSessionEvaluation`
+tables respectively. Sessions store the TipTap JSON payload, plain-text snapshot, prompt linkage, and evaluation
+preference toggle. Every evaluation record includes the weighted adherence score, breakdown payload, suggestion list,
+service metadata, and timing details.
+
 ## Route reference
 
 All responses are JSON. Error payloads follow the `{ "error": { "code": string, "message": string } }` shape.
@@ -236,3 +241,74 @@ Updates the `status` and/or `isFavorite` fields for a prompt history record. Pro
 
 When the record belongs to the authenticated user the endpoint returns `{ "prompt": PromptHistoryEntry }`. Attempts to update a record
 that is missing or owned by another user respond with `404 PROMPT_HISTORY_NOT_FOUND`.
+
+### `PATCH /sessions/:sessionId`
+
+Creates or updates the authoring session associated with `sessionId`. The route requires authentication and stores the
+TipTap document, plain-text dump, prompt linkage, session status, and adherence toggle. Provide at least one field in the body:
+
+```json
+{
+  "promptHistoryId": "history_123",
+  "status": "IN_PROGRESS",
+  "includePromptAdherence": true,
+  "content": { "type": "doc", "content": [] },
+  "plainText": "The mage maps the glowing trees."
+}
+```
+
+When `promptHistoryId` is supplied, it must belong to the authenticated user or the API responds with `404 PROMPT_HISTORY_NOT_FOUND`.
+Successful writes respond with `{ "session": WritingSession }` where date fields are ISO-8601 strings and `content` echoes the TipTap
+JSON snapshot.
+
+### `POST /sessions/:sessionId/evaluations`
+
+Triggers a brain-dump evaluation for the session. The API loads the saved content, passes it through the placeholder evaluator,
+persists the response, and returns the latest evaluation summary:
+
+```json
+{
+  "evaluation": {
+    "id": "evaluation_123",
+    "sessionId": "session_123",
+    "includePromptAdherence": true,
+    "promptAdherenceScore": 6.6,
+    "breakdown": {
+      "genre": {
+        "status": "worksWell",
+        "rationale": "Stub evaluator: overall genre tone matches expectations."
+      },
+      "plotPoint": {
+        "status": "partially",
+        "rationale": "Stub evaluator: call out the key plot beat explicitly to strengthen alignment."
+      },
+      "worldSetting": {
+        "status": "missing",
+        "rationale": "Stub evaluator: add vivid details about the world to anchor the setting."
+      }
+    },
+    "nextSteps": [
+      { "bucket": "refine the brain dump", "tip": "Tighten the central spark into one vivid sentence." },
+      { "bucket": "build characters", "tip": "Add a contrasting trait that pushes your protagonist." },
+      { "bucket": "define stakes & conflict", "tip": "Spell out what happens if the plan fails." }
+    ],
+    "metadata": {
+      "adherence": { "durationMs": 320, "source": "stub-evaluator" },
+      "nextSteps": { "durationMs": 210, "source": "stub-evaluator" }
+    },
+    "durationMs": 530,
+    "evaluatedAt": "2024-01-02T00:02:00.000Z"
+  },
+  "session": {
+    "id": "session_123",
+    "currentEvaluationId": "evaluation_123",
+    "includePromptAdherence": true,
+    "promptHistoryId": "history_123",
+    "status": "IN_PROGRESS",
+    "updatedAt": "2024-01-02T00:02:00.000Z"
+  }
+}
+```
+
+Pass `{ "includePromptAdherence": false }` in the request body to skip the adherence check and only request next-step guidance. The
+current implementation uses a stubbed evaluator; plug in the real story-evaluation service later without changing the route contract.
