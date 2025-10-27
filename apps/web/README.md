@@ -53,7 +53,15 @@ Global providers (`components/theme-provider.tsx`) rely on `next-themes` to togg
 
 The `app/api/*` route handlers forward requests to the Hono API. Any component that needs data should consume the typed helpers in `lib/api/client.ts`, ensuring we never duplicate prompt generation logic on the frontend.
 
+## Story Forge editor
+
+- The client-only `StoryForgeEditor` component (`components/story-forge-editor.tsx`) wraps TipTap with our shadcn UI tokens, exposing toolbar actions (headings, emphasis, lists, block quotes, undo/redo) and a character counter tuned for freeform drafting sessions.
+- Consumers can provide `onUpdate` to receive JSON, HTML, and plaintext snapshots for autosave pipelines, `statusMessage` copy for “saved at” messaging, and an optional `footerSlot` for future controls (autosave retry, mode toggles, etc.).
+- Styling lives alongside the component with supporting selectors in `app/globals.css` so the editor matches the parchment/ink themes.
+- Remaining Phase 1 work: mount the editor inside the Story Spark workspace, wire autosave debounce + evaluation triggers, and add PostHog instrumentation.
+
 ## TODO
 
 - Add higher-level integration tests that exercise the prompt generator against the API proxy.
 - Replace placeholder navigation items with real routes.
+- Integrate the StoryForgeEditor into the session workspace with autosave/evaluation flows and analytics hooks.

@@ -1,4 +1,9 @@
-# Brain Dump Workflow Phased Plan
+# Story Forge Workflow Phased Plan
+
+## Progress Notes
+
+- ✅ TipTap-based `StoryForgeEditor` UI scaffolded (`apps/web/components/story-forge-editor.tsx`) with formatting toolbar, undo/redo, placeholder copy, and character counting aligned with parchment/ink theming.
+- ⏳ Outstanding for Phase 1: integrate the editor into the Story Spark workspace alongside the prompt sidebar, implement autosave + saved status messaging, wire evaluation flows, and emit the analytics events described below.
 
 ## Phase 1 – Session Foundations & Evaluation MVP
 
@@ -9,7 +14,7 @@
 - Proxy evaluation requests from the UI to the new story-evaluation service endpoints, storing the latest result reference on the session.
 
 ### Web
-- Build the Story Spark workspace with prompt context sidebar and a shadcn-themed TipTap rich text editor configured for brain-dump tooling.
+- Build the Story Spark workspace with prompt context sidebar and a shadcn-themed TipTap rich text editor configured for Story Forge drafting.
 - Implement autosave (debounced ~5 s) with inline “Saved at” indicator, optimistic updates, retry, and gentle error toasts.
 - Wire the Evaluate button to sequentially call adherence and next-step services, respecting the “Include prompt alignment” toggle (default on).
 - Render the latest evaluation inline: score badge with quick rationale or `null` state copy when adherence is skipped, plus suggestion chips for next steps.
@@ -18,7 +23,7 @@
 ### Story-Evaluation Service
 - Stand up the service contract with two endpoints: `POST /ai/evaluate-adherence` (three-pillar rubric, weights 0.4/0.35/0.25, statuses `worksWell|partially|missing`) and `POST /ai/brainstorm-next-steps`.
 - Implement superficial adherence scoring that maps statuses to {1, 0.6, 0.2}, rolls them into a 0–10 score, returns per-pillar rationales, and emits +1 tips for non-`worksWell` pillars or positive reinforcement when all pillars pass.
-- Deliver next-step suggestions drawn from the agreed buckets (`refine the brain dump`, `build characters`, `world building`, `build on plot`, `define stakes & conflict`, `outline the story`, `write the story`), adapting output when adherence is disabled or no prompt is linked.
+- Deliver next-step suggestions drawn from the agreed buckets (`refine the draft`, `build characters`, `world building`, `build on plot`, `define stakes & conflict`, `outline the story`, `write the story`), adapting output when adherence is disabled or no prompt is linked.
 
 ## Phase 2 – Manual Versioning & History UX
 
@@ -37,14 +42,14 @@
 ### Story-Evaluation Service
 - Accept `sessionVersionId` in adherence/next-step requests when provided so responses are traceable to saved drafts.
 - Persist emitted tips, pillar statuses, and suggestion categories to support the new history views.
-- Validate payload size and short/empty dumps, returning `score: null` plus guidance when content is insufficient.
+- Validate payload size and short/empty drafts, returning `score: null` plus guidance when content is insufficient.
 
 ## Phase 3 – Resilience, Preferences & Analytics Depth
 
 ### API
 - Add adherence preference hydration per user/session so future sessions remember default toggle choices.
 - Implement retention maintenance for versions/evaluations (soft-delete beyond quota, audit metadata), and ensure rollback actions audit who/when.
-- Optimize evaluation proxying with caching or deduplication (skip re-scoring identical brain dumps) and emit richer analytics (latency buckets, error taxonomy).
+- Optimize evaluation proxying with caching or deduplication (skip re-scoring identical Story Forge drafts) and emit richer analytics (latency buckets, error taxonomy).
 
 ### Web
 - Persist adherence toggle preference per session (and optional global default), restoring it on reload.

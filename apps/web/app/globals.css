@@ -195,3 +195,46 @@ a {
     opacity: 0.75;
   }
 }
+
+.story-forge-editor {
+  @apply text-base leading-relaxed;
+}
+
+.story-forge-editor .ProseMirror {
+  @apply w-full min-h-[24rem] whitespace-pre-wrap text-foreground outline-none;
+}
+
+.story-forge-editor .ProseMirror p {
+  @apply mb-4 last:mb-0;
+}
+
+.story-forge-editor .ProseMirror h2,
+.story-forge-editor .ProseMirror h3 {
+  font-family: var(--font-heading);
+  @apply mb-3 mt-6 text-lg font-semibold;
+}
+
+.story-forge-editor .ProseMirror h3 {
+  @apply text-base;
+}
+
+.story-forge-editor .ProseMirror ul {
+  @apply list-disc pl-5;
+}
+
+.story-forge-editor .ProseMirror ol {
+  @apply list-decimal pl-5;
+}
+
+.story-forge-editor .ProseMirror blockquote {
+  @apply border-l-4 border-accent/60 pl-4 italic text-muted-foreground;
+}
+
+.story-forge-editor .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  @apply pointer-events-none text-muted-foreground/70;
+}
+
+.story-forge-editor .ProseMirror-focused {
+  @apply rounded-lg outline-none ring-2 ring-primary/40 ring-offset-2 ring-offset-background;
+}
