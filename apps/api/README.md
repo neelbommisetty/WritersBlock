@@ -24,7 +24,7 @@ Clerk secures the prompt generation endpoints while allowing public access to th
 - `CLERK_SECRET_KEY` – Backend secret that authorises server-side API calls.
 - `CLERK_JWT_TEMPLATE_NAME` – Name of the Clerk JWT template that the Next.js proxy should request when forwarding requests to the API.
 
-`POST /prompt` and `GET /prompt/random` require a valid Clerk session. Requests to those routes that arrive without authentication receive `401 UNAUTHENTICATED`, while sessions that cannot resolve a `userId` receive `403 FORBIDDEN`. The catalog endpoints (`/genres`, `/plot-points`, `/world-settings`) skip the authentication guard so they can be read without signing in.
+`POST /story-sparks` and `GET /story-sparks/random` require a valid Clerk session. Requests to those routes that arrive without authentication receive `401 UNAUTHENTICATED`, while sessions that cannot resolve a `userId` receive `403 FORBIDDEN`. The catalog endpoints (`/genres`, `/plot-points`, `/world-settings`) skip the authentication guard so they can be read without signing in.
 
 ### Provider credentials
 
@@ -47,7 +47,7 @@ When the API key is missing the analytics helpers safely no-op.
 
 ### Database (Prisma + Neon)
 
-Prompt history is persisted with Prisma to a Neon-hosted Postgres instance. Set the following variables in `.env`:
+Story spark history is persisted with Prisma to a Neon-hosted Postgres instance. Set the following variables in `.env`:
 
 - `DATABASE_URL` – Pooled Neon connection string for the branch you want to run against (append `?sslmode=require`).
 - When you need a dedicated shadow database for `prisma migrate dev`, supply it via
@@ -86,7 +86,7 @@ All responses are JSON. Error payloads follow the `{ "error": { "code": string, 
 
 ### `GET /genres`
 
-Returns the curated genre catalog from `@writers-block/story-prompt-generator`:
+Returns the curated genre catalog from `@writers-block/story-spark-generator`:
 
 ```json
 {
@@ -108,7 +108,7 @@ Returns `{ "plotPoints": PlotPoint[] }` from the preset helper.
 
 Returns `{ "worldSettings": WorldSetting[] }` from the preset helper.
 
-### `POST /prompt`
+### `POST /story-sparks`
 
 Request body:
 
@@ -188,17 +188,17 @@ If any ids fail validation the route responds with `400` and an error message de
 }
 ```
 
-Every successful response persists a prompt history record tied to the Clerk `userId`. Use the history endpoints below to
+Every successful response persists a story spark history record tied to the Clerk `userId`. Use the history endpoints below to
 surface those records in UIs.
 
-### `GET /prompt/random`
+### `GET /story-sparks/random`
 
-Samples a random genre, plot point, and world setting before calling `generatePrompt`. The response structure matches `POST /prompt`,
+Samples a random genre, plot point, and world setting before calling `generatePrompt`. The response structure matches `POST /story-sparks`,
 including the persisted `history` entry.
 
-### `GET /prompt/history`
+### `GET /story-sparks`
 
-Returns saved prompt history entries for the authenticated Clerk user. Query parameters:
+Returns saved story spark history entries for the authenticated Clerk user. Query parameters:
 
 - `status` – Optional prompt status filter. Accepts comma-separated values from `BACKLOG`, `IN_PROGRESS`, `COMPLETED`, or `ARCHIVED`.
 - `favorite` – Optional boolean (`true` / `false`) to restrict results to favorites.
@@ -230,7 +230,7 @@ When `group=collection`, the response changes to:
 
 ### `PATCH /prompt/history/:historyId`
 
-Updates the `status` and/or `isFavorite` fields for a prompt history record. Provide a JSON body with at least one field:
+Updates the `status` and/or `isFavorite` fields for a story spark history record. Provide a JSON body with at least one field:
 
 ```json
 {

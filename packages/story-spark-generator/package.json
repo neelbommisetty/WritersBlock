@@ -1,7 +1,7 @@
 {
-  "name": "@writers-block/story-prompt-generator",
+  "name": "@writers-block/story-spark-generator",
   "version": "0.1.0",
-  "description": "Story prompt generator service for WritersBlock",
+  "description": "Story spark generator service for WritersBlock",
   "type": "module",
   "engines": {
     "node": ">=22.0.0 <23"

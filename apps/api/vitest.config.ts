@@ -12,12 +12,12 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@writers-block/story-prompt-generator': resolve(
+      '@writers-block/story-spark-generator': resolve(
         dir,
         '..',
         '..',
         'packages',
-        'story-prompt-generator',
+        'story-spark-generator',
         'src',
         'index.ts',
       ),

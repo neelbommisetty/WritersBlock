@@ -5,15 +5,20 @@ import { Shuffle, Sparkles } from 'lucide-react';
 
 import {
   ApiError,
-  createPrompt,
+  createStorySpark,
   getGenres,
   getPlotPoints,
-  getRandomPrompt,
+  getRandomStorySpark,
   getWorldSettings,
-  type PromptGenreSummary,
+  type StorySparkGenreSummary,
 } from '@/lib/api/client';
-import type { GeneratePromptResult, Genre, PlotPoint, WorldSetting } from '@writers-block/story-prompt-generator';
-import type { PromptRequestBody } from '@writers-block/api/src/prompt/contract';
+import type {
+  GenerateStorySparkResult,
+  Genre,
+  PlotPoint,
+  WorldSetting,
+} from '@writers-block/story-spark-generator';
+import type { StorySparkRequestBody } from '@writers-block/api/src/storySpark/contract';
 
 import type { CaptureOptions, Properties } from 'posthog-js';
 import { usePostHog } from 'posthog-js/react';
@@ -38,9 +43,9 @@ interface CatalogState {
   readonly worldSettings: readonly WorldSetting[];
 }
 
-interface PromptViewModel {
-  readonly prompt: GeneratePromptResult;
-  readonly genre: PromptGenreSummary;
+interface StorySparkViewModel {
+  readonly storySpark: GenerateStorySparkResult;
+  readonly genre: StorySparkGenreSummary;
   readonly plotPoint: PlotPoint;
   readonly worldSetting: WorldSetting;
 }
@@ -67,7 +72,7 @@ const findGenreById = (genres: readonly Genre[], id: string | undefined) => {
   );
 };
 
-export const PromptGenerator = () => {
+export const StorySparkGenerator = () => {
   const [catalogs, setCatalogs] = useState<CatalogState | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [isCatalogLoading, setIsCatalogLoading] = useState(true);
@@ -78,8 +83,8 @@ export const PromptGenerator = () => {
 
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [result, setResult] = useState<PromptViewModel | null>(null);
-  const [lastRequest, setLastRequest] = useState<PromptRequestBody | null>(null);
+  const [result, setResult] = useState<StorySparkViewModel | null>(null);
+  const [lastRequest, setLastRequest] = useState<StorySparkRequestBody | null>(null);
   const [areControlsOpen, setAreControlsOpen] = useState(false);
 
   const posthog = usePostHog();
@@ -120,7 +125,7 @@ export const PromptGenerator = () => {
         ]);
         if (!cancelled) {
           setCatalogs({ genres, plotPoints, worldSettings });
-          track('prompt_generator.catalogs.loaded', {
+          track('story_spark_generator.catalogs.loaded', {
             genres_count: genres.length,
             plot_points_count: plotPoints.length,
             world_settings_count: worldSettings.length,
@@ -133,11 +138,11 @@ export const PromptGenerator = () => {
               ? error.message
               : 'We could not load the catalogs. Please try again soon.';
           setCatalogError(message);
-          track('prompt_generator.catalogs.failed', {
+          track('story_spark_generator.catalogs.failed', {
             is_api_error: error instanceof ApiError,
           });
           captureException(error, {
-            source: 'prompt_generator.catalogs',
+            source: 'story_spark_generator.catalogs',
           });
         }
       } finally {
@@ -204,7 +209,7 @@ export const PromptGenerator = () => {
   const toggleControls = useCallback(() => {
     setAreControlsOpen((previous) => {
       const next = !previous;
-      track('prompt_generator.controls.toggled', {
+      track('story_spark_generator.controls.toggled', {
         next_open: next,
       });
       return next;
@@ -214,7 +219,7 @@ export const PromptGenerator = () => {
   const handleGenreChange = useCallback(
     (value: string) => {
       setSelectedGenreId(value);
-      track('prompt_generator.custom.genre_selected', {
+      track('story_spark_generator.custom.genre_selected', {
         genre_id: value,
       });
     },
@@ -224,7 +229,7 @@ export const PromptGenerator = () => {
   const handlePlotPointChange = useCallback(
     (value: string) => {
       setSelectedPlotPointId(value);
-      track('prompt_generator.custom.plot_point_selected', {
+      track('story_spark_generator.custom.plot_point_selected', {
         plot_point_id: value,
       });
     },
@@ -234,28 +239,33 @@ export const PromptGenerator = () => {
   const handleWorldSettingChange = useCallback(
     (value: string) => {
       setSelectedWorldSettingId(value);
-      track('prompt_generator.custom.world_setting_selected', {
+      track('story_spark_generator.custom.world_setting_selected', {
         world_setting_id: value,
       });
     },
     [track],
   );
 
-  const handleRandomPrompt = async () => {
-    track('prompt_generator.quick_spark.requested');
+  const handleRandomStorySpark = async () => {
+    track('story_spark_generator.quick_spark.requested');
     setIsActionLoading(true);
     setActionError(null);
     try {
-      const data = await getRandomPrompt();
-      const derivedPayload: PromptRequestBody = {
+      const data = await getRandomStorySpark();
+      const derivedPayload: StorySparkRequestBody = {
         genreId: resolveGenreOptionId(data.genre),
         plotPointId: data.plotPoint.id,
         worldSettingId: data.worldSetting.id,
       };
       setLastRequest(derivedPayload);
-      setResult(data);
+      setResult({
+        storySpark: data.storySpark,
+        genre: data.genre,
+        plotPoint: data.plotPoint,
+        worldSetting: data.worldSetting,
+      });
       resetSelectors();
-      track('prompt_generator.quick_spark.succeeded', {
+      track('story_spark_generator.quick_spark.succeeded', {
         genre_id: data.genre.id,
         plot_point_id: data.plotPoint.id,
         world_setting_id: data.worldSetting.id,
@@ -264,13 +274,13 @@ export const PromptGenerator = () => {
       const message =
         error instanceof ApiError
           ? error.message
-          : 'We could not spark a random prompt right now. Please try again in a moment.';
+          : 'We could not spark a random idea right now. Please try again in a moment.';
       setActionError(message);
-      track('prompt_generator.quick_spark.failed', {
+      track('story_spark_generator.quick_spark.failed', {
         is_api_error: error instanceof ApiError,
       });
       captureException(error, {
-        source: 'prompt_generator.quick_spark',
+        source: 'story_spark_generator.quick_spark',
       });
     } finally {
       setIsActionLoading(false);
@@ -279,7 +289,7 @@ export const PromptGenerator = () => {
 
   const handleRandomizeIntentional = () => {
     if (!catalogs) {
-      track('prompt_generator.custom.randomize_blocked', {
+      track('story_spark_generator.custom.randomize_blocked', {
         reason: 'missing_catalogs',
       });
       return;
@@ -299,16 +309,16 @@ export const PromptGenerator = () => {
       setSelectedWorldSettingId(randomSetting.id);
     }
 
-    track('prompt_generator.custom.randomize', {
+    track('story_spark_generator.custom.randomize', {
       next_genre_id: randomGenre ? resolveGenreOptionId(randomGenre) : null,
       next_plot_point_id: randomPlot ? randomPlot.id : null,
       next_world_setting_id: randomSetting ? randomSetting.id : null,
     });
   };
 
-  const executePromptRequest = async (
-    payload: PromptRequestBody,
-    eventBase: 'prompt_generator.custom.generate' | 'prompt_generator.regenerate',
+  const executeStorySparkRequest = async (
+    payload: StorySparkRequestBody,
+    eventBase: 'story_spark_generator.custom.generate' | 'story_spark_generator.regenerate',
   ) => {
     setIsActionLoading(true);
     setActionError(null);
@@ -323,8 +333,13 @@ export const PromptGenerator = () => {
     track(`${eventBase}_requested`, baseProperties);
 
     try {
-      const data = await createPrompt(payload);
-      setResult(data);
+      const data = await createStorySpark(payload);
+      setResult({
+        storySpark: data.storySpark,
+        genre: data.genre,
+        plotPoint: data.plotPoint,
+        worldSetting: data.worldSetting,
+      });
       track(`${eventBase}_succeeded`, {
         ...baseProperties,
         response_genre_id: data.genre.id,
@@ -335,7 +350,7 @@ export const PromptGenerator = () => {
       const message =
         error instanceof ApiError
           ? error.message
-          : 'We could not create a prompt with those settings. Please try again soon.';
+          : 'We could not forge a story spark with those settings. Please try again soon.';
       setActionError(message);
       track(`${eventBase}_failed`, {
         ...baseProperties,
@@ -352,16 +367,16 @@ export const PromptGenerator = () => {
     }
   };
 
-  const handleCreatePrompt = async () => {
+  const handleCreateStorySpark = async () => {
     if (!catalogs) {
       return;
     }
 
     if (!selectedGenreId || !selectedPlotPointId || !selectedWorldSettingId) {
       setActionError(
-        'Please choose a genre, plot point, and world setting before generating a prompt.',
+        'Please choose a genre, plot point, and world setting before generating a story spark.',
       );
-      track('prompt_generator.custom.generate_blocked', {
+      track('story_spark_generator.custom.generate_blocked', {
         has_genre: Boolean(selectedGenreId),
         has_plot_point: Boolean(selectedPlotPointId),
         has_world_setting: Boolean(selectedWorldSettingId),
@@ -369,22 +384,22 @@ export const PromptGenerator = () => {
       return;
     }
 
-    const payload: PromptRequestBody = {
+    const payload: StorySparkRequestBody = {
       genreId: selectedGenreId,
       plotPointId: selectedPlotPointId,
       worldSettingId: selectedWorldSettingId,
     };
 
-    await executePromptRequest(payload, 'prompt_generator.custom.generate');
+    await executeStorySparkRequest(payload, 'story_spark_generator.custom.generate');
   };
 
   const handleRegenerate = async () => {
     if (!lastRequest) {
-      track('prompt_generator.regenerate_blocked');
+      track('story_spark_generator.regenerate_blocked');
       return;
     }
 
-    await executePromptRequest(lastRequest, 'prompt_generator.regenerate');
+    await executeStorySparkRequest(lastRequest, 'story_spark_generator.regenerate');
   };
 
   if (isCatalogLoading) {
@@ -430,25 +445,25 @@ export const PromptGenerator = () => {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base">Quick spark</CardTitle>
-              <CardDescription>Jump straight to a surprise prompt.</CardDescription>
+              <CardDescription>Jump straight to a surprise spark.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <Button
                 className="w-full"
                 disabled={isActionLoading}
                 onClick={() => {
-                  void handleRandomPrompt();
+                  void handleRandomStorySpark();
                 }}
                 variant="default"
               >
-                <Sparkles className="mr-2 h-4 w-4" aria-hidden /> Generate random prompt
+                <Sparkles className="mr-2 h-4 w-4" aria-hidden /> Generate random spark
               </Button>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-base">Custom prompt</CardTitle>
+              <CardTitle className="text-base">Custom spark</CardTitle>
               <CardDescription>Pick the ingredients you want to explore.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -502,7 +517,7 @@ export const PromptGenerator = () => {
                   className="w-full sm:w-auto"
                   disabled={isGenerateDisabled}
                   onClick={() => {
-                    void handleCreatePrompt();
+                    void handleCreateStorySpark();
                   }}
                   variant="default"
                 >
@@ -549,14 +564,14 @@ export const PromptGenerator = () => {
                 </div>
                 <div className="space-y-5">
                   <p className="font-display text-xl leading-tight text-foreground">
-                    {result.prompt.title}
+                    {result.storySpark.title}
                   </p>
                   <p className="rounded-lg border border-border/60 bg-muted/40 p-4 text-sm leading-relaxed text-foreground/90">
-                    {result.prompt.prompt}
+                    {result.storySpark.spark}
                   </p>
-                  {result.prompt.hint ? (
+                  {result.storySpark.hint ? (
                     <p className="rounded-lg border border-border/60 bg-muted/20 p-4 text-sm italic text-foreground/75">
-                      {result.prompt.hint}
+                      {result.storySpark.hint}
                     </p>
                   ) : null}
                 </div>

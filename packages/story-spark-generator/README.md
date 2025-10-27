@@ -1,8 +1,8 @@
-# @writers-block/story-prompt-generator
+# @writers-block/story-spark-generator
 
-Unified story prompt generation utilities for WritersBlock. The package owns:
+Unified story spark generation utilities for WritersBlock. The package owns:
 
-- The AI-backed `generatePrompt` workflow used by hosted prompt generation.
+- The AI-backed `generateStorySpark` workflow used by hosted spark generation.
 - Zod schemas and TypeScript types for genres, plot points, and world settings.
 
 Everything needed to build AI-backed prompts and manage curated presets now lives in a single dependency.
@@ -10,19 +10,19 @@ Everything needed to build AI-backed prompts and manage curated presets now live
 ## Installation
 
 ```bash
-pnpm add @writers-block/story-prompt-generator
+pnpm add @writers-block/story-spark-generator
 ```
 
 ## Quick start
 
 ```ts
 import {
-  generatePrompt,
-  PromptGenInput,
-  type PromptGenInputType,
-} from '@writers-block/story-prompt-generator';
+  generateStorySpark,
+  StorySparkGenInput,
+  type StorySparkGenInputType,
+} from '@writers-block/story-spark-generator';
 
-const payload: PromptGenInputType = {
+const payload: StorySparkGenInputType = {
   genre: {
     id: 'mystery.classic',
     name: 'Mystery',
@@ -48,9 +48,9 @@ const payload: PromptGenInputType = {
 };
 
 // Optional local validation before calling the AI router
-const validated = PromptGenInput.parse(payload);
+const validated = StorySparkGenInput.parse(payload);
 
-const result = await generatePrompt(validated, {
+const result = await generateStorySpark(validated, {
   providerOverride: 'openai.gpt-4o-mini',
 });
 
@@ -79,13 +79,13 @@ All catalog data is validated with Zod during module initialisation. Invalid JSO
 
 Key exported types:
 
-- `Genre`, `PlotPoint`, `WorldSetting`, and `PromptCatalogs` describe preset structures.
-- `PromptGenInput`, `PromptGenInputType`, `PromptGenOutput`, and `PromptGenOutputType` back the AI router workflow.
+- `Genre`, `PlotPoint`, `WorldSetting`, and `StorySparkCatalogs` describe preset structures.
+- `StorySparkGenInput`, `StorySparkGenInputType`, `StorySparkGenOutput`, and `StorySparkGenOutputType` back the AI router workflow.
 
 ## Testing
 
 Run the Vitest suite locally with:
 
 ```bash
-pnpm run test -- --filter=@writers-block/story-prompt-generator
+pnpm run test -- --filter=@writers-block/story-spark-generator
 ```

@@ -1,9 +1,9 @@
-import { PromptGenerator } from '@/components/prompt-generator';
+import { StorySparkGenerator } from '@/components/prompt-generator';
 
-export default function PromptGeneratorPage() {
+export default function StorySparkGeneratorPage() {
   return (
     <div className="pb-12">
-      <PromptGenerator />
+      <StorySparkGenerator />
     </div>
   );
 }

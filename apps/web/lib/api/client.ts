@@ -1,11 +1,15 @@
 import type {
-  GeneratePromptResult,
+  GenerateStorySparkResult,
   Genre,
   PlotPoint,
   WorldSetting,
-} from '@writers-block/story-prompt-generator';
-import { PROMPT_STATUS_VALUES, type PromptHistoryEntry, type PromptHistoryGroupedResponse, type PromptHistoryGroups, type PromptHistoryListResponse, type PromptHistoryUpdatePayload, type PromptStatusValue } from '@writers-block/api/src/history/types';
-import type { PromptRequestBody } from '@writers-block/api/src/prompt/contract';
+} from '@writers-block/story-spark-generator';
+import type {
+  StorySparkHistoryEntry,
+  StorySparkHistoryListResponse,
+  StorySparkHistoryUpdatePayload,
+} from '@writers-block/api/src/storySparkHistory/types';
+import type { StorySparkRequestBody } from '@writers-block/api/src/storySpark/contract';
 
 const API_PREFIX = '/api';
 
@@ -60,7 +64,7 @@ const request = async <T>(path: string, init?: RequestInit) => {
   return body as T;
 };
 
-export type PromptGenreSummary = Genre;
+export type StorySparkGenreSummary = Genre;
 
 type GenresResponse = {
   readonly genres: readonly Genre[];
@@ -74,38 +78,22 @@ type WorldSettingsResponse = {
   readonly worldSettings: readonly WorldSetting[];
 };
 
-type PromptResponse = {
-  readonly prompt: GeneratePromptResult;
-  readonly genre: PromptGenreSummary;
+type StorySparkResponse = {
+  readonly storySpark: GenerateStorySparkResult;
+  readonly genre: StorySparkGenreSummary;
   readonly plotPoint: PlotPoint;
   readonly worldSetting: WorldSetting;
-  readonly history: PromptHistoryEntry;
+  readonly history: StorySparkHistoryEntry;
 };
 
-type RandomPromptResponse = PromptResponse;
+type RandomStorySparkResponse = StorySparkResponse;
 
-export type PromptHistoryViewMode = 'list' | 'grouped';
-
-export interface PromptHistoryQueryOptions {
-  readonly statuses?: readonly PromptStatusValue[];
+export interface StorySparkHistoryQueryOptions {
   readonly favorite?: boolean;
   readonly genreId?: string;
   readonly plotPointId?: string;
   readonly worldSettingId?: string;
-  readonly view?: PromptHistoryViewMode;
 }
-
-export type PromptHistoryResult =
-  | {
-      readonly kind: 'list';
-      readonly prompts: PromptHistoryEntry[];
-      readonly total: number;
-    }
-  | {
-      readonly kind: 'grouped';
-      readonly groups: PromptHistoryGroups;
-      readonly total: number;
-    };
 
 const buildUrl = (path: string) => `${API_PREFIX}${path.startsWith('/') ? path : `/${path}`}`;
 
@@ -124,26 +112,22 @@ export const getWorldSettings = async () => {
   return data.worldSettings;
 };
 
-export const createPrompt = async (payload: PromptRequestBody) => {
-  const data = await request<PromptResponse>(buildUrl('/prompt'), {
+export const createStorySpark = async (payload: StorySparkRequestBody) => {
+  const data = await request<StorySparkResponse>(buildUrl('/story-sparks'), {
     method: 'POST',
-    body: JSON.stringify(payload satisfies PromptRequestBody),
+    body: JSON.stringify(payload satisfies StorySparkRequestBody),
   });
 
   return data;
 };
 
-export const getRandomPrompt = async () => {
-  const data = await request<RandomPromptResponse>(buildUrl('/prompt/random'));
+export const getRandomStorySpark = async () => {
+  const data = await request<RandomStorySparkResponse>(buildUrl('/story-sparks/random'));
   return data;
 };
 
-const buildHistoryQuery = (options: PromptHistoryQueryOptions | undefined) => {
+const buildHistoryQuery = (options: StorySparkHistoryQueryOptions | undefined) => {
   const params = new URLSearchParams();
-
-  options?.statuses?.forEach((status) => {
-    params.append('status', status);
-  });
 
   if (typeof options?.favorite === 'boolean') {
     params.set('favorite', String(options.favorite));
@@ -161,54 +145,33 @@ const buildHistoryQuery = (options: PromptHistoryQueryOptions | undefined) => {
     params.set('worldSettingId', options.worldSettingId);
   }
 
-  if (options?.view === 'grouped') {
-    params.set('group', 'collection');
-  }
-
   const query = params.toString();
   return query.length > 0 ? `?${query}` : '';
 };
 
-export const getPromptHistory = async (
-  options?: PromptHistoryQueryOptions,
-): Promise<PromptHistoryResult> => {
+export const getStorySparkHistory = async (
+  options?: StorySparkHistoryQueryOptions,
+): Promise<StorySparkHistoryListResponse> => {
   const query = buildHistoryQuery(options);
-  const path = buildUrl(`/prompt/history${query}`);
-
-  if (options?.view === 'grouped') {
-    const data = await request<PromptHistoryGroupedResponse>(path);
-    return {
-      kind: 'grouped',
-      groups: data.groups,
-      total: data.total,
-    };
-  }
-
-  const data = await request<PromptHistoryListResponse>(path);
-  return {
-    kind: 'list',
-    prompts: data.prompts,
-    total: data.total,
-  };
+  const path = buildUrl(`/story-sparks${query}`);
+  return request<StorySparkHistoryListResponse>(path);
 };
 
-export const updatePromptHistory = async (
+export const updateStorySparkHistory = async (
   historyId: string,
-  updates: PromptHistoryUpdatePayload,
+  updates: StorySparkHistoryUpdatePayload,
 ) => {
-  const path = buildUrl(`/prompt/history/${encodeURIComponent(historyId)}`);
-  const data = await request<{ readonly prompt: PromptHistoryEntry }>(path, {
+  const path = buildUrl(`/story-sparks/${encodeURIComponent(historyId)}`);
+  const data = await request<{ readonly storySpark: StorySparkHistoryEntry }>(path, {
     method: 'PATCH',
-    body: JSON.stringify(updates),
+    body: JSON.stringify(updates satisfies StorySparkHistoryUpdatePayload),
   });
 
-  return data.prompt;
+  return data.storySpark;
 };
 
 export type {
-  PromptHistoryEntry,
-  PromptHistoryGroupKey,
-  PromptHistoryGroups,
-  PromptStatusValue,
-} from '@writers-block/api/src/history/types';
-export { PROMPT_STATUS_VALUES };
+  StorySparkHistoryEntry,
+  StorySparkHistoryListResponse,
+  StorySparkHistoryUpdatePayload,
+} from '@writers-block/api/src/storySparkHistory/types';

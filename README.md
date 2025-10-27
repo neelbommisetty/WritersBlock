@@ -15,7 +15,7 @@ WritersBlock is a storytelling playground and multi-package workspace dedicated 
 - Save standout stories, share them with friends, and follow favourite writers.
 - Encourage creators with thoughtful feedback or optional donations.
 
-WritersBlock's codebase is organised as a TypeScript-first monorepo, with the `@writers-block/story-prompt-generator` package owning curated presets and AI orchestration. Everything else in the workspace consumes that source of truth.
+WritersBlock's codebase is organised as a TypeScript-first monorepo, with the `@writers-block/story-spark-generator` package owning curated presets and AI orchestration. Everything else in the workspace consumes that source of truth.
 
 ## Project structure
 
@@ -24,9 +24,9 @@ WritersBlock's codebase is organised as a TypeScript-first monorepo, with the `@
 - [`libs/ai-core/`](libs/ai-core/) defines the shared LLM contract, middleware wrappers, and JSON validation helpers.
 - [`libs/ai-providers/`](libs/ai-providers/) hosts vendor adapters, the shared model registry, and routing utilities that produce
   ready-to-call `BaseModel` instances.
-- [`packages/story-prompt-generator/`](packages/story-prompt-generator/) publishes the preset catalogs and AI orchestration
-  helpers as `@writers-block/story-prompt-generator`.
-- [`apps/api/`](./apps/api/) hosts the Hono-based HTTP API that exposes prompt generation and preset catalogs as `@writers-block/api`.
+- [`packages/story-spark-generator/`](packages/story-spark-generator/) publishes the preset catalogs and AI orchestration
+  helpers as `@writers-block/story-spark-generator`.
+- [`apps/api/`](./apps/api/) hosts the Hono-based HTTP API that exposes story spark generation and preset catalogs as `@writers-block/api`.
 - [`types/`](types/) stores workspace-wide ambient type declarations for third-party packages that ship without typings.
 
 Additional foundational libraries belong under `libs/`, while future user-facing packages (UI, APIs, tooling CLIs) should be added
@@ -96,18 +96,18 @@ invoked from the repository root:
 pnpm build
 
 # Re-run only the story prompt generator build by scoping with a filter
-pnpm run build -- --filter=@writers-block/story-prompt-generator
+pnpm run build -- --filter=@writers-block/story-spark-generator
 
 # Build and type-check any workspace with dependency orchestration handled by Turbo
 pnpm turbo run build -- --filter=@writers-block/ai-providers
-pnpm turbo run typecheck -- --filter=@writers-block/story-prompt-generator
+pnpm turbo run typecheck -- --filter=@writers-block/story-spark-generator
 
 # Execute package tests with caching
 pnpm test
 
 # Target a single package's tests or lint step
-pnpm run test -- --filter=@writers-block/story-prompt-generator
-pnpm run lint -- --filter=@writers-block/story-prompt-generator
+pnpm run test -- --filter=@writers-block/story-spark-generator
+pnpm run lint -- --filter=@writers-block/story-spark-generator
 ```
 
 Turborepo tracks the `dist/**` output from the Rollup builds so that subsequent runs can reuse cached artefacts whenever inputs
@@ -176,17 +176,17 @@ When onboarding a teammate, point them at Neon's dashboard so they can create pe
 experiments. Once ready to promote schema changes, commit the updated Prisma schema and generated SQL
 so `prisma:migrate` stays deterministic across environments.
 
-## Story prompt generator (`@writers-block/story-prompt-generator`)
+## Story spark generator (`@writers-block/story-spark-generator`)
 
-The story prompt generator package now focuses solely on the AI workflow. It exports:
+The story spark generator package now focuses solely on the AI workflow. It exports:
 
-- Zod schemas and TypeScript types that describe prompt catalog records.
-- The `generatePrompt` helper used by hosted experiences.
+- Zod schemas and TypeScript types that describe story spark catalog records.
+- The `generateStorySpark` helper used by hosted experiences.
 
 Catalog data is persisted in the API database and seeded from fallback JSON during API startup. Retrieve presets through
-`@writers-block/api` (or the underlying Prisma models), then pass the selected records into `generatePrompt`.
+`@writers-block/api` (or the underlying Prisma models), then pass the selected records into `generateStorySpark`.
 
-Refer to the [package README](./packages/story-prompt-generator/README.md) for detailed usage examples and exported types.
+Refer to the [package README](./packages/story-spark-generator/README.md) for detailed usage examples and exported types.
 
 ## API server (`@writers-block/api`)
 
@@ -204,10 +204,10 @@ Set `PORT` to override the default `4000` listener when running locally. The ser
 - `GET /genres` – returns `{ "genres": Genre[] }` using the preset accessor.
 - `GET /plot-points` – returns `{ "plotPoints": PlotPoint[] }`.
 - `GET /world-settings` – returns `{ "worldSettings": WorldSetting[] }`.
-- `POST /prompt` – accepts JSON `{ genreId, plotPointId, worldSettingId }` with optional `includeHint`. The endpoint validates each id, returning `400` errors with `{ error: { code, message } }` when lookups fail, and responds with `{ prompt, genre, plotPoint, worldSetting, history }` on success. The `history` payload captures the persisted prompt record tied to the Clerk user.
-- `GET /prompt/random` – samples a random genre, plot point, and world setting before delegating to `generatePrompt`, returning the same payload shape (including `history`) as the deterministic route.
-- `GET /prompt/history` – lists prompt history for the authenticated user. Supply `status`, `favorite`, `genreId`, `plotPointId`, or `worldSettingId` query parameters to filter, and add `group=collection` to receive grouped results by status (`inProgress`, `completed`, `backlog`, `archived`). Combine with `favorite=true` to focus on starred prompts without changing the response shape.
-- `PATCH /prompt/history/:historyId` – updates the `status` and/or `isFavorite` flags for a specific prompt history record owned by the authenticated user.
+- `POST /story-sparks` – accepts JSON `{ genreId, plotPointId, worldSettingId }` with optional `includeHint`. The endpoint validates each id, returning `400` errors with `{ error: { code, message } }` when lookups fail, and responds with `{ storySpark, genre, plotPoint, worldSetting, history }` on success. The `history` payload captures the persisted story spark record tied to the Clerk user.
+- `GET /story-sparks/random` – samples a random genre, plot point, and world setting before delegating to `generateStorySpark`, returning the same payload shape (including `history`) as the deterministic route.
+- `GET /story-sparks` – lists story spark history for the authenticated user. Supply `favorite`, `genreId`, `plotPointId`, or `worldSettingId` query parameters to filter the results.
+- `PATCH /story-sparks/:historyId` – updates the `isFavorite` flag for a specific story spark history record owned by the authenticated user.
 
 Refer to [`apps/api/README.md`](./apps/api/README.md) for expanded examples or response payload samples as the service grows.
 

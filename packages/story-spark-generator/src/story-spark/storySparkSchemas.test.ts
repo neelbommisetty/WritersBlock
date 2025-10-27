@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { PromptGenInput, PromptGenOutput } from './schemas';
+import { StorySparkGenInput, StorySparkGenOutput } from './storySparkSchemas';
 
-describe('PromptGenInput schema', () => {
+describe('StorySparkGenInput schema', () => {
   const baseInput = {
     genre: {
       id: 'mystery.classic',
@@ -28,7 +28,7 @@ describe('PromptGenInput schema', () => {
   };
 
   it('accepts a fully populated payload', () => {
-    const result = PromptGenInput.parse({
+    const result = StorySparkGenInput.parse({
       ...baseInput,
       includeHint: false,
     });
@@ -37,13 +37,13 @@ describe('PromptGenInput schema', () => {
   });
 
   it('applies defaults when optional fields are omitted', () => {
-    const result = PromptGenInput.parse(baseInput);
+    const result = StorySparkGenInput.parse(baseInput);
     expect(result.includeHint).toBe(true);
   });
 
   it('rejects missing plot point information', () => {
     expect(() =>
-      PromptGenInput.parse({
+      StorySparkGenInput.parse({
         ...baseInput,
         plotPoint: {
           id: '',
@@ -57,11 +57,11 @@ describe('PromptGenInput schema', () => {
   });
 });
 
-describe('PromptGenOutput schema', () => {
+describe('StorySparkGenOutput schema', () => {
   it('accepts valid AI responses', () => {
-    const output = PromptGenOutput.parse({
+    const output = StorySparkGenOutput.parse({
       title: 'Shadows on the Pier',
-      prompt: 'Write a mystery set on a foggy dock.',
+      spark: 'Write a mystery set on a foggy dock.',
       hint: 'Lean into the tension between loyalty and truth.',
     });
 
@@ -70,9 +70,9 @@ describe('PromptGenOutput schema', () => {
 
   it('rejects responses without a hint', () => {
     expect(() =>
-      PromptGenOutput.parse({
+      StorySparkGenOutput.parse({
         title: 'Untitled Case',
-        prompt: 'Investigate the missing heirloom.',
+        spark: 'Investigate the missing heirloom.',
       }),
     ).toThrow();
   });

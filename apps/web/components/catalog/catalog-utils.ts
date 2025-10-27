@@ -2,7 +2,7 @@ import type {
   Genre,
   PlotPoint,
   WorldSetting,
-} from '@writers-block/story-prompt-generator';
+} from '@writers-block/story-spark-generator';
 
 export type CatalogOption = {
   readonly id: string;

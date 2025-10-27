@@ -1,4 +1,4 @@
-import type { Genre } from '@writers-block/story-prompt-generator';
+import type { Genre } from '@writers-block/story-spark-generator';
 
 import { proxyJson } from '@/lib/server/api-proxy';
 import { proxyFailure, proxySuccess } from '@/lib/server/next-proxy';
