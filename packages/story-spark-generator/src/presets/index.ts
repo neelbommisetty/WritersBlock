@@ -1,10 +1,4 @@
-export type {
-  Genre,
-  NoveltyType,
-  PlotPoint,
-  PromptCatalogs,
-  WorldSetting,
-} from './schema.js';
+export type { Genre, NoveltyType, PlotPoint, StorySparkCatalogs, WorldSetting } from './schema.js';
 
 export {
   NoveltySchema,

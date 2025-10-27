@@ -535,3 +535,12 @@ registerServiceRoute('promptGen', {
   retry: { retries: 2 },
 });
 
+registerServiceRoute('storySparkGen', {
+  strategy: ServiceRouteStrategy.RotatingFailover,
+  models: [
+    ModelKeyName.OpenAIGpt4oMini,
+    ModelKeyName.AnthropicClaude35HaikuLatest,
+    ModelKeyName.GoogleGemini25FlashLite,
+  ],
+  retry: { retries: 2 },
+});

@@ -21,7 +21,21 @@ const normaliseDistinctId = (value: string | null | undefined): string => {
   return 'anonymous';
 };
 
-export type PromptAnalyticsEvent =
+type StorySparkAnalyticsEvent =
+  | 'storySpark.generated'
+  | 'storySpark.validation_failed'
+  | 'storySpark.invalid_json'
+  | 'storySpark.genre_not_found'
+  | 'storySpark.plot_point_not_found'
+  | 'storySpark.world_setting_not_found'
+  | 'storySpark.generation_failed'
+  | 'storySpark.history_persist_failed'
+  | 'storySpark.history_updated'
+  | 'storySpark.history_listed'
+  | 'storySpark.history_query_failed'
+  | 'storySpark.history_query_invalid';
+
+type PromptAnalyticsEventLegacy =
   | 'prompt.generated'
   | 'prompt.validation_failed'
   | 'prompt.invalid_json'
@@ -33,7 +47,11 @@ export type PromptAnalyticsEvent =
   | 'prompt.history_updated'
   | 'prompt.history_listed'
   | 'prompt.history_query_failed'
-  | 'prompt.history_query_invalid'
+  | 'prompt.history_query_invalid';
+
+export type PromptAnalyticsEvent =
+  | StorySparkAnalyticsEvent
+  | PromptAnalyticsEventLegacy
   | 'session.save_succeeded'
   | 'session.save_failed'
   | 'session.save_invalid'

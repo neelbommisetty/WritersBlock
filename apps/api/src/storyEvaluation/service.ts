@@ -1,5 +1,5 @@
 export interface PromptContext {
-  promptHistoryId: string;
+  storySparkHistoryId: string;
   genre?: unknown;
   plotPoint?: unknown;
   worldSetting?: unknown;
@@ -20,8 +20,8 @@ export interface PromptAdherenceRequest {
 
 export interface PromptAdherenceResult {
   promptAdherenceScore: number | null;
-  breakdown: unknown | null;
-  metadata: unknown | null;
+  breakdown: unknown;
+  metadata: unknown;
   durationMs: number | null;
 }
 
@@ -34,8 +34,8 @@ export interface NextStepsRequest {
 }
 
 export interface NextStepsResult {
-  nextSteps: unknown | null;
-  metadata: unknown | null;
+  nextSteps: unknown;
+  metadata: unknown;
   durationMs: number | null;
 }
 
@@ -59,7 +59,7 @@ const buildStubMetadata = (durationMs: number) => ({
   source: 'stub-evaluator',
 });
 
-export const requestPromptAdherence = async ({
+export const requestPromptAdherence = ({
   sessionId,
   userId,
   includePromptAdherence,
@@ -72,26 +72,26 @@ export const requestPromptAdherence = async ({
   void promptContext;
 
   if (!includePromptAdherence) {
-    return {
+    return Promise.resolve({
       promptAdherenceScore: null,
       breakdown: null,
       metadata: buildStubMetadata(0),
       durationMs: 0,
-    };
+    });
   }
 
   const score = 6.6;
   const durationMs = 320;
 
-  return {
+  return Promise.resolve({
     promptAdherenceScore: score,
     breakdown: stubAdherenceBreakdown,
     metadata: buildStubMetadata(durationMs),
     durationMs,
-  };
+  });
 };
 
-export const requestNextSteps = async ({
+export const requestNextSteps = ({
   sessionId,
   userId,
   brainDump,
@@ -105,16 +105,16 @@ export const requestNextSteps = async ({
   void includePromptAdherence;
 
   const suggestions = [
-    { bucket: 'refine the brain dump', tip: 'Tighten the central spark into one vivid sentence.' },
+    { bucket: 'refine the draft', tip: 'Tighten the central spark into one vivid sentence.' },
     { bucket: 'build characters', tip: 'Add a contrasting trait that pushes your protagonist.' },
     { bucket: 'define stakes & conflict', tip: 'Spell out what happens if the plan fails.' },
   ];
 
   const durationMs = 210;
 
-  return {
+  return Promise.resolve({
     nextSteps: suggestions,
     metadata: buildStubMetadata(durationMs),
     durationMs,
-  };
+  });
 };

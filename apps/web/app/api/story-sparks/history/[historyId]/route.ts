@@ -1,8 +1,8 @@
 import type { NextRequest } from 'next/server';
 import type {
-  PromptHistoryEntry,
-  PromptHistoryUpdatePayload,
-} from '@writers-block/api/src/history/types';
+  StorySparkHistoryEntry,
+  StorySparkHistoryUpdatePayload,
+} from '@writers-block/api/src/storySparkHistory/types';
 
 import { requireAuthToken } from '@/lib/server/auth';
 import { proxyRequest } from '@/lib/server/api-proxy';
@@ -23,10 +23,10 @@ export async function PATCH(
     );
   }
 
-  let payload: PromptHistoryUpdatePayload;
+  let payload: StorySparkHistoryUpdatePayload;
 
   try {
-    payload = (await request.json()) as PromptHistoryUpdatePayload;
+    payload = (await request.json()) as StorySparkHistoryUpdatePayload;
   } catch {
     return proxyFailure(
       Object.assign(new Error('Invalid JSON payload'), {
@@ -38,8 +38,8 @@ export async function PATCH(
 
   try {
     const { token } = await requireAuthToken();
-    const result = await proxyRequest<{ prompt: PromptHistoryEntry }>(
-      `/prompt/history/${encodeURIComponent(historyId)}`,
+    const result = await proxyRequest<{ storySpark: StorySparkHistoryEntry }>(
+      `/story-sparks/${encodeURIComponent(historyId)}`,
       {
         method: 'PATCH',
         headers: {
@@ -52,7 +52,7 @@ export async function PATCH(
 
     if (!result.ok) {
       return proxyFailure(
-        Object.assign(new Error('Failed to update prompt history'), {
+        Object.assign(new Error('Failed to update story spark history'), {
           status: result.status,
           payload: result.payload,
         }),

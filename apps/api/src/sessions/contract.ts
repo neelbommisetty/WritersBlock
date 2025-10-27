@@ -20,10 +20,10 @@ const jsonValueSchema: z.ZodType<unknown> = z.lazy(() =>
 
 export const UpdateWritingSessionSchema = z
   .object({
-    promptHistoryId: z
+    storySparkHistoryId: z
       .string()
       .trim()
-      .min(1, 'promptHistoryId cannot be empty.')
+      .min(1, 'storySparkHistoryId cannot be empty.')
       .optional()
       .or(z.literal(null)),
     status: WritingSessionStatusSchema.optional(),
@@ -34,7 +34,7 @@ export const UpdateWritingSessionSchema = z
   .strict()
   .refine(
     (value) =>
-      value.promptHistoryId !== undefined ||
+      value.storySparkHistoryId !== undefined ||
       value.status !== undefined ||
       value.includePromptAdherence !== undefined ||
       value.content !== undefined ||

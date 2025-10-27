@@ -1,6 +1,11 @@
 import { Hono, type Context } from 'hono';
 import { clerkMiddleware, getAuth } from '@hono/clerk-auth';
-import { generatePrompt, type Genre, type PlotPoint, type WorldSetting } from '@writers-block/story-prompt-generator';
+import {
+  generateStorySpark,
+  type Genre,
+  type PlotPoint,
+  type WorldSetting,
+} from '@writers-block/story-spark-generator';
 import type { Prisma } from '@prisma/client';
 import {
   ensureCatalogsSeeded,
@@ -17,24 +22,18 @@ import { configureProviderDefaults } from './bootstrapProviders.js';
 import { capturePromptEvent } from './analytics/posthog.js';
 import { getClerkMiddlewareConfig } from './auth.js';
 import {
-  createPromptHistory,
-  findPromptHistoryForUser,
-  groupPromptHistory,
-  listPromptHistory,
-  updatePromptHistory,
-} from './history/service.js';
-import {
-  PROMPT_STATUS_VALUES,
-  type PromptHistoryFilterOptions,
-  type PromptHistoryGroupedResponse,
-  type PromptHistoryListResponse,
-  type PromptHistoryEntry,
-  type PromptHistoryUpdatePayload,
-  type PromptStatusValue,
-  isPromptStatusValue,
-} from './history/types.js';
-import { PromptRequestSchema } from './prompt/contract.js';
-import type { PromptRequestBody } from './prompt/contract.js';
+  createStorySparkHistory,
+  findStorySparkHistoryForUser,
+  listStorySparkHistory,
+  updateStorySparkHistory,
+} from './storySparkHistory/service.js';
+import type {
+  StorySparkHistoryEntry,
+  StorySparkHistoryFilterOptions,
+  StorySparkHistoryListResponse,
+  StorySparkHistoryUpdatePayload,
+} from './storySparkHistory/types.js';
+import { StorySparkRequestSchema } from './storySpark/contract.js';
 import {
   EvaluateWritingSessionSchema,
   UpdateWritingSessionSchema,
@@ -57,17 +56,11 @@ import {
   type PromptContext,
 } from './storyEvaluation/service.js';
 
-const UpdatePromptHistorySchema = z
+const UpdateStorySparkHistorySchema = z
   .object({
-    status: z.enum(['BACKLOG', 'IN_PROGRESS', 'COMPLETED', 'ARCHIVED']).optional(),
     isFavorite: z.boolean().optional(),
   })
-  .refine(
-    (value) => value.status !== undefined || value.isFavorite !== undefined,
-    'At least one field must be provided.',
-  );
-
-type UpdatePromptHistoryRequest = z.infer<typeof UpdatePromptHistorySchema>;
+  .refine((value) => value.isFavorite !== undefined, 'At least one field must be provided.');
 
 const structuredCloneFn: (<T>(value: T) => T) | undefined = (
   globalThis as { structuredClone?: <T>(value: T) => T }
@@ -109,7 +102,7 @@ const resolveDistinctId = (c: Context): string | undefined => {
 
 const resolveGenreLabel = (genre: Genre): string => genre.name ?? genre.id;
 
-const buildPromptGenre = (genre: Genre) => ({
+const buildStorySparkGenre = (genre: Genre) => ({
   id: genre.id,
   name: resolveGenreLabel(genre),
   description: genre.description,
@@ -130,20 +123,20 @@ const pickRandom = <T>(items: readonly T[], label: string): T => {
   return items[index];
 };
 
-const buildPromptPayload = (
+const buildStorySparkPayload = (
   genre: Genre,
   plotPoint: PlotPoint,
   setting: WorldSetting,
   includeHint: boolean | undefined,
 ) => ({
-  genre: buildPromptGenre(genre),
+  genre: buildStorySparkGenre(genre),
   plotPoint: cloneValue(plotPoint),
   setting: cloneValue(setting),
   ...(typeof includeHint === 'boolean' ? { includeHint } : {}),
 });
 
-const buildPromptContext = (history: PromptHistoryEntry): PromptContext => ({
-  promptHistoryId: history.id,
+const buildStorySparkContext = (history: StorySparkHistoryEntry): PromptContext => ({
+  storySparkHistoryId: history.id,
   genre: history.genre,
   plotPoint: history.plotPoint,
   worldSetting: history.worldSetting,
@@ -177,48 +170,9 @@ const parseOptionalBoolean = (
   };
 };
 
-const parseStatuses = (
-  rawValues: readonly string[],
-): { success: true; value: PromptStatusValue[] } | { success: false; message: string } => {
-  if (rawValues.length === 0) {
-    return { success: true, value: [] };
-  }
-
-  const flattened = rawValues.flatMap((value) => value.split(','));
-  const normalised = flattened
-    .map((value) => value.trim())
-    .filter((value): value is string => value.length > 0)
-    .map((value) => value.toUpperCase());
-
-  if (normalised.length === 0) {
-    return { success: true, value: [] };
-  }
-
-  const invalid = normalised.filter((value) => !isPromptStatusValue(value));
-
-  if (invalid.length > 0) {
-    const uniqueInvalid = Array.from(new Set(invalid));
-    const suffix = uniqueInvalid.length > 1 ? 'values' : 'value';
-    return {
-      success: false,
-      message: `Unsupported status ${suffix}: ${uniqueInvalid.join(', ')}. Allowed values: ${PROMPT_STATUS_VALUES.join(', ')}.`,
-    };
-  }
-
-  return {
-    success: true,
-    value: normalised as PromptStatusValue[],
-  };
-};
-
 const parseHistoryQuery = (
   url: URL,
-): { success: true; filters: PromptHistoryFilterOptions; grouped: boolean } | { success: false; message: string } => {
-  const statusParam = parseStatuses(url.searchParams.getAll('status'));
-  if (!statusParam.success) {
-    return statusParam;
-  }
-
+): { success: true; filters: StorySparkHistoryFilterOptions } | { success: false; message: string } => {
   const favoriteParam = parseOptionalBoolean(url.searchParams.get('favorite'), 'favorite');
   if (!favoriteParam.success) {
     return favoriteParam;
@@ -232,21 +186,14 @@ const parseHistoryQuery = (
   const trimmedPlotPointId = plotPointId?.trim();
   const trimmedWorldSettingId = worldSettingId?.trim();
 
-  const filters: PromptHistoryFilterOptions = {
-    ...(statusParam.value.length > 0 ? { statuses: statusParam.value } : {}),
+  const filters: StorySparkHistoryFilterOptions = {
     ...(favoriteParam.value !== undefined ? { favorite: favoriteParam.value } : {}),
     ...(trimmedGenreId ? { genreId: trimmedGenreId } : {}),
     ...(trimmedPlotPointId ? { plotPointId: trimmedPlotPointId } : {}),
     ...(trimmedWorldSettingId ? { worldSettingId: trimmedWorldSettingId } : {}),
   };
 
-  const grouped = url.searchParams.get('group') === 'collection';
-
-  return {
-    success: true,
-    filters,
-    grouped,
-  };
+  return { success: true, filters };
 };
 
 type AuthCheckResult =
@@ -307,7 +254,7 @@ app.get('/plot-points', async (c) => c.json({ plotPoints: await listPlotPoints()
 
 app.get('/world-settings', async (c) => c.json({ worldSettings: await listWorldSettings() }));
 
-app.post('/prompt', async (c) => {
+app.post('/story-sparks', async (c) => {
   const authCheck = ensureAuthenticated(c);
   if ('response' in authCheck) {
     return authCheck.response;
@@ -320,12 +267,12 @@ app.post('/prompt', async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    logger.warn('Received invalid JSON payload for /prompt');
+    logger.warn('Received invalid JSON payload for /story-sparks');
     capturePromptEvent({
-      event: 'prompt.invalid_json',
+      event: 'storySpark.invalid_json',
       distinctId,
       properties: {
-        route: '/prompt',
+        route: '/story-sparks',
         method: 'POST',
         errorCode: 'INVALID_JSON',
       },
@@ -333,16 +280,16 @@ app.post('/prompt', async (c) => {
     return c.json(formatErrorResponse('INVALID_JSON', 'Request body must be valid JSON.'), 400);
   }
 
-  const validation = PromptRequestSchema.safeParse(body);
+  const validation = StorySparkRequestSchema.safeParse(body);
   if (!validation.success) {
     const firstIssue = validation.error.issues[0];
     const message = firstIssue?.message ?? 'Invalid request payload.';
-    logger.warn('Prompt request failed validation', { message });
+    logger.warn('Story spark request failed validation', { message });
     capturePromptEvent({
-      event: 'prompt.validation_failed',
+      event: 'storySpark.validation_failed',
       distinctId,
       properties: {
-        route: '/prompt',
+        route: '/story-sparks',
         method: 'POST',
         errorCode: 'INVALID_REQUEST',
       },
@@ -353,7 +300,7 @@ app.post('/prompt', async (c) => {
   const { genreId, plotPointId, worldSettingId, includeHint } = validation.data;
   const includeHintFlag = includeHint ?? true;
 
-  logger.debug('Processing prompt request', {
+  logger.debug('Processing story spark request', {
     genreId,
     plotPointId,
     worldSettingId,
@@ -361,12 +308,12 @@ app.post('/prompt', async (c) => {
 
   const genre = await findGenreById(genreId);
   if (!genre) {
-    logger.warn('Prompt request referenced unknown genre', { genreId });
+    logger.warn('Story spark request referenced unknown genre', { genreId });
     capturePromptEvent({
-      event: 'prompt.genre_not_found',
+      event: 'storySpark.genre_not_found',
       distinctId,
       properties: {
-        route: '/prompt',
+        route: '/story-sparks',
         method: 'POST',
         genreId,
         errorCode: 'GENRE_NOT_FOUND',
@@ -380,12 +327,12 @@ app.post('/prompt', async (c) => {
 
   const plotPoint = await findPlotPointById(plotPointId);
   if (!plotPoint) {
-    logger.warn('Prompt request referenced unknown plot point', { plotPointId });
+    logger.warn('Story spark request referenced unknown plot point', { plotPointId });
     capturePromptEvent({
-      event: 'prompt.plot_point_not_found',
+      event: 'storySpark.plot_point_not_found',
       distinctId,
       properties: {
-        route: '/prompt',
+        route: '/story-sparks',
         method: 'POST',
         plotPointId,
         errorCode: 'PLOT_POINT_NOT_FOUND',
@@ -399,12 +346,12 @@ app.post('/prompt', async (c) => {
 
   const worldSetting = await findWorldSettingById(worldSettingId);
   if (!worldSetting) {
-    logger.warn('Prompt request referenced unknown world setting', { worldSettingId });
+    logger.warn('Story spark request referenced unknown world setting', { worldSettingId });
     capturePromptEvent({
-      event: 'prompt.world_setting_not_found',
+      event: 'storySpark.world_setting_not_found',
       distinctId,
       properties: {
-        route: '/prompt',
+        route: '/story-sparks',
         method: 'POST',
         worldSettingId,
         errorCode: 'WORLD_SETTING_NOT_FOUND',
@@ -420,53 +367,53 @@ app.post('/prompt', async (c) => {
   }
 
   try {
-    const promptResult = await generatePrompt(
-      buildPromptPayload(genre, plotPoint, worldSetting, includeHintFlag),
+    const storySparkResult = await generateStorySpark(
+      buildStorySparkPayload(genre, plotPoint, worldSetting, includeHintFlag),
     );
 
     let historyEntry;
 
     try {
-      historyEntry = await createPromptHistory({
+      historyEntry = await createStorySparkHistory({
         userId: authCheck.userId,
         genre,
         plotPoint,
         worldSetting,
-        prompt: promptResult,
+        storySpark: storySparkResult,
         includeHint: includeHintFlag,
       });
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : 'Unknown error while storing prompt history.';
-      logger.error('Failed to persist prompt history entry', {
+        error instanceof Error ? error.message : 'Unknown error while storing story spark history.';
+      logger.error('Failed to persist story spark history entry', {
         genreId,
         plotPointId,
         worldSettingId,
         error: message,
       });
       capturePromptEvent({
-        event: 'prompt.history_persist_failed',
+        event: 'storySpark.history_persist_failed',
         distinctId,
         properties: {
-          route: '/prompt',
+          route: '/story-sparks',
           method: 'POST',
           genreId,
           plotPointId,
           worldSettingId,
-          errorCode: 'PROMPT_HISTORY_PERSIST_FAILED',
+          errorCode: 'STORY_SPARK_HISTORY_PERSIST_FAILED',
           error: message,
         },
       });
       return c.json(
         formatErrorResponse(
-          'PROMPT_HISTORY_PERSIST_FAILED',
-          'Unable to store prompt history for this request.',
+          'STORY_SPARK_HISTORY_PERSIST_FAILED',
+          'Unable to store story spark history for this request.',
         ),
         500,
       );
     }
 
-    logger.info('Generated prompt for request', {
+    logger.info('Generated story spark for request', {
       genreId,
       plotPointId,
       worldSettingId,
@@ -475,10 +422,10 @@ app.post('/prompt', async (c) => {
     });
 
     capturePromptEvent({
-      event: 'prompt.generated',
+      event: 'storySpark.generated',
       distinctId,
       properties: {
-        route: '/prompt',
+        route: '/story-sparks',
         method: 'POST',
         genreId,
         plotPointId,
@@ -490,7 +437,7 @@ app.post('/prompt', async (c) => {
     });
 
     return c.json({
-      prompt: promptResult,
+      storySpark: storySparkResult,
       genre: buildResponseGenre(genre),
       plotPoint: cloneValue(plotPoint),
       worldSetting: cloneValue(worldSetting),
@@ -498,8 +445,8 @@ app.post('/prompt', async (c) => {
     });
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : 'Unknown error while generating prompt.';
-    logger.error('Prompt generation failed for request', {
+      error instanceof Error ? error.message : 'Unknown error while generating story spark.';
+    logger.error('Story spark generation failed for request', {
       genreId,
       plotPointId,
       worldSettingId,
@@ -507,25 +454,25 @@ app.post('/prompt', async (c) => {
       durationMs: Date.now() - start,
     });
     capturePromptEvent({
-      event: 'prompt.generation_failed',
+      event: 'storySpark.generation_failed',
       distinctId,
       properties: {
-        route: '/prompt',
+        route: '/story-sparks',
         method: 'POST',
         genreId,
         plotPointId,
         worldSettingId,
         durationMs: Date.now() - start,
         generationType: 'custom',
-        errorCode: 'PROMPT_GENERATION_FAILED',
+        errorCode: 'STORY_SPARK_GENERATION_FAILED',
         error: message,
       },
     });
-    return c.json(formatErrorResponse('PROMPT_GENERATION_FAILED', message), 500);
+    return c.json(formatErrorResponse('STORY_SPARK_GENERATION_FAILED', message), 500);
   }
 });
 
-app.get('/prompt/random', async (c) => {
+app.get('/story-sparks/random', async (c) => {
   const authCheck = ensureAuthenticated(c);
   if ('response' in authCheck) {
     return authCheck.response;
@@ -544,53 +491,53 @@ app.get('/prompt/random', async (c) => {
     const plotPoint = pickRandom(plotPoints, 'plot points');
     const worldSetting = pickRandom(worldSettings, 'world settings');
 
-    const promptResult = await generatePrompt(
-      buildPromptPayload(genre, plotPoint, worldSetting, true),
+    const storySparkResult = await generateStorySpark(
+      buildStorySparkPayload(genre, plotPoint, worldSetting, true),
     );
 
     let historyEntry;
 
     try {
-      historyEntry = await createPromptHistory({
+      historyEntry = await createStorySparkHistory({
         userId: authCheck.userId,
         genre,
         plotPoint,
         worldSetting,
-        prompt: promptResult,
+        storySpark: storySparkResult,
         includeHint: true,
       });
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : 'Unknown error while storing prompt history.';
-      logger.error('Failed to persist prompt history entry for random prompt', {
+        error instanceof Error ? error.message : 'Unknown error while storing story spark history.';
+      logger.error('Failed to persist story spark history entry for random story spark', {
         genreId: genre.id,
         plotPointId: plotPoint.id,
         worldSettingId: worldSetting.id,
         error: message,
       });
       capturePromptEvent({
-        event: 'prompt.history_persist_failed',
+        event: 'storySpark.history_persist_failed',
         distinctId,
         properties: {
-          route: '/prompt/random',
+          route: '/story-sparks/random',
           method: 'GET',
           genreId: genre.id,
           plotPointId: plotPoint.id,
           worldSettingId: worldSetting.id,
-          errorCode: 'PROMPT_HISTORY_PERSIST_FAILED',
+          errorCode: 'STORY_SPARK_HISTORY_PERSIST_FAILED',
           error: message,
         },
       });
       return c.json(
         formatErrorResponse(
-          'PROMPT_HISTORY_PERSIST_FAILED',
-          'Unable to store prompt history for this request.',
+          'STORY_SPARK_HISTORY_PERSIST_FAILED',
+          'Unable to store story spark history for this request.',
         ),
         500,
       );
     }
 
-    logger.info('Generated random prompt', {
+    logger.info('Generated random story spark', {
       genreId: genre.id,
       plotPointId: plotPoint.id,
       worldSettingId: worldSetting.id,
@@ -599,10 +546,10 @@ app.get('/prompt/random', async (c) => {
     });
 
     capturePromptEvent({
-      event: 'prompt.generated',
+      event: 'storySpark.generated',
       distinctId,
       properties: {
-        route: '/prompt/random',
+        route: '/story-sparks/random',
         method: 'GET',
         genreId: genre.id,
         plotPointId: plotPoint.id,
@@ -614,7 +561,7 @@ app.get('/prompt/random', async (c) => {
     });
 
     return c.json({
-      prompt: promptResult,
+      storySpark: storySparkResult,
       genre: buildResponseGenre(genre),
       plotPoint: cloneValue(plotPoint),
       worldSetting: cloneValue(worldSetting),
@@ -622,28 +569,28 @@ app.get('/prompt/random', async (c) => {
     });
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : 'Unknown error while generating prompt.';
-    logger.error('Random prompt generation failed', {
+      error instanceof Error ? error.message : 'Unknown error while generating story spark.';
+    logger.error('Random story spark generation failed', {
       error: message,
       durationMs: Date.now() - start,
     });
     capturePromptEvent({
-      event: 'prompt.generation_failed',
+      event: 'storySpark.generation_failed',
       distinctId,
       properties: {
-        route: '/prompt/random',
+        route: '/story-sparks/random',
         method: 'GET',
         durationMs: Date.now() - start,
         generationType: 'random',
-        errorCode: 'PROMPT_GENERATION_FAILED',
+        errorCode: 'STORY_SPARK_GENERATION_FAILED',
         error: message,
       },
     });
-    return c.json(formatErrorResponse('PROMPT_GENERATION_FAILED', message), 500);
+    return c.json(formatErrorResponse('STORY_SPARK_GENERATION_FAILED', message), 500);
   }
 });
 
-app.get('/prompt/history', async (c) => {
+app.get('/story-sparks', async (c) => {
   const authCheck = ensureAuthenticated(c);
   if ('response' in authCheck) {
     return authCheck.response;
@@ -651,7 +598,7 @@ app.get('/prompt/history', async (c) => {
 
   const start = Date.now();
   const distinctId = resolveDistinctId(c);
-  const route = '/prompt/history';
+  const route = '/story-sparks';
   const method = 'GET';
 
   const url = new URL(c.req.url, 'http://localhost');
@@ -660,7 +607,7 @@ app.get('/prompt/history', async (c) => {
   if (!parsed.success) {
     logger.warn('Prompt history query failed validation', { reason: parsed.message });
     capturePromptEvent({
-      event: 'prompt.history_query_invalid',
+      event: 'storySpark.history_query_invalid',
       distinctId,
       properties: {
         route,
@@ -673,77 +620,53 @@ app.get('/prompt/history', async (c) => {
     return c.json(formatErrorResponse('INVALID_QUERY', parsed.message), 400);
   }
 
-  let entries: PromptHistoryListResponse['prompts'] = [];
+  let entries: StorySparkHistoryListResponse['storySparks'] = [];
 
   try {
-    entries = await listPromptHistory({
+    entries = await listStorySparkHistory({
       userId: authCheck.userId,
       filters: parsed.filters,
     });
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : 'Unknown error while retrieving prompt history.';
-    logger.error('Failed to retrieve prompt history', { error: message });
+      error instanceof Error ? error.message : 'Unknown error while retrieving story spark history.';
+    logger.error('Failed to retrieve story spark history', { error: message });
     capturePromptEvent({
-      event: 'prompt.history_query_failed',
+      event: 'storySpark.history_query_failed',
       distinctId,
       properties: {
         route,
         method,
         durationMs: Date.now() - start,
-        errorCode: 'PROMPT_HISTORY_QUERY_FAILED',
+        errorCode: 'STORY_SPARK_HISTORY_QUERY_FAILED',
         error: message,
         filters: parsed.filters,
-        grouped: parsed.grouped,
       },
     });
-    return c.json(formatErrorResponse('PROMPT_HISTORY_QUERY_FAILED', message), 500);
+    return c.json(formatErrorResponse('STORY_SPARK_HISTORY_QUERY_FAILED', message), 500);
   }
 
-  const baseProperties = {
-    route,
-    method,
-    durationMs: Date.now() - start,
+  const response: StorySparkHistoryListResponse = {
     total: entries.length,
-    grouped: parsed.grouped,
-    filters: parsed.filters,
-  };
-
-  if (parsed.grouped) {
-    const groups = groupPromptHistory(entries);
-    const response: PromptHistoryGroupedResponse = {
-      total: entries.length,
-      groups,
-    };
-    capturePromptEvent({
-      event: 'prompt.history_listed',
-      distinctId,
-      properties: {
-        ...baseProperties,
-        responseKind: 'grouped',
-      },
-    });
-    return c.json(response);
-  }
-
-  const response: PromptHistoryListResponse = {
-    total: entries.length,
-    prompts: entries,
+    storySparks: entries,
   };
 
   capturePromptEvent({
-    event: 'prompt.history_listed',
+    event: 'storySpark.history_listed',
     distinctId,
     properties: {
-      ...baseProperties,
-      responseKind: 'list',
+      route,
+      method,
+      durationMs: Date.now() - start,
+      total: entries.length,
+      filters: parsed.filters,
     },
   });
 
   return c.json(response);
 });
 
-app.patch('/prompt/history/:historyId', async (c) => {
+app.patch('/story-sparks/:historyId', async (c) => {
   const authCheck = ensureAuthenticated(c);
   if ('response' in authCheck) {
     return authCheck.response;
@@ -767,55 +690,56 @@ app.patch('/prompt/history/:historyId', async (c) => {
     return c.json(formatErrorResponse('INVALID_JSON', 'Request body must be valid JSON.'), 400);
   }
 
-  const validation = UpdatePromptHistorySchema.safeParse(payload);
+  const validation = UpdateStorySparkHistorySchema.safeParse(payload);
   if (!validation.success) {
     const message = validation.error.issues[0]?.message ?? 'Invalid request payload.';
     return c.json(formatErrorResponse('INVALID_REQUEST', message), 400);
   }
 
-  const updates: PromptHistoryUpdatePayload = validation.data;
+  const updates: StorySparkHistoryUpdatePayload = validation.data;
 
   let updated;
 
   try {
-    updated = await updatePromptHistory({
+    updated = await updateStorySparkHistory({
       userId: authCheck.userId,
-      historyId: trimmedHistoryId,
+      storySparkHistoryId: trimmedHistoryId,
       updates,
     });
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : 'Unknown error while updating prompt history.';
-    logger.error('Failed to update prompt history entry', { historyId: trimmedHistoryId, error: message });
-    return c.json(formatErrorResponse('PROMPT_HISTORY_UPDATE_FAILED', message), 500);
+      error instanceof Error ? error.message : 'Unknown error while updating story spark history.';
+    logger.error('Failed to update story spark history entry', {
+      historyId: trimmedHistoryId,
+      error: message,
+    });
+    return c.json(formatErrorResponse('STORY_SPARK_HISTORY_UPDATE_FAILED', message), 500);
   }
 
   if (!updated) {
     return c.json(
-      formatErrorResponse('PROMPT_HISTORY_NOT_FOUND', 'Prompt history entry was not found.'),
+      formatErrorResponse('STORY_SPARK_HISTORY_NOT_FOUND', 'Story spark history entry was not found.'),
       404,
     );
   }
 
-  logger.info('Updated prompt history entry', {
+  logger.info('Updated story spark history entry', {
     historyId: trimmedHistoryId,
-    ...(updates.status ? { status: updates.status } : {}),
     ...(updates.isFavorite !== undefined ? { isFavorite: updates.isFavorite } : {}),
   });
 
   capturePromptEvent({
-    event: 'prompt.history_updated',
+    event: 'storySpark.history_updated',
     distinctId: resolveDistinctId(c),
     properties: {
-      route: `/prompt/history/${trimmedHistoryId}`,
+      route: `/story-sparks/${trimmedHistoryId}`,
       method: 'PATCH',
       historyId: trimmedHistoryId,
-      ...(updates.status ? { status: updates.status } : {}),
       ...(updates.isFavorite !== undefined ? { isFavorite: updates.isFavorite } : {}),
     },
   });
 
-  return c.json({ prompt: updated });
+  return c.json({ storySpark: updated });
 });
 
 app.patch('/sessions/:sessionId', async (c) => {
@@ -881,13 +805,13 @@ app.patch('/sessions/:sessionId', async (c) => {
 
   const body = validation.data;
 
-  const promptHistoryId =
-    body.promptHistoryId === undefined ? undefined : body.promptHistoryId ?? null;
+  const storySparkHistoryId =
+    body.storySparkHistoryId === undefined ? undefined : body.storySparkHistoryId ?? null;
 
-  if (typeof promptHistoryId === 'string') {
-    const history = await findPromptHistoryForUser({
+  if (typeof storySparkHistoryId === 'string') {
+    const history = await findStorySparkHistoryForUser({
       userId: authCheck.userId,
-      historyId: promptHistoryId,
+      storySparkHistoryId,
     });
 
     if (!history) {
@@ -898,14 +822,14 @@ app.patch('/sessions/:sessionId', async (c) => {
           route: `/sessions/${sessionId}`,
           method: 'PATCH',
           sessionId,
-          promptHistoryId,
-          errorCode: 'PROMPT_HISTORY_NOT_FOUND',
+          storySparkHistoryId,
+          errorCode: 'STORY_SPARK_HISTORY_NOT_FOUND',
         },
       });
       return c.json(
         formatErrorResponse(
-          'PROMPT_HISTORY_NOT_FOUND',
-          'Prompt history entry was not found for the current user.',
+          'STORY_SPARK_HISTORY_NOT_FOUND',
+          'Story spark history entry was not found for the current user.',
         ),
         404,
       );
@@ -916,7 +840,7 @@ app.patch('/sessions/:sessionId', async (c) => {
     const session = await saveWritingSession({
       sessionId,
       userId: authCheck.userId,
-      promptHistoryId,
+      storySparkHistoryId,
       status: body.status,
       includePromptAdherence: body.includePromptAdherence,
       content:
@@ -931,7 +855,7 @@ app.patch('/sessions/:sessionId', async (c) => {
         route: `/sessions/${sessionId}`,
         method: 'PATCH',
         sessionId,
-        promptHistoryId: session.promptHistoryId ?? null,
+        storySparkHistoryId: session.storySparkHistoryId ?? null,
         includePromptAdherence: session.includePromptAdherence,
         status: session.status,
         durationMs: Date.now() - start,
@@ -954,7 +878,7 @@ app.patch('/sessions/:sessionId', async (c) => {
         route: `/sessions/${sessionId}`,
         method: 'PATCH',
         sessionId,
-        promptHistoryId,
+        storySparkHistoryId,
         errorCode,
         durationMs: Date.now() - start,
       },
@@ -1059,13 +983,13 @@ app.post('/sessions/:sessionId/evaluations', async (c) => {
     validation.data.includePromptAdherence ?? session.includePromptAdherence;
 
   let promptContext: PromptContext | undefined;
-  if (session.promptHistoryId) {
-    const promptHistory = await findPromptHistoryForUser({
+  if (session.storySparkHistoryId) {
+    const storySparkHistory = await findStorySparkHistoryForUser({
       userId: authCheck.userId,
-      historyId: session.promptHistoryId,
+      storySparkHistoryId: session.storySparkHistoryId,
     });
-    if (promptHistory) {
-      promptContext = buildPromptContext(promptHistory);
+    if (storySparkHistory) {
+      promptContext = buildStorySparkContext(storySparkHistory);
     }
   }
 
@@ -1143,7 +1067,7 @@ app.post('/sessions/:sessionId/evaluations', async (c) => {
         route,
         method: 'POST',
         sessionId,
-        promptHistoryId: updatedSession?.promptHistoryId ?? null,
+        storySparkHistoryId: updatedSession?.storySparkHistoryId ?? null,
         includePromptAdherence,
         promptAdherenceScore: evaluation.promptAdherenceScore ?? null,
         durationMs,
@@ -1169,7 +1093,7 @@ app.post('/sessions/:sessionId/evaluations', async (c) => {
         route,
         method: 'POST',
         sessionId,
-        promptHistoryId: session.promptHistoryId ?? null,
+        storySparkHistoryId: session.storySparkHistoryId ?? null,
         includePromptAdherence,
         errorCode: 'EVALUATION_FAILED',
         durationMs: Date.now() - requestStart,
@@ -1193,17 +1117,12 @@ export const config = {
 } as const;
 
 export type App = typeof app;
-export type { PromptRequestBody } from './prompt/contract.js';
+export type { StorySparkRequestBody } from './storySpark/contract.js';
 
-export {
-  PROMPT_STATUS_VALUES,
-  type PromptHistoryEntry,
-  type PromptHistoryGroupedResponse,
-  type PromptHistoryGroups,
-  type PromptHistoryGroupKey,
-  type PromptHistoryListResponse,
-  type PromptHistoryUpdatePayload,
-  type PromptStatusValue,
-} from './history/types.js';
+export type {
+  StorySparkHistoryEntry,
+  StorySparkHistoryListResponse,
+  StorySparkHistoryUpdatePayload,
+} from './storySparkHistory/types.js';
 
 export default app;

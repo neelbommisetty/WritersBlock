@@ -10,7 +10,7 @@ import {
   type PlotPoint,
   type WorldSetting,
   NoveltySchema,
-} from '@writers-block/story-prompt-generator';
+} from '@writers-block/story-spark-generator';
 
 import { prisma } from '../db/client.js';
 

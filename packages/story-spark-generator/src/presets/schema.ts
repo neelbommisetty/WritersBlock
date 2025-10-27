@@ -49,7 +49,7 @@ export type PlotPoint = z.infer<typeof PlotPointSchema>;
 export type WorldSetting = z.infer<typeof WorldSettingSchema>;
 export type NoveltyType = z.infer<typeof NoveltySchema>;
 
-export interface PromptCatalogs {
+export interface StorySparkCatalogs {
   genres: Genre[];
   plotPoints: PlotPoint[];
   settings: WorldSetting[];

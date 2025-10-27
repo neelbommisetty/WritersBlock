@@ -3,18 +3,11 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
+  provider = "postgresql"
+  url      = env("POSTGRES_PRISMA_URL")
 }
 
-enum PromptStatus {
-  BACKLOG
-  IN_PROGRESS
-  COMPLETED
-  ARCHIVED
-}
-
-enum PromptCatalog {
+enum StorySparkCatalog {
   GENRE
   PLOT_POINT
   WORLD_SETTING
@@ -56,81 +49,79 @@ model WorldSettingPreset {
   updatedAt   DateTime @updatedAt
 }
 
-model PromptHistory {
-  id             String          @id @default(uuid())
+model StorySparkHistory {
+  id             String   @id @default(uuid())
   clerkUserId    String
-  status         PromptStatus    @default(BACKLOG)
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  includeHint    Boolean         @default(true)
-  isFavorite     Boolean         @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  includeHint    Boolean  @default(true)
+  isFavorite     Boolean  @default(false)
   genreId        String
   plotPointId    String
   worldSettingId String
-  promptTitle    String?
-  promptBody     String?
-  promptHint     String?
+  sparkTitle     String?
+  sparkBody      String?
+  sparkHint      String?
 
-  components PromptComponent[]
+  components      StorySparkComponent[]
   writingSessions WritingSession[]
 
-  @@index([clerkUserId, status], map: "prompt_history_clerk_user_status_idx")
-  @@index([clerkUserId, isFavorite], map: "prompt_history_clerk_user_favourite_idx")
-  @@index([genreId], map: "prompt_history_genre_idx")
-  @@index([plotPointId], map: "prompt_history_plot_point_idx")
-  @@index([worldSettingId], map: "prompt_history_world_setting_idx")
+  @@index([clerkUserId, isFavorite], map: "story_spark_history_clerk_user_favourite_idx")
+  @@index([genreId], map: "story_spark_history_genre_idx")
+  @@index([plotPointId], map: "story_spark_history_plot_point_idx")
+  @@index([worldSettingId], map: "story_spark_history_world_setting_idx")
 }
 
-model PromptComponent {
-  id             String        @id @default(uuid())
-  historyId      String
-  catalog        PromptCatalog
-  catalogEntryId String
-  name           String
-  description    String
-  createdAt      DateTime      @default(now())
+model StorySparkComponent {
+  id                  String            @id @default(uuid())
+  storySparkHistoryId String
+  catalog             StorySparkCatalog
+  catalogEntryId      String
+  name                String
+  description         String
+  createdAt           DateTime          @default(now())
 
-  history PromptHistory @relation(fields: [historyId], references: [id], onDelete: Cascade)
+  storySparkHistory StorySparkHistory @relation(fields: [storySparkHistoryId], references: [id], onDelete: Cascade)
 
-  @@unique([historyId, catalog], map: "prompt_component_catalog_unique")
-  @@index([catalog, catalogEntryId], map: "prompt_component_catalog_idx")
+  @@unique([storySparkHistoryId, catalog], map: "story_spark_component_catalog_unique")
+  @@index([catalog, catalogEntryId], map: "story_spark_component_catalog_idx")
 }
 
 model WritingSession {
-  id                     String                     @id @default(uuid())
+  id                     String               @id @default(uuid())
   clerkUserId            String
-  promptHistoryId        String?
-  status                 WritingSessionStatus       @default(IN_PROGRESS)
-  includePromptAdherence Boolean                    @default(true)
+  storySparkHistoryId    String?
+  status                 WritingSessionStatus @default(IN_PROGRESS)
+  includePromptAdherence Boolean              @default(true)
   content                Json?
-  contentText            String?                    @db.Text
-  currentEvaluationId    String?                    @unique
-  createdAt              DateTime                   @default(now())
-  updatedAt              DateTime                   @updatedAt
+  contentText            String?              @db.Text
+  currentEvaluationId    String?              @unique
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
 
-  promptHistory          PromptHistory?             @relation(fields: [promptHistoryId], references: [id], onDelete: SetNull)
-  currentEvaluation      WritingSessionEvaluation?  @relation("CurrentSessionEvaluation", fields: [currentEvaluationId], references: [id])
-  evaluations            WritingSessionEvaluation[]
+  storySparkHistory StorySparkHistory?         @relation(fields: [storySparkHistoryId], references: [id], onDelete: SetNull)
+  currentEvaluation WritingSessionEvaluation?  @relation("CurrentSessionEvaluation", fields: [currentEvaluationId], references: [id])
+  evaluations       WritingSessionEvaluation[]
 
   @@index([clerkUserId], map: "writing_session_user_idx")
-  @@index([promptHistoryId], map: "writing_session_prompt_history_idx")
+  @@index([storySparkHistoryId], map: "writing_session_story_spark_history_idx")
   @@index([status], map: "writing_session_status_idx")
 }
 
 model WritingSessionEvaluation {
-  id                     String             @id @default(uuid())
+  id                     String   @id @default(uuid())
   sessionId              String
-  includePromptAdherence Boolean            @default(true)
+  includePromptAdherence Boolean  @default(true)
   promptAdherenceScore   Float?
   breakdown              Json?
   nextSteps              Json?
   metadata               Json?
   errorCode              String?
   durationMs             Int?
-  evaluatedAt            DateTime           @default(now())
+  evaluatedAt            DateTime @default(now())
 
-  session                WritingSession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  currentForSession      WritingSession?    @relation("CurrentSessionEvaluation")
+  session           WritingSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  currentForSession WritingSession? @relation("CurrentSessionEvaluation")
 
   @@index([sessionId], map: "writing_session_eval_session_idx")
   @@index([evaluatedAt], map: "writing_session_eval_evaluated_at_idx")

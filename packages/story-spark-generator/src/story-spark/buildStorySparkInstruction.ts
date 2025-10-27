@@ -1,6 +1,6 @@
-import type { PromptGenInputType } from './schemas.js';
+import type { StorySparkGenInputType } from './storySparkSchemas.js';
 
-export const buildPromptInstruction = (input: PromptGenInputType): string => {
+export const buildStorySparkInstruction = (input: StorySparkGenInputType): string => {
   const genreLabel = input.genre.name;
   const settingLabel = input.setting.name;
   const settingContext = `Setting context: ${input.setting.worldTime} · ${input.setting.scale} · ${input.setting.worldType}.`;
@@ -10,9 +10,9 @@ export const buildPromptInstruction = (input: PromptGenInputType): string => {
     : 'If no extra guidance is needed, respond with "None" in the hint field.';
 
   const lines = [
-    `Story Prompt: ${genreLabel} — ${input.plotPoint.plotPoint}`,
+    `Story Spark: ${genreLabel} — ${input.plotPoint.plotPoint}`,
     '',
-    `Write a ${genreLabel.toLowerCase()} story set in ${settingLabel}.`,
+    `Forge a ${genreLabel.toLowerCase()} story set in ${settingLabel}.`,
     `Premise: ${input.plotPoint.premise}`,
     `Conflict: ${input.plotPoint.conflict}`,
     `Setting details: ${input.setting.description}`,
@@ -20,9 +20,9 @@ export const buildPromptInstruction = (input: PromptGenInputType): string => {
     '',
     `*Hint: ${hintDirective}*`,
     '',
-    'Write a 2–3 sentence prompt under 120 words.',
+    'Draft a 2–3 sentence spark under 120 words.',
     '',
-    'Respond with a JSON object containing the string keys "title", "prompt", and "hint".',
+    'Respond with a JSON object containing the string keys "title", "spark", and "hint".',
   ];
 
   return lines.filter((line): line is string => Boolean(line)).join('\n');

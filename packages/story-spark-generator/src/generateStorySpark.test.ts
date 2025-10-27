@@ -11,7 +11,7 @@ vi.mock('@writers-block/ai-providers', () => ({
   getModelFor: (...args: unknown[]) => mockGetModelFor(...args),
 }));
 
-describe('generatePrompt', () => {
+describe('generateStorySpark', () => {
   beforeEach(() => {
     mockCallJson.mockReset();
     mockGetModelFor.mockReset();
@@ -46,26 +46,26 @@ describe('generatePrompt', () => {
     },
   } as const;
 
-  it('returns prompt data from the AI call', async () => {
+  it('returns story spark data from the AI call', async () => {
     mockCallJson.mockResolvedValue({
       title: 'Beacon of Glass',
-      prompt: 'Write about a crew deciphering an alien signal.',
+      spark: 'Write about a crew deciphering an alien signal.',
       hint: 'Lean into curiosity and unease.',
     });
 
-    const { generatePrompt } = await import('./generatePrompt');
-    const result = await generatePrompt(validInput, {
+    const { generateStorySpark } = await import('./generateStorySpark');
+    const result = await generateStorySpark(validInput, {
       providerOverride: 'anthropic.test',
     });
 
-    expect(mockGetModelFor).toHaveBeenCalledWith('promptGen', 'anthropic.test');
+    expect(mockGetModelFor).toHaveBeenCalledWith('storySparkGen', 'anthropic.test');
     expect(mockCallJson).toHaveBeenCalledTimes(1);
     expect(mockCallJson.mock.calls[0]?.[1]).toMatchObject({
       schema: expect.any(Object),
     });
     expect(result).toEqual({
       title: 'Beacon of Glass',
-      prompt: 'Write about a crew deciphering an alien signal.',
+      spark: 'Write about a crew deciphering an alien signal.',
       hint: 'Lean into curiosity and unease.',
     });
   });
@@ -74,21 +74,21 @@ describe('generatePrompt', () => {
     const abort = new AbortController();
     mockCallJson.mockResolvedValue({
       title: 'Fallback Title',
-      prompt: 'Prompt body',
+      spark: 'Spark body',
       hint: 'Hint body',
     });
 
-    const { generatePrompt } = await import('./generatePrompt');
-    await generatePrompt(validInput, { signal: abort.signal });
+    const { generateStorySpark } = await import('./generateStorySpark');
+    await generateStorySpark(validInput, { signal: abort.signal });
 
     const callArgs = mockCallJson.mock.calls[0]?.[1];
     expect(callArgs).toMatchObject({ signal: abort.signal });
   });
 
   it('rejects invalid payloads', async () => {
-    const { generatePrompt } = await import('./generatePrompt');
+    const { generateStorySpark } = await import('./generateStorySpark');
 
-    await expect(generatePrompt({})).rejects.toThrow();
+    await expect(generateStorySpark({})).rejects.toThrow();
     expect(mockCallJson).not.toHaveBeenCalled();
   });
 });

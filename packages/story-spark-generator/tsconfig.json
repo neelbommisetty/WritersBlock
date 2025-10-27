@@ -8,7 +8,7 @@
       "@writers-block/ai-core": ["../../libs/ai-core/dist/index.d.ts"],
       "@writers-block/ai-providers": ["../../libs/ai-providers/dist/index.d.ts"],
       "@writers-block/logger": ["libs/logger/dist/index.d.ts"],
-      "@writers-block/story-prompt-generator": ["./src/index.ts"]
+      "@writers-block/story-spark-generator": ["./src/index.ts"]
     }
   },
   "include": ["src/**/*"],

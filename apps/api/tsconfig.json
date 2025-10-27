@@ -6,8 +6,8 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "paths": {
-      "@writers-block/story-prompt-generator": [
-        "packages/story-prompt-generator/src/index.ts"
+      "@writers-block/story-spark-generator": [
+        "packages/story-spark-generator/src/index.ts"
       ],
       "@writers-block/ai-core": [
         "libs/ai-core/src/index.ts"

@@ -2,57 +2,61 @@ import { callJson, type CallJsonParams } from '@writers-block/ai-core';
 import { getModelFor, type ModelKey } from '@writers-block/ai-providers';
 import { createLogger } from '@writers-block/logger';
 
-import { buildPromptInstruction } from './prompt-generator/buildPromptInstruction.js';
-import { PromptGenInput, PromptGenOutput, type PromptGenInputType } from './prompt-generator/schemas.js';
+import { buildStorySparkInstruction } from './story-spark/buildStorySparkInstruction.js';
+import {
+  StorySparkGenInput,
+  StorySparkGenOutput,
+  type StorySparkGenInputType,
+} from './story-spark/storySparkSchemas.js';
 
-export interface GeneratePromptOptions {
+export interface GenerateStorySparkOptions {
   readonly providerOverride?: ModelKey;
   readonly signal?: AbortSignal;
 }
 
-export type GeneratePromptResult = Pick<PromptGenInputType, never> & {
+export type GenerateStorySparkResult = Pick<StorySparkGenInputType, never> & {
   readonly title: string;
-  readonly prompt: string;
+  readonly spark: string;
   readonly hint: string;
 };
 
-const logger = createLogger('story-prompt-generator:generatePrompt');
+const logger = createLogger('story-spark-generator:generateStorySpark');
 
-export const generatePrompt = async (
+export const generateStorySpark = async (
   input: unknown,
-  options: GeneratePromptOptions = {},
-): Promise<GeneratePromptResult> => {
-  const payload = PromptGenInput.parse(input);
+  options: GenerateStorySparkOptions = {},
+): Promise<GenerateStorySparkResult> => {
+  const payload = StorySparkGenInput.parse(input);
   const start = Date.now();
 
   const genreKey = payload.genre.id;
   const plotPointKey = payload.plotPoint.id;
   const worldSettingKey = payload.setting.id;
 
-  logger.debug('Generating prompt with resolved payload', {
+  logger.debug('Generating story spark with resolved payload', {
     genre: genreKey,
     plotPoint: plotPointKey,
     worldSetting: worldSettingKey,
     providerOverride: options.providerOverride ?? null,
   });
-  const instruction = buildPromptInstruction(payload);
+  const instruction = buildStorySparkInstruction(payload);
 
-  const model = getModelFor('promptGen', options.providerOverride);
-  logger.info('Resolved prompt generation model', {
+  const model = getModelFor('storySparkGen', options.providerOverride);
+  logger.info('Resolved story spark generation model', {
     modelName: model.name,
     providerOverride: options.providerOverride ?? null,
   });
 
-  const callParams: CallJsonParams<typeof PromptGenOutput> = {
+  const callParams: CallJsonParams<typeof StorySparkGenOutput> = {
     prompt: instruction,
-    schema: PromptGenOutput,
+    schema: StorySparkGenOutput,
     ...(options.signal ? { signal: options.signal } : {}),
   };
 
   try {
     const response = await callJson(model, callParams);
 
-    logger.info('Prompt generation succeeded', {
+    logger.info('Story spark generation succeeded', {
       modelName: model.name,
       genre: genreKey,
       plotPoint: plotPointKey,
@@ -63,11 +67,11 @@ export const generatePrompt = async (
 
     return {
       title: response.title,
-      prompt: response.prompt,
+      spark: response.spark,
       hint: response.hint,
     };
   } catch (error) {
-    logger.error('Prompt generation failed', {
+    logger.error('Story spark generation failed', {
       modelName: model.name,
       genre: genreKey,
       plotPoint: plotPointKey,

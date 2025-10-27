@@ -28,7 +28,7 @@ const WorldSettingSchema = z
   })
   .strict();
 
-export const PromptGenInput = z
+export const StorySparkGenInput = z
   .object({
     genre: GenreSchema,
     plotPoint: PlotPointSchema,
@@ -37,13 +37,13 @@ export const PromptGenInput = z
   })
   .strict();
 
-export const PromptGenOutput = z
+export const StorySparkGenOutput = z
   .object({
     title: z.string().min(1),
-    prompt: z.string().min(1),
+    spark: z.string().min(1),
     hint: z.string().min(1),
   })
   .strict();
 
-export type PromptGenInputType = z.infer<typeof PromptGenInput>;
-export type PromptGenOutputType = z.infer<typeof PromptGenOutput>;
+export type StorySparkGenInputType = z.infer<typeof StorySparkGenInput>;
+export type StorySparkGenOutputType = z.infer<typeof StorySparkGenOutput>;

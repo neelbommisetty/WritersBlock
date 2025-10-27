@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import type { Editor } from '@tiptap/react';
+import type { Content, Editor } from '@tiptap/react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import CharacterCount from '@tiptap/extension-character-count';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -21,7 +21,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-type EditorContentValue = Parameters<Editor['commands']['setContent']>[0];
+type EditorContentValue = Content;
 type EditorJSON = ReturnType<Editor['getJSON']>;
 
 export interface StoryForgeEditorSnapshot {
@@ -62,7 +62,9 @@ const buildSnapshot = (editor: Editor): StoryForgeEditorSnapshot => ({
   characterCount: editor.storage.characterCount?.characters() ?? editor.getText().length,
 });
 
-const toggleHeading = (level: number) => (editor: Editor) => {
+type HeadingLevel = Parameters<Editor['commands']['toggleHeading']>[0]['level'];
+
+const toggleHeading = (level: HeadingLevel) => (editor: Editor) => {
   editor.chain().focus().toggleHeading({ level }).run();
 };
 
@@ -181,7 +183,7 @@ export const StoryForgeEditor = ({
       return;
     }
 
-    editor.commands.setContent(initialContent, false);
+    editor.commands.setContent(initialContent, { emitUpdate: false });
     setCharacterCount(buildSnapshot(editor).characterCount);
   }, [editor, initialContent]);
 

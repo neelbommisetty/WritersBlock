@@ -1,9 +1,9 @@
-import { PromptHistory } from '@/components/prompt-history';
+import { StorySparkHistory } from '@/components/story-spark-history';
 
-export default function PromptHistoryPage() {
+export default function StorySparkHistoryPage() {
   return (
     <div className="pb-12">
-      <PromptHistory />
+      <StorySparkHistory />
     </div>
   );
 }

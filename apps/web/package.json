@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Next.js frontend for the WritersBlock prompt experience",
+  "description": "Next.js frontend for the WritersBlock story spark experience",
   "engines": {
     "node": ">=22.0.0 <23"
   },
@@ -26,7 +26,7 @@
     "@tiptap/pm": "^3.8.0",
     "@tiptap/react": "^3.8.0",
     "@tiptap/starter-kit": "^3.8.0",
-    "@writers-block/story-prompt-generator": "workspace:*",
+    "@writers-block/story-spark-generator": "workspace:*",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.1",
     "lucide-react": "^0.468.0",
