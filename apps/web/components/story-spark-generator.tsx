@@ -1,7 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Shuffle, Sparkles } from 'lucide-react';
+import type { Route } from 'next';
+import { useRouter } from 'next/navigation';
+import { RefreshCcw, Shuffle, Sparkles } from 'lucide-react';
+import type { CaptureOptions, Properties } from 'posthog-js';
+import { usePostHog } from 'posthog-js/react';
 
 import {
   ApiError,
@@ -12,21 +16,20 @@ import {
   getWorldSettings,
   type StorySparkGenreSummary,
 } from '@/lib/api/client';
+import type { StorySparkRequestBody } from '@writers-block/api/src/storySpark/contract';
+import type { StorySparkHistoryEntry } from '@writers-block/api/src/storySparkHistory/types';
 import type {
   GenerateStorySparkResult,
   Genre,
   PlotPoint,
   WorldSetting,
 } from '@writers-block/story-spark-generator';
-import type { StorySparkRequestBody } from '@writers-block/api/src/storySpark/contract';
-
-import type { CaptureOptions, Properties } from 'posthog-js';
-import { usePostHog } from 'posthog-js/react';
 
 import { LoadingScene } from './loading-scene';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './ui/card';
+import { PromptCatalogSelect } from './catalog/prompt-catalog-select';
 import type { CatalogGroup } from './catalog/prompt-catalog-select';
 import {
   buildGenreGroups,
@@ -35,7 +38,6 @@ import {
   resolvePlotPointLabel,
   resolveWorldLabel,
 } from './catalog/catalog-utils';
-import { PromptCatalogSelect } from './catalog/prompt-catalog-select';
 
 interface CatalogState {
   readonly genres: readonly Genre[];
@@ -48,6 +50,7 @@ interface StorySparkViewModel {
   readonly genre: StorySparkGenreSummary;
   readonly plotPoint: PlotPoint;
   readonly worldSetting: WorldSetting;
+  readonly history: StorySparkHistoryEntry;
 }
 
 const resolveGenreOptionId = (genre: Genre) => genre.id;
@@ -87,7 +90,23 @@ export const StorySparkGenerator = () => {
   const [lastRequest, setLastRequest] = useState<StorySparkRequestBody | null>(null);
   const [areControlsOpen, setAreControlsOpen] = useState(false);
 
+  const router = useRouter();
   const posthog = usePostHog();
+
+  const persistStoryForgeSeed = useCallback((entry: StorySparkHistoryEntry) => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    try {
+      sessionStorage.setItem(
+        `writersblock:story-forge:spark:${entry.id}`,
+        JSON.stringify(entry),
+      );
+    } catch (error) {
+      console.warn('Failed to persist Story Forge seed', error);
+    }
+  }, []);
 
   const track = useCallback(
     (eventName: string, properties?: Properties, options?: CaptureOptions) => {
@@ -197,9 +216,6 @@ export const StorySparkGenerator = () => {
     return buildWorldSettingOptions(catalogs.worldSettings);
   }, [catalogs]);
 
-  const isGenerateDisabled =
-    !selectedGenreId || !selectedPlotPointId || !selectedWorldSettingId || isActionLoading;
-
   const resetSelectors = () => {
     setSelectedGenreId('');
     setSelectedPlotPointId('');
@@ -258,17 +274,21 @@ export const StorySparkGenerator = () => {
         worldSettingId: data.worldSetting.id,
       };
       setLastRequest(derivedPayload);
-      setResult({
+      const viewModel: StorySparkViewModel = {
         storySpark: data.storySpark,
         genre: data.genre,
         plotPoint: data.plotPoint,
         worldSetting: data.worldSetting,
-      });
+        history: data.history,
+      };
+      setResult(viewModel);
+      persistStoryForgeSeed(viewModel.history);
       resetSelectors();
       track('story_spark_generator.quick_spark.succeeded', {
         genre_id: data.genre.id,
         plot_point_id: data.plotPoint.id,
         world_setting_id: data.worldSetting.id,
+        history_id: data.history.id,
       });
     } catch (error) {
       const message =
@@ -334,17 +354,21 @@ export const StorySparkGenerator = () => {
 
     try {
       const data = await createStorySpark(payload);
-      setResult({
+      const viewModel: StorySparkViewModel = {
         storySpark: data.storySpark,
         genre: data.genre,
         plotPoint: data.plotPoint,
         worldSetting: data.worldSetting,
-      });
+        history: data.history,
+      };
+      setResult(viewModel);
+      persistStoryForgeSeed(viewModel.history);
       track(`${eventBase}_succeeded`, {
         ...baseProperties,
         response_genre_id: data.genre.id,
         response_plot_point_id: data.plotPoint.id,
         response_world_setting_id: data.worldSetting.id,
+        history_id: data.history.id,
       });
     } catch (error) {
       const message =
@@ -402,6 +426,19 @@ export const StorySparkGenerator = () => {
     await executeStorySparkRequest(lastRequest, 'story_spark_generator.regenerate');
   };
 
+  const handleOpenStoryForge = () => {
+    if (!result) {
+      return;
+    }
+
+    persistStoryForgeSeed(result.history);
+    const targetUrl = `/story-forge?historyId=${encodeURIComponent(result.history.id)}` as Route;
+    router.push(targetUrl);
+    track('story_spark_generator.story_forge_opened', {
+      history_id: result.history.id,
+    });
+  };
+
   if (isCatalogLoading) {
     return <LoadingScene label="Preparing your writing desk…" />;
   }
@@ -431,6 +468,9 @@ export const StorySparkGenerator = () => {
   const currentWorld = catalogs.worldSettings.find(
     (setting) => setting.id === selectedWorldSettingId,
   );
+
+  const isGenerateDisabled =
+    !selectedGenreId || !selectedPlotPointId || !selectedWorldSettingId || isActionLoading;
 
   return (
     <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:space-y-0">
@@ -524,45 +564,36 @@ export const StorySparkGenerator = () => {
                   Generate
                 </Button>
               </div>
-              {actionError ? <p className="text-sm text-red-600">{actionError}</p> : null}
             </CardContent>
           </Card>
         </section>
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-4">
         <Card>
-          <CardHeader className="gap-4 sm:flex sm:flex-row sm:items-start sm:justify-between">
-            <p className="text-sm text-foreground/70">
-              {result
-                ? 'Here’s the spark we shaped—let it lead you into the page.'
-                : 'Stir the controls to conjure a story seed, then follow it where it goes.'}
-            </p>
-            <Button
-              type="button"
-              className="w-full sm:w-auto"
-              disabled={isActionLoading || !lastRequest}
-              onClick={() => {
-                void handleRegenerate();
-              }}
-              variant="default"
-            >
-              Regenerate
-            </Button>
+          <CardHeader className="space-y-1">
+            <CardTitle className="text-base">Spark preview</CardTitle>
+            <CardDescription>
+              Tune the inputs, regenerate as needed, then jump into Story Forge when it clicks.
+            </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-5">
             {isActionLoading ? (
               <LoadingScene className="py-10" label="Weaving narrative threads…" />
-            ) : actionError && !result ? (
-              <p className="text-sm text-red-600">{actionError}</p>
-            ) : result ? (
-              <div className="space-y-6">
+            ) : null}
+            {actionError ? (
+              <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                {actionError}
+              </p>
+            ) : null}
+            {result ? (
+              <div className="space-y-5">
                 <div className="flex flex-wrap gap-2">
                   <Badge>{result.genre.name}</Badge>
                   <Badge variant="outline">{resolvePlotPointLabel(result.plotPoint)}</Badge>
                   <Badge variant="outline">{resolveWorldLabel(result.worldSetting)}</Badge>
                 </div>
-                <div className="space-y-5">
+                <div className="space-y-4">
                   <p className="font-display text-xl leading-tight text-foreground">
                     {result.storySpark.title}
                   </p>
@@ -577,11 +608,52 @@ export const StorySparkGenerator = () => {
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-foreground/70">
-                When inspiration arrives it will unfurl here, ready for the page you’ll write below.
-              </p>
+              <div className="space-y-3 text-sm text-muted-foreground">
+                <p>
+                  Generate a story spark to see its title, description, and hint. You can keep
+                  regenerating until the idea feels right.
+                </p>
+                {(currentGenre || currentPlot || currentWorld) && (
+                  <div className="space-y-2 rounded-lg border border-border/60 bg-muted/30 p-3">
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      Planned ingredients
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {currentGenre ? <Badge>{currentGenre.name}</Badge> : null}
+                      {currentPlot ? (
+                        <Badge variant="outline">{resolvePlotPointLabel(currentPlot)}</Badge>
+                      ) : null}
+                      {currentWorld ? (
+                        <Badge variant="outline">{resolveWorldLabel(currentWorld)}</Badge>
+                      ) : null}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
           </CardContent>
+          <CardFooter className="flex flex-col gap-3 sm:flex-row sm:justify-between">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full sm:w-auto"
+              disabled={isActionLoading || !lastRequest}
+              onClick={() => {
+                void handleRegenerate();
+              }}
+            >
+              <RefreshCcw className="mr-2 h-4 w-4" aria-hidden />
+              Regenerate
+            </Button>
+            <Button
+              type="button"
+              className="w-full sm:w-auto"
+              disabled={!result}
+              onClick={handleOpenStoryForge}
+            >
+              Open in Story Forge
+            </Button>
+          </CardFooter>
         </Card>
       </div>
     </div>

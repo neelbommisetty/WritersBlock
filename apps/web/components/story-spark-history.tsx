@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { Route } from 'next';
+import { useRouter } from 'next/navigation';
 import { Loader2, RefreshCcw, Star, StarOff } from 'lucide-react';
 
 import {
@@ -55,6 +57,7 @@ export const StorySparkHistory = () => {
   const [pendingUpdates, setPendingUpdates] = useState<Set<string>>(new Set());
 
   const posthog = usePostHog();
+  const router = useRouter();
 
   const track = useCallback(
     (eventName: string, properties?: Properties, options?: CaptureOptions) => {
@@ -76,6 +79,30 @@ export const StorySparkHistory = () => {
       posthog.captureException(error, additionalProperties);
     },
     [posthog],
+  );
+
+  const persistStoryForgeSeed = useCallback((entry: StorySparkHistoryEntry) => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    try {
+      sessionStorage.setItem(`writersblock:story-forge:spark:${entry.id}`, JSON.stringify(entry));
+    } catch (error) {
+      console.warn('Failed to persist Story Forge seed from history', error);
+    }
+  }, []);
+
+  const handleOpenInStoryForge = useCallback(
+    (entry: StorySparkHistoryEntry) => {
+      persistStoryForgeSeed(entry);
+      const targetUrl = `/story-forge?historyId=${encodeURIComponent(entry.id)}` as Route;
+      router.push(targetUrl);
+      track('story_spark_history.opened_story_forge', {
+        history_id: entry.id,
+      });
+    },
+    [persistStoryForgeSeed, router, track],
   );
 
   const genreOptions = useMemo(() => {
@@ -396,23 +423,34 @@ export const StorySparkHistory = () => {
                   <Badge variant="outline">{entry.plotPoint.name}</Badge>
                   <Badge variant="outline">{entry.worldSetting.name}</Badge>
                 </div>
-                <Button
-                  variant={entry.isFavorite ? 'default' : 'outline'}
-                  size="sm"
-                  disabled={isUpdatePending(entry.id)}
-                  onClick={() => {
-                    void handleFavoriteToggle(entry);
-                  }}
-                >
-                  {isUpdatePending(entry.id) ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
-                  ) : entry.isFavorite ? (
-                    <Star className="mr-2 h-4 w-4" aria-hidden />
-                  ) : (
-                    <StarOff className="mr-2 h-4 w-4" aria-hidden />
-                  )}
-                  {entry.isFavorite ? 'Favourited' : 'Mark favourite'}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant={entry.isFavorite ? 'default' : 'outline'}
+                    size="sm"
+                    disabled={isUpdatePending(entry.id)}
+                    onClick={() => {
+                      void handleFavoriteToggle(entry);
+                    }}
+                  >
+                    {isUpdatePending(entry.id) ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+                    ) : entry.isFavorite ? (
+                      <Star className="mr-2 h-4 w-4" aria-hidden />
+                    ) : (
+                      <StarOff className="mr-2 h-4 w-4" aria-hidden />
+                    )}
+                    {entry.isFavorite ? 'Favourited' : 'Mark favourite'}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      handleOpenInStoryForge(entry);
+                    }}
+                  >
+                    Open in Story Forge
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
