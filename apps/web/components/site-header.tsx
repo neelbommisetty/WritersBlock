@@ -24,13 +24,13 @@ export const SiteHeader = () => {
               </Link>
             </Button>
             <Button asChild variant="ghost">
-              <Link href="/prompt-generator" prefetch>
-                Prompt generator
+              <Link href="/story-spark" prefetch>
+                Story spark generator
               </Link>
             </Button>
             <Button asChild variant="ghost">
               <Link href="/prompt-history" prefetch>
-                Prompt history
+                Story spark history
               </Link>
             </Button>
           </nav>

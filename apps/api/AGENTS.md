@@ -19,7 +19,7 @@ These conventions apply to everything within `apps/api/`.
 
 ## Testing expectations
 - Cover new behaviour with Vitest tests in `src/__tests__/`. Prefer exercising handlers through `app.request(...)` so middleware and analytics hooks are exercised.
-- Use `vi.mock` to isolate external modules (Clerk, PostHog, story prompt generator) and reset mocks between tests as demonstrated in existing suites.
+- Use `vi.mock` to isolate external modules (Clerk, PostHog, story spark generator) and reset mocks between tests as demonstrated in existing suites.
 
 ## Tooling & scripts
 - Update `package.json` scripts or dependencies only when necessary and keep workspace references (`workspace:*`) for internal packages.

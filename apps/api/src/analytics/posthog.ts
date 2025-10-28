@@ -33,7 +33,9 @@ type StorySparkAnalyticsEvent =
   | 'storySpark.history_updated'
   | 'storySpark.history_listed'
   | 'storySpark.history_query_failed'
-  | 'storySpark.history_query_invalid';
+  | 'storySpark.history_query_invalid'
+  | 'storySpark.history_viewed'
+  | 'storySpark.history_not_found';
 
 type PromptAnalyticsEventLegacy =
   | 'prompt.generated'

@@ -666,6 +666,96 @@ app.get('/story-sparks', async (c) => {
   return c.json(response);
 });
 
+app.get('/story-sparks/:historyId', async (c) => {
+  const authCheck = ensureAuthenticated(c);
+  if ('response' in authCheck) {
+    return authCheck.response;
+  }
+
+  const rawHistoryId = c.req.param('historyId') ?? '';
+  const historyId = rawHistoryId.trim();
+
+  if (historyId.length === 0) {
+    return c.json(
+      formatErrorResponse('INVALID_HISTORY_ID', 'historyId parameter is required.'),
+      400,
+    );
+  }
+
+  const distinctId = resolveDistinctId(c);
+  const start = Date.now();
+  const route = `/story-sparks/${historyId}`;
+  const method = 'GET';
+
+  try {
+    const entry = await findStorySparkHistoryForUser({
+      userId: authCheck.userId,
+      storySparkHistoryId: historyId,
+    });
+
+    if (!entry) {
+      logger.warn('Story spark history entry not found', {
+        historyId,
+        userId: authCheck.userId,
+      });
+      capturePromptEvent({
+        event: 'storySpark.history_not_found',
+        distinctId,
+        properties: {
+          route,
+          method,
+          durationMs: Date.now() - start,
+          historyId,
+          errorCode: 'STORY_SPARK_HISTORY_NOT_FOUND',
+        },
+      });
+      return c.json(
+        formatErrorResponse(
+          'STORY_SPARK_HISTORY_NOT_FOUND',
+          'Story spark history entry was not found.',
+        ),
+        404,
+      );
+    }
+
+    capturePromptEvent({
+      event: 'storySpark.history_viewed',
+      distinctId,
+      properties: {
+        route,
+        method,
+        durationMs: Date.now() - start,
+        historyId,
+      },
+    });
+
+    logger.info('Story spark history entry retrieved', {
+      historyId,
+      userId: authCheck.userId,
+      durationMs: Date.now() - start,
+    });
+
+    return c.json({ storySpark: entry });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : 'Unknown error while retrieving story spark history.';
+    logger.error('Failed to retrieve story spark history entry', { historyId, error: message });
+    capturePromptEvent({
+      event: 'storySpark.history_query_failed',
+      distinctId,
+      properties: {
+        route,
+        method,
+        durationMs: Date.now() - start,
+        historyId,
+        errorCode: 'STORY_SPARK_HISTORY_QUERY_FAILED',
+        error: message,
+      },
+    });
+    return c.json(formatErrorResponse('STORY_SPARK_HISTORY_QUERY_FAILED', message), 500);
+  }
+});
+
 app.patch('/story-sparks/:historyId', async (c) => {
   const authCheck = ensureAuthenticated(c);
   if ('response' in authCheck) {

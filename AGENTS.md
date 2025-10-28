@@ -3,7 +3,7 @@
 ## Scope
 - This repository is rebuilding the "story spark generation" experience from scratch.
 - Use a Node.js 22 + TypeScript stack for all runtime code—avoid JavaScript-only modules.
-- Preserve a clear separation between the unified prompt generator package, any future API surface, and user interfaces.
+- Preserve a clear separation between the unified story spark generator package, any future API surface, and user interfaces.
 
 ## Project layout conventions
 - Place shared story spark logic in `packages/story-spark-generator/`.
@@ -23,7 +23,7 @@
 - Use `pnpm` workspace scripts backed by Turborepo to orchestrate dependency builds and tests across the workspace.
 - After installing dependencies, run a full `pnpm turbo run build` (or the aliased `pnpm build`) from the repository root so Turbo can prime caches and ensure every package has emitted its artefacts before working within a sub-package.
 - Configure ESLint + Prettier with default TypeScript presets once tooling is added.
-- Add Vitest or Jest coverage for the core prompt generator before expanding features.
+- Add Vitest or Jest coverage for the core story spark generator before expanding features.
 - Record user-facing changes with a changeset entry in `.changeset/`.
 - Ensure every commit that modifies a package or library includes an accompanying changeset scoped to the affected workspace (e.g. `@writers-block/story-spark-generator` or `libs/*`).
 - When common utility behaviour already exists in a well-supported package (e.g. casing, pluralisation, randomisation), depend on that library instead of introducing bespoke helpers.

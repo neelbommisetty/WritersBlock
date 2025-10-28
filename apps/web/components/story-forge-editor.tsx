@@ -6,16 +6,23 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import CharacterCount from '@tiptap/extension-character-count';
 import Placeholder from '@tiptap/extension-placeholder';
 import StarterKit from '@tiptap/starter-kit';
+import Underline from '@tiptap/extension-underline';
 import type { LucideIcon } from 'lucide-react';
 import {
   Bold,
+  Code2,
   Heading2,
+  Heading3,
   Italic,
   List,
   ListOrdered,
+  Minus,
   Quote,
   Redo2,
+  Strikethrough,
   Undo2,
+  Underline as UnderlineIcon,
+  Pilcrow,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -68,7 +75,36 @@ const toggleHeading = (level: HeadingLevel) => (editor: Editor) => {
   editor.chain().focus().toggleHeading({ level }).run();
 };
 
+const setParagraph = (editor: Editor) => {
+  editor.chain().focus().setParagraph().run();
+};
+
+const insertHorizontalRule = (editor: Editor) => {
+  editor.chain().focus().setHorizontalRule().run();
+};
+
 const toolbarConfig: ToolbarButtonConfig[] = [
+  {
+    icon: Pilcrow,
+    label: 'Paragraph',
+    command: setParagraph,
+    isActive: (editor) => editor.isActive('paragraph'),
+    isEnabled: (editor) => editor.can().chain().focus().setParagraph().run(),
+  },
+  {
+    icon: Heading2,
+    label: 'Heading 2',
+    command: toggleHeading(2),
+    isActive: (editor) => editor.isActive('heading', { level: 2 }),
+    isEnabled: (editor) => editor.can().chain().focus().toggleHeading({ level: 2 }).run(),
+  },
+  {
+    icon: Heading3,
+    label: 'Heading 3',
+    command: toggleHeading(3 as HeadingLevel),
+    isActive: (editor) => editor.isActive('heading', { level: 3 }),
+    isEnabled: (editor) => editor.can().chain().focus().toggleHeading({ level: 3 }).run(),
+  },
   {
     icon: Bold,
     label: 'Bold',
@@ -84,11 +120,32 @@ const toolbarConfig: ToolbarButtonConfig[] = [
     isEnabled: (editor) => editor.can().chain().focus().toggleItalic().run(),
   },
   {
-    icon: Heading2,
-    label: 'Heading',
-    command: toggleHeading(2),
-    isActive: (editor) => editor.isActive('heading', { level: 2 }),
-    isEnabled: (editor) => editor.can().chain().focus().toggleHeading({ level: 2 }).run(),
+    icon: UnderlineIcon,
+    label: 'Underline',
+    command: (editor) => editor.chain().focus().toggleUnderline().run(),
+    isActive: (editor) => editor.isActive('underline'),
+    isEnabled: (editor) => editor.can().chain().focus().toggleUnderline().run(),
+  },
+  {
+    icon: Strikethrough,
+    label: 'Strikethrough',
+    command: (editor) => editor.chain().focus().toggleStrike().run(),
+    isActive: (editor) => editor.isActive('strike'),
+    isEnabled: (editor) => editor.can().chain().focus().toggleStrike().run(),
+  },
+  {
+    icon: Code2,
+    label: 'Code',
+    command: (editor) => editor.chain().focus().toggleCode().run(),
+    isActive: (editor) => editor.isActive('code'),
+    isEnabled: (editor) => editor.can().chain().focus().toggleCode().run(),
+  },
+  {
+    icon: Quote,
+    label: 'Block quote',
+    command: (editor) => editor.chain().focus().toggleBlockquote().run(),
+    isActive: (editor) => editor.isActive('blockquote'),
+    isEnabled: (editor) => editor.can().chain().focus().toggleBlockquote().run(),
   },
   {
     icon: List,
@@ -105,11 +162,10 @@ const toolbarConfig: ToolbarButtonConfig[] = [
     isEnabled: (editor) => editor.can().chain().focus().toggleOrderedList().run(),
   },
   {
-    icon: Quote,
-    label: 'Block quote',
-    command: (editor) => editor.chain().focus().toggleBlockquote().run(),
-    isActive: (editor) => editor.isActive('blockquote'),
-    isEnabled: (editor) => editor.can().chain().focus().toggleBlockquote().run(),
+    icon: Minus,
+    label: 'Divider',
+    command: insertHorizontalRule,
+    isEnabled: (editor) => editor.can().chain().focus().setHorizontalRule().run(),
   },
 ];
 
@@ -119,6 +175,7 @@ const buildEditorExtensions = (placeholder: string, maxCharacters: number) => [
       levels: [2, 3],
     },
   }),
+  Underline,
   Placeholder.configure({
     placeholder,
     showOnlyWhenEditable: true,
@@ -164,6 +221,7 @@ export const StoryForgeEditor = ({
           return next;
         });
       },
+      immediatelyRender: false,
     },
     [disabled, extensions],
   );

@@ -95,7 +95,7 @@ invoked from the repository root:
 # Build everything once and populate the cache (Rollup bundles are emitted to dist/)
 pnpm build
 
-# Re-run only the story prompt generator build by scoping with a filter
+# Re-run only the story spark generator build by scoping with a filter
 pnpm run build -- --filter=@writers-block/story-spark-generator
 
 # Build and type-check any workspace with dependency orchestration handled by Turbo
@@ -190,7 +190,7 @@ Refer to the [package README](./packages/story-spark-generator/README.md) for de
 
 ## API server (`@writers-block/api`)
 
-The API workspace under [`apps/api/`](./apps/api/) exposes a Hono-powered HTTP surface around the story prompt generator. Use the shared Turbo scripts to develop and test the service:
+The API workspace under [`apps/api/`](./apps/api/) exposes a Hono-powered HTTP surface around the story spark generator. Use the shared Turbo scripts to develop and test the service:
 
 ```bash
 pnpm dev --filter @writers-block/api        # Run the Hono dev server with ts-node

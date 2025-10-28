@@ -16,10 +16,10 @@ export default function LandingPage() {
         </p>
         <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
           <Button asChild size="lg">
-            <Link href="/prompt-generator">Launch prompt generator</Link>
+            <Link href="/story-spark">Launch story spark generator</Link>
           </Button>
           <Button asChild variant="ghost" size="lg">
-            <Link href="/prompt-generator">Try a random idea</Link>
+            <Link href="/story-spark">Try a random spark</Link>
           </Button>
         </div>
       </section>

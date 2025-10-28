@@ -1,9 +1,5 @@
-import { StorySparkGenerator } from '@/components/prompt-generator';
+import { redirect } from 'next/navigation';
 
-export default function StorySparkGeneratorPage() {
-  return (
-    <div className="pb-12">
-      <StorySparkGenerator />
-    </div>
-  );
+export default function LegacyPromptGeneratorPage() {
+  redirect('/story-spark');
 }

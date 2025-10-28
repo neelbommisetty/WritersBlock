@@ -2,8 +2,11 @@
 
 ## Progress Notes
 
-- ✅ TipTap-based `StoryForgeEditor` UI scaffolded (`apps/web/components/story-forge-editor.tsx`) with formatting toolbar, undo/redo, placeholder copy, and character counting aligned with parchment/ink theming.
-- ⏳ Outstanding for Phase 1: integrate the editor into the Story Spark workspace alongside the prompt sidebar, implement autosave + saved status messaging, wire evaluation flows, and emit the analytics events described below.
+- ✅ TipTap-based `StoryForgeEditor` UI scaffolded (`apps/web/components/story-forge-editor.tsx`) with formatting toolbar, undo/redo, placeholder copy, character counting, and extended formatting controls (paragraph reset, additional headings, underline, strike, inline code, divider).
+- ✅ Editor integrated into the Story Spark workspace, loading spark context from history/API, adapting placeholder/hint messaging, and instrumented with PostHog “editor started” tracking (`apps/web/components/story-forge-workspace.tsx`).
+- ✅ Story Forge drafting view features context cards for genre, plot point, and world setting, plus quick navigation back to the generator when no spark is selected.
+- ❌ Phase 1 API work (session persistence, autosave endpoints, evaluation wiring) has not yet started.
+- ⏳ Outstanding for Phase 1: implement autosave + saved status messaging, wire evaluation flows, and emit the remaining analytics events described below.
 
 ## Phase 1 – Session Foundations & Evaluation MVP
 

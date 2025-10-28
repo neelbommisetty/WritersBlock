@@ -1,6 +1,6 @@
 # @writers-block/api
 
-The API package exposes a Hono-powered HTTP surface for the story prompt generator presets. It is intended to power the WritersBlock web experience and any future integrations that need prompt metadata.
+The API package exposes a Hono-powered HTTP surface for the story spark generator presets. It is intended to power the WritersBlock web experience and any future integrations that need prompt metadata.
 
 ## Getting started
 

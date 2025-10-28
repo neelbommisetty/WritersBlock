@@ -48,7 +48,7 @@ const calligraphic = Playfair_Display({
 
 export const metadata: Metadata = {
   title: 'WritersBlock Web',
-  description: 'A fresh coat of paint for the WritersBlock prompt generator.',
+  description: 'A fresh coat of paint for the WritersBlock story spark generator.',
 };
 
 type LayoutProps = {
