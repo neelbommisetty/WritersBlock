@@ -1,0 +1,264 @@
+import type { Context } from 'hono';
+import { createLogger } from '@writers-block/logger';
+import {
+  findStorySparkHistoryForUser,
+  listStorySparkHistory,
+  updateStorySparkHistory,
+} from '../../storySparkHistory/service.js';
+import type { StorySparkHistoryListResponse } from '../../storySparkHistory/types.js';
+import { UpdateStorySparkHistorySchema } from '../../storySparkHistory/contract.js';
+import { capturePromptEvent } from '../../analytics/posthog.js';
+import { ensureAuthenticated } from '../auth.js';
+import { formatErrorResponse, parseHistoryQuery, resolveDistinctId } from '../utils.js';
+
+const logger = createLogger('api:storySparkHistory');
+
+export const listStorySparks = async (c: Context) => {
+  const authCheck = ensureAuthenticated(c);
+  if ('response' in authCheck) {
+    return authCheck.response;
+  }
+
+  const start = Date.now();
+  const distinctId = resolveDistinctId(c);
+  const route = '/story-sparks';
+  const method = 'GET';
+
+  const url = new URL(c.req.url, 'http://localhost');
+  const parsed = parseHistoryQuery(url);
+
+  if (!parsed.success) {
+    logger.warn('Prompt history query failed validation', { reason: parsed.message });
+    capturePromptEvent({
+      event: 'storySpark.history_query_invalid',
+      distinctId,
+      properties: {
+        route,
+        method,
+        durationMs: Date.now() - start,
+        errorCode: 'INVALID_QUERY',
+        reason: parsed.message,
+      },
+    });
+    return c.json(formatErrorResponse('INVALID_QUERY', parsed.message), 400);
+  }
+
+  let entries: StorySparkHistoryListResponse['storySparks'] = [];
+
+  try {
+    entries = await listStorySparkHistory({
+      userId: authCheck.userId,
+      filters: parsed.filters,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : 'Unknown error while retrieving story spark history.';
+    logger.error('Failed to retrieve story spark history', { error: message });
+    capturePromptEvent({
+      event: 'storySpark.history_query_failed',
+      distinctId,
+      properties: {
+        route,
+        method,
+        durationMs: Date.now() - start,
+        errorCode: 'STORY_SPARK_HISTORY_QUERY_FAILED',
+        error: message,
+        filters: parsed.filters,
+      },
+    });
+    return c.json(formatErrorResponse('STORY_SPARK_HISTORY_QUERY_FAILED', message), 500);
+  }
+
+  const response: StorySparkHistoryListResponse = {
+    total: entries.length,
+    storySparks: entries,
+  };
+
+  capturePromptEvent({
+    event: 'storySpark.history_listed',
+    distinctId,
+    properties: {
+      route,
+      method,
+      durationMs: Date.now() - start,
+      total: entries.length,
+      filters: parsed.filters,
+    },
+  });
+
+  return c.json(response);
+};
+
+export const getStorySparkHistory = async (c: Context) => {
+  const authCheck = ensureAuthenticated(c);
+  if ('response' in authCheck) {
+    return authCheck.response;
+  }
+
+  const rawHistoryId = c.req.param('historyId') ?? '';
+  const historyId = rawHistoryId.trim();
+
+  if (historyId.length === 0) {
+    return c.json(
+      formatErrorResponse('INVALID_HISTORY_ID', 'historyId parameter is required.'),
+      400,
+    );
+  }
+
+  const distinctId = resolveDistinctId(c);
+  const start = Date.now();
+  const route = `/story-sparks/${historyId}`;
+  const method = 'GET';
+
+  try {
+    const entry = await findStorySparkHistoryForUser({
+      userId: authCheck.userId,
+      storySparkHistoryId: historyId,
+    });
+
+    if (!entry) {
+      logger.warn('Story spark history entry not found', {
+        historyId,
+        userId: authCheck.userId,
+      });
+      capturePromptEvent({
+        event: 'storySpark.history_not_found',
+        distinctId,
+        properties: {
+          route,
+          method,
+          durationMs: Date.now() - start,
+          historyId,
+          errorCode: 'STORY_SPARK_HISTORY_NOT_FOUND',
+        },
+      });
+      return c.json(
+        formatErrorResponse(
+          'STORY_SPARK_HISTORY_NOT_FOUND',
+          'Story spark history entry was not found.',
+        ),
+        404,
+      );
+    }
+
+    capturePromptEvent({
+      event: 'storySpark.history_viewed',
+      distinctId,
+      properties: {
+        route,
+        method,
+        durationMs: Date.now() - start,
+        historyId,
+      },
+    });
+
+    logger.info('Story spark history entry retrieved', {
+      historyId,
+      userId: authCheck.userId,
+      durationMs: Date.now() - start,
+    });
+
+    return c.json({ storySpark: entry });
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : 'Unknown error while retrieving story spark history.';
+    logger.error('Failed to retrieve story spark history entry', { historyId, error: message });
+    capturePromptEvent({
+      event: 'storySpark.history_query_failed',
+      distinctId,
+      properties: {
+        route,
+        method,
+        durationMs: Date.now() - start,
+        historyId,
+        errorCode: 'STORY_SPARK_HISTORY_QUERY_FAILED',
+        error: message,
+      },
+    });
+    return c.json(formatErrorResponse('STORY_SPARK_HISTORY_QUERY_FAILED', message), 500);
+  }
+};
+
+export const patchStorySparkHistory = async (c: Context) => {
+  const authCheck = ensureAuthenticated(c);
+  if ('response' in authCheck) {
+    return authCheck.response;
+  }
+
+  const historyId = c.req.param('historyId') ?? '';
+  const trimmedHistoryId = historyId.trim();
+
+  if (trimmedHistoryId.length === 0) {
+    return c.json(
+      formatErrorResponse('INVALID_HISTORY_ID', 'historyId parameter is required.'),
+      400,
+    );
+  }
+
+  let payload: unknown;
+
+  try {
+    payload = await c.req.json();
+  } catch {
+    return c.json(formatErrorResponse('INVALID_JSON', 'Request body must be valid JSON.'), 400);
+  }
+
+  const validation = UpdateStorySparkHistorySchema.safeParse(payload);
+  if (!validation.success) {
+    const message = validation.error.issues[0]?.message ?? 'Invalid request payload.';
+    return c.json(formatErrorResponse('INVALID_REQUEST', message), 400);
+  }
+
+  const updates = validation.data;
+
+  let updated;
+
+  try {
+    updated = await updateStorySparkHistory({
+      userId: authCheck.userId,
+      storySparkHistoryId: trimmedHistoryId,
+      updates,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : 'Unknown error while updating story spark history.';
+    logger.error('Failed to update story spark history entry', {
+      historyId: trimmedHistoryId,
+      error: message,
+    });
+    return c.json(formatErrorResponse('STORY_SPARK_HISTORY_UPDATE_FAILED', message), 500);
+  }
+
+  if (!updated) {
+    return c.json(
+      formatErrorResponse(
+        'STORY_SPARK_HISTORY_NOT_FOUND',
+        'Story spark history entry was not found.',
+      ),
+      404,
+    );
+  }
+
+  logger.info('Updated story spark history entry', {
+    historyId: trimmedHistoryId,
+    ...(updates.isFavorite !== undefined ? { isFavorite: updates.isFavorite } : {}),
+  });
+
+  capturePromptEvent({
+    event: 'storySpark.history_updated',
+    distinctId: resolveDistinctId(c),
+    properties: {
+      route: `/story-sparks/${trimmedHistoryId}`,
+      method: 'PATCH',
+      historyId: trimmedHistoryId,
+      ...(updates.isFavorite !== undefined ? { isFavorite: updates.isFavorite } : {}),
+    },
+  });
+
+  return c.json({ storySpark: updated });
+};
+
