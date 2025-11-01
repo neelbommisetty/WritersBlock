@@ -432,7 +432,7 @@ export const StorySparkGenerator = () => {
     }
 
     persistStoryForgeSeed(result.history);
-    const targetUrl = `/story-forge?historyId=${encodeURIComponent(result.history.id)}` as Route;
+    const targetUrl = `/story-forge/spark/${encodeURIComponent(result.history.id)}` as Route;
     router.push(targetUrl);
     track('story_spark_generator.story_forge_opened', {
       history_id: result.history.id,

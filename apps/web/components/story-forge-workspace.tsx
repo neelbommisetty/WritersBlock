@@ -10,7 +10,7 @@ import {
   useState,
   useTransition,
 } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import type { CaptureOptions, Properties } from 'posthog-js';
 import { usePostHog } from 'posthog-js/react';
 import type { Content } from '@tiptap/react';
@@ -45,75 +45,84 @@ interface StoryForgeWorkspaceProps {
   readonly sessionId?: string;
 }
 
+const buildStoryForgePath = (historyId?: string, sessionId?: string): string => {
+  if (historyId && sessionId) {
+    return `/story-forge/spark/${encodeURIComponent(historyId)}/${encodeURIComponent(sessionId)}`;
+  }
+  if (historyId) {
+    return `/story-forge/spark/${encodeURIComponent(historyId)}`;
+  }
+  if (sessionId) {
+    return `/story-forge/session/${encodeURIComponent(sessionId)}`;
+  }
+  return '/story-forge';
+};
+
 export const StoryForgeWorkspace = ({
   historyId,
   sessionId: initialSessionId,
 }: StoryForgeWorkspaceProps) => {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(initialSessionId ?? null);
   const [isLoadingLastSession, setIsLoadingLastSession] = useState(false);
 
-  // Load last session for story if historyId is provided but no sessionId
+  // Sync currentSessionId with initialSessionId when it changes (from route params)
   useEffect(() => {
-    if (!currentSessionId && historyId && !isLoadingLastSession) {
+    if (initialSessionId !== undefined && initialSessionId !== currentSessionId) {
+      setCurrentSessionId(initialSessionId);
+    }
+  }, [initialSessionId, currentSessionId]);
+
+  // Load last session for story if historyId is provided but no sessionId
+  // Don't load if initialSessionId is already provided (user navigated directly to a session)
+  // Only load existing sessions, don't create new ones until user starts writing
+  useEffect(() => {
+    if (!initialSessionId && !currentSessionId && historyId && !isLoadingLastSession) {
       setIsLoadingLastSession(true);
       fetchLastSessionForStory(historyId)
         .then((result) => {
           if (result.session) {
+            // Found existing session, use it and update URL
             setCurrentSessionId(result.session.id);
-            const params = new URLSearchParams(searchParams?.toString() ?? '');
-            params.set('sessionId', result.session.id);
-            params.set('historyId', historyId);
-            router.replace(`/story-forge?${params.toString()}`, { scroll: false });
-          } else {
-            // No last session found, create a new one
-            const newSessionId = generateSessionId();
-            setCurrentSessionId(newSessionId);
-            const params = new URLSearchParams(searchParams?.toString() ?? '');
-            params.set('sessionId', newSessionId);
-            params.set('historyId', historyId);
-            router.replace(`/story-forge?${params.toString()}`, { scroll: false });
+            router.replace(buildStoryForgePath(historyId, result.session.id), { scroll: false });
           }
+          // If no session found, don't create one yet - wait until user starts writing
         })
         .catch(() => {
-          // On error, create a new session
-          const newSessionId = generateSessionId();
-          setCurrentSessionId(newSessionId);
-          const params = new URLSearchParams(searchParams?.toString() ?? '');
-          params.set('sessionId', newSessionId);
-          if (historyId) {
-            params.set('historyId', historyId);
-          }
-          router.replace(`/story-forge?${params.toString()}`, { scroll: false });
+          // On error, don't create session - will be created when user writes
         })
         .finally(() => {
           setIsLoadingLastSession(false);
         });
-    } else if (!currentSessionId && !historyId) {
-      // No historyId, just generate a new sessionId
-      const newSessionId = generateSessionId();
-      setCurrentSessionId(newSessionId);
-      const params = new URLSearchParams(searchParams?.toString() ?? '');
-      params.set('sessionId', newSessionId);
-      router.replace(`/story-forge?${params.toString()}`, { scroll: false });
     }
-  }, [currentSessionId, historyId, router, searchParams, isLoadingLastSession]);
+    // Don't create sessions for standalone mode either - wait until user writes
+  }, [initialSessionId, currentSessionId, historyId, router, isLoadingLastSession]);
 
   const sparkResource = useMemo(() => fetchSparkForHistory(historyId), [historyId]);
+
+  // Use initialSessionId if provided, otherwise use currentSessionId
+  // This ensures session loads immediately when navigating to a session URL
+  // Also ensure currentSessionId is set when initialSessionId is provided
+  const effectiveSessionId = initialSessionId ?? currentSessionId;
+
+  // Create session resource - this will fetch the session immediately if sessionId is in URL
   const sessionResource = useMemo(
-    () =>
-      currentSessionId
-        ? fetchSession(currentSessionId)
-        : Promise.resolve({ session: null, error: null }),
-    [currentSessionId],
+    () => {
+      const sessionIdToFetch = effectiveSessionId;
+      if (sessionIdToFetch) {
+        return fetchSession(sessionIdToFetch);
+      }
+      return Promise.resolve({ session: null, error: null });
+    },
+    [effectiveSessionId],
   );
 
   return (
     <Suspense fallback={<LoadingScene label="Setting the forge..." />}>
       <StoryForgeWorkspaceBody
         historyId={historyId}
-        sessionId={currentSessionId}
+        sessionId={effectiveSessionId}
+        setCurrentSessionId={setCurrentSessionId}
         sparkResource={sparkResource}
         sessionResource={sessionResource}
       />
@@ -124,13 +133,15 @@ export const StoryForgeWorkspace = ({
 interface StoryForgeWorkspaceBodyProps {
   readonly historyId?: string;
   readonly sessionId: string | null;
+  readonly setCurrentSessionId: (sessionId: string) => void;
   readonly sparkResource: Promise<SparkLoadResult>;
   readonly sessionResource: Promise<SessionLoadResult>;
 }
 
 const StoryForgeWorkspaceBody = ({
   historyId,
-  sessionId,
+  sessionId: sessionIdProp,
+  setCurrentSessionId,
   sparkResource,
   sessionResource,
 }: StoryForgeWorkspaceBodyProps) => {
@@ -139,6 +150,20 @@ const StoryForgeWorkspaceBody = ({
   const editorStartedRef = useRef(false);
   const { entry: spark, error: sparkError } = use(sparkResource);
   const { session, error: sessionError } = use(sessionResource);
+
+  // Use sessionId from props, but prefer session ID from loaded session if available
+  // This ensures we persist to the same session that was loaded
+  const sessionId = session?.id ?? sessionIdProp;
+
+  // Update parent when session loads with its ID
+  useEffect(() => {
+    if (session?.id && session.id !== sessionIdProp) {
+      setCurrentSessionId(session.id);
+      const newPath = buildStoryForgePath(historyId, session.id);
+      router.replace(newPath, { scroll: false });
+    }
+  }, [session?.id, sessionIdProp, historyId, router, setCurrentSessionId]);
+
   const [editorSnapshot, setEditorSnapshot] = useState<StoryForgeEditorSnapshot | null>(null);
   const [initialContent, setInitialContent] = useState<Content | undefined>(undefined);
   const [isRouting, startRoutingTransition] = useTransition();
@@ -159,8 +184,12 @@ const StoryForgeWorkspaceBody = ({
   useEffect(() => {
     if (session?.content && typeof session.content === 'object') {
       setInitialContent(session.content as Content);
+    } else if (session === null && sessionId) {
+      // If session is explicitly null (not loading), reset initial content
+      // This handles the case where we're loading a new session
+      setInitialContent(undefined);
     }
-  }, [session]);
+  }, [session, sessionId]);
 
   useEffect(() => {
     if (spark) {
@@ -184,13 +213,17 @@ const StoryForgeWorkspaceBody = ({
     [posthog],
   );
 
+  // Track sessionId for autosave - prefer loaded session's ID, otherwise use prop
+  // This ensures we persist to the same session that was loaded
+  const autosaveSessionId = session?.id ?? sessionId;
+
   const {
     state: autosaveState,
     scheduleAutosave,
     retrySave,
     forceSave,
   } = useAutosave({
-    sessionId,
+    sessionId: autosaveSessionId ?? null,
     historyId,
     title: sessionTitle,
     initialSavedAt: session?.updatedAt ? new Date(session.updatedAt) : null,
@@ -205,6 +238,17 @@ const StoryForgeWorkspaceBody = ({
     (snapshot: StoryForgeEditorSnapshot) => {
       setEditorSnapshot(snapshot);
 
+      // Create session ID when user starts writing if one doesn't exist
+      if (!sessionId && snapshot.characterCount > 0) {
+        const newSessionId = generateSessionId();
+        setCurrentSessionId(newSessionId);
+        const newPath = buildStoryForgePath(historyId, newSessionId);
+        router.replace(newPath, { scroll: false });
+        // Note: The autosave will work on next render when sessionId prop updates
+        // For this render, we'll skip autosave since we don't have a session ID yet
+        return;
+      }
+
       if (!editorStartedRef.current && snapshot.characterCount > 0) {
         editorStartedRef.current = true;
         if (spark) {
@@ -215,22 +259,37 @@ const StoryForgeWorkspaceBody = ({
         }
       }
 
-      // Schedule autosave
+      // Schedule autosave only if we have a session ID
+      // This will use the loaded session's ID or the prop sessionId
       if (sessionId) {
         scheduleAutosave(snapshot);
       }
     },
-    [spark, track, sessionId, scheduleAutosave],
+    [spark, track, sessionId, historyId, router, scheduleAutosave, setCurrentSessionId],
   );
 
-  // Save title when it changes (if we have editor content)
+  // Save title when it changes (only if we have a session)
   useEffect(() => {
-    if (!sessionId || !editorSnapshot || editorSnapshot.characterCount === 0) {
+    if (!sessionId) {
       return;
     }
     // Trigger autosave to include updated title
-    scheduleAutosave(editorSnapshot);
-  }, [sessionTitle, sessionId, editorSnapshot, scheduleAutosave]);
+    // If we have editor content, use it; otherwise schedule with empty content
+    // The autosave hook will check for title changes even if content hasn't changed
+    if (editorSnapshot) {
+      scheduleAutosave(editorSnapshot);
+    } else if (session?.content) {
+      // Use existing session content if available
+      const sessionSnapshot: StoryForgeEditorSnapshot = {
+        json: session.content as StoryForgeEditorSnapshot['json'],
+        text: session.plainText ?? '',
+        html: '',
+        characterCount: session.plainText?.length ?? 0,
+      };
+      scheduleAutosave(sessionSnapshot);
+    }
+    // If no editor snapshot and no session content, title will be saved on next editor update
+  }, [sessionTitle, sessionId, editorSnapshot, session, scheduleAutosave]);
 
   const statusMessage = useMemo(() => {
     if (autosaveState.isSaving) {

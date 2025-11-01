@@ -43,6 +43,7 @@ export const useAutosave = ({
   const saveInProgressRef = useRef<boolean>(false);
   const currentSaveSnapshotRef = useRef<StoryForgeEditorSnapshot | null>(null);
   const lastSavedSnapshotRef = useRef<StoryForgeEditorSnapshot | null>(null);
+  const lastSavedTitleRef = useRef<string | null | undefined>(title);
   const initialContentProcessedRef = useRef<boolean>(false);
 
   // Initialize lastSavedSnapshotRef if we have initial content from a loaded session
@@ -148,6 +149,7 @@ export const useAutosave = ({
         setSaveError(null);
         setSavedAt(new Date());
         lastSavedSnapshotRef.current = snapshot;
+        lastSavedTitleRef.current = title;
 
         onTrack?.('story_forge.autosave.success', {
           sessionId,
@@ -202,7 +204,7 @@ export const useAutosave = ({
         }
       }
     },
-    [sessionId, historyId, maxRetries, onTrack],
+    [sessionId, historyId, title, maxRetries, onTrack],
   );
 
   const hasContentChanged = useCallback(
@@ -228,15 +230,22 @@ export const useAutosave = ({
         initialContentProcessedRef.current = true;
       }
 
+      // Check if title has changed
+      const titleChanged = title !== lastSavedTitleRef.current;
+
       // Prevent saving empty content if we have initial content that hasn't been loaded yet
       // This prevents the editor's initial empty state from overwriting existing session content
-      if (initialContent && !initialContentProcessedRef.current && snapshot.characterCount === 0) {
+      // BUT allow saving if title has changed (title-only updates should go through)
+      if (initialContent && !initialContentProcessedRef.current && snapshot.characterCount === 0 && !titleChanged) {
         // Don't schedule autosave for empty content when initial content is still being loaded
+        // unless title has changed
         return;
       }
 
       // Check if content has actually changed since last save
-      if (!hasContentChanged(snapshot, lastSavedSnapshotRef.current)) {
+      const contentChanged = hasContentChanged(snapshot, lastSavedSnapshotRef.current);
+
+      if (!contentChanged && !titleChanged) {
         // No changes, don't schedule autosave
         return;
       }
@@ -258,13 +267,19 @@ export const useAutosave = ({
             lastSavedSnapshotRef.current?.characterCount !== undefined &&
             lastSavedSnapshotRef.current.characterCount > 0;
 
+          // Check if title changed
+          const pendingTitleChanged = title !== lastSavedTitleRef.current;
+
           // Don't save empty content if we previously had content (unless user explicitly cleared it)
           // This prevents accidental overwrites during initialization
-          if (isEmpty && hasSavedContent && initialContent && !initialContentProcessedRef.current) {
+          // BUT allow saving if title has changed (title-only updates should go through)
+          if (isEmpty && hasSavedContent && initialContent && !initialContentProcessedRef.current && !pendingTitleChanged) {
             return;
           }
 
-          if (hasContentChanged(pending, lastSavedSnapshotRef.current)) {
+          const pendingContentChanged = hasContentChanged(pending, lastSavedSnapshotRef.current);
+
+          if (pendingContentChanged || pendingTitleChanged) {
             setIsSaving(true);
             void performAutosave(pending, 0);
           }
@@ -313,8 +328,11 @@ export const useAutosave = ({
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
 
-      // Now save immediately if content has changed
-      if (hasContentChanged(snapshot, lastSavedSnapshotRef.current)) {
+      // Now save immediately if content or title has changed
+      const contentChanged = hasContentChanged(snapshot, lastSavedSnapshotRef.current);
+      const titleChanged = title !== lastSavedTitleRef.current;
+
+      if (contentChanged || titleChanged) {
         setIsSaving(true);
         await performAutosave(snapshot, 0);
       }
