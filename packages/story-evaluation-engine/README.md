@@ -20,7 +20,7 @@ pnpm add @writers-block/story-evaluation-engine
 
 ```ts
 import {
-  evaluateAdherence,
+  storyDraftAdherence,
   type EvaluationContext,
   type DraftContent,
 } from '@writers-block/story-evaluation-engine';
@@ -47,7 +47,7 @@ const draftContent: DraftContent = {
   plainText: 'The fog rolled in as Detective Miller arrived at the harbor...',
 };
 
-const result = await evaluateAdherence(
+const result = await storyDraftAdherence(
   { context, draftContent },
   {
     providerOverride: 'openai.gpt-4o-mini',
@@ -62,9 +62,9 @@ console.log(result.breakdown.plotPoint.rationale); // Detailed feedback
 ### Generating Next Steps
 
 ```ts
-import { evaluateNextSteps } from '@writers-block/story-evaluation-engine';
+import { storyDraftNextSteps } from '@writers-block/story-evaluation-engine';
 
-const result = await evaluateNextSteps({
+const result = await storyDraftNextSteps({
   draftContent,
   context, // Optional
   adherenceResult, // Optional - if adherence evaluation was performed
@@ -79,8 +79,8 @@ result.nextSteps.forEach((suggestion) => {
 
 ### Core Functions
 
-- `evaluateAdherence(input, options?)` - Evaluates draft adherence to story spark context
-- `evaluateNextSteps(input, options?)` - Generates contextual next-step suggestions
+- `storyDraftAdherence(input, options?)` - Evaluates draft adherence to story spark context
+- `storyDraftNextSteps(input, options?)` - Generates contextual next-step suggestions
 
 ### Types
 
@@ -118,6 +118,57 @@ Suggestions are organized into predefined categories:
 - `define stakes & conflict`
 - `outline the story`
 - `write the story`
+
+## Quality Evaluation Framework
+
+The package includes an internal quality evaluation framework to assess output quality for both adherence and next steps evaluations. This enables tracking quality metrics over time and comparing model performance.
+
+### Enabling Quality Logging
+
+Quality evaluation is opt-in and controlled via the `EVAL_QUALITY_LOGGING` environment variable:
+
+```bash
+EVAL_QUALITY_LOGGING=true
+```
+
+When enabled, quality scores are logged at DEBUG level for each evaluation. The framework evaluates:
+
+**Adherence Quality Metrics:**
+- Rationale specificity (presence of evidence citations)
+- Rationale depth (appropriate length: 2-3 sentences, ~100-300 chars)
+- Tip quality (actionable and specific when provided)
+- Score calibration (does calculated score align with breakdown statuses?)
+
+**Next Steps Quality Metrics:**
+- Suggestion count (target: 3-5 suggestions)
+- Tip specificity (actionable, concrete advice with action verbs)
+- Bucket diversity (variety across suggestion categories)
+- Tip quality (substantive, 40-150 characters ideal)
+
+Quality scores range from 0-1, with detailed sub-scores and feedback for each dimension.
+
+### Using Quality Evaluators (Development/Debugging)
+
+The quality evaluators can be imported for programmatic quality assessment:
+
+```ts
+import {
+  evaluateAdherenceQuality,
+  evaluateNextStepsQuality,
+} from '@writers-block/story-evaluation-engine';
+
+// Evaluate adherence quality
+const adherenceResult = await storyDraftAdherence(input);
+const qualityScore = evaluateAdherenceQuality(adherenceResult, context);
+console.log('Overall quality:', qualityScore.overall);
+console.log('Sub-scores:', qualityScore.scores);
+console.log('Feedback:', qualityScore.feedback);
+
+// Evaluate next steps quality
+const nextStepsResult = await storyDraftNextSteps(input);
+const qualityScore = evaluateNextStepsQuality(nextStepsResult, draftLength);
+console.log('Overall quality:', qualityScore.overall);
+```
 
 ## Testing
 

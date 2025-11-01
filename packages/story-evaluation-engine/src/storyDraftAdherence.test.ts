@@ -11,7 +11,7 @@ vi.mock('@writers-block/ai-providers', () => ({
   getModelFor: (...args: unknown[]) => mockGetModelFor(...args),
 }));
 
-describe('evaluateAdherence', () => {
+describe('storyDraftAdherence', () => {
   beforeEach(() => {
     mockCallJson.mockReset();
     mockGetModelFor.mockReset();
@@ -65,8 +65,8 @@ describe('evaluateAdherence', () => {
 
     mockCallJson.mockResolvedValue(mockBreakdown);
 
-    const { evaluateAdherence } = await import('./evaluateAdherence.js');
-    const result = await evaluateAdherence(
+    const { storyDraftAdherence } = await import('./storyDraftAdherence.js');
+    const result = await storyDraftAdherence(
       {
         context: validContext,
         draftContent: validDraft,
@@ -76,7 +76,7 @@ describe('evaluateAdherence', () => {
       },
     );
 
-    expect(mockGetModelFor).toHaveBeenCalledWith('promptGen', 'openai.test');
+    expect(mockGetModelFor).toHaveBeenCalledWith('storyDraftAdherence', 'openai.test');
     expect(mockCallJson).toHaveBeenCalledTimes(1);
     expect(mockCallJson.mock.calls[0]?.[1]).toMatchObject({
       schema: expect.any(Object),
@@ -95,10 +95,10 @@ describe('evaluateAdherence', () => {
       plainText: 'Too short',
     };
 
-    const { evaluateAdherence } = await import('./evaluateAdherence.js');
+    const { storyDraftAdherence } = await import('./storyDraftAdherence.js');
 
     await expect(
-      evaluateAdherence({
+      storyDraftAdherence({
         context: validContext,
         draftContent: shortDraft,
       }),
@@ -112,10 +112,10 @@ describe('evaluateAdherence', () => {
       plainText: '   ',
     };
 
-    const { evaluateAdherence } = await import('./evaluateAdherence.js');
+    const { storyDraftAdherence } = await import('./storyDraftAdherence.js');
 
     await expect(
-      evaluateAdherence({
+      storyDraftAdherence({
         context: validContext,
         draftContent: emptyDraft,
       }),
@@ -134,8 +134,8 @@ describe('evaluateAdherence', () => {
 
     mockCallJson.mockResolvedValue(mockBreakdown);
 
-    const { evaluateAdherence } = await import('./evaluateAdherence.js');
-    await evaluateAdherence(
+    const { storyDraftAdherence } = await import('./storyDraftAdherence.js');
+    await storyDraftAdherence(
       {
         context: validContext,
         draftContent: validDraft,
@@ -156,8 +156,8 @@ describe('evaluateAdherence', () => {
 
     mockCallJson.mockResolvedValue(mockBreakdown);
 
-    const { evaluateAdherence } = await import('./evaluateAdherence.js');
-    const result = await evaluateAdherence({
+    const { storyDraftAdherence } = await import('./storyDraftAdherence.js');
+    const result = await storyDraftAdherence({
       context: validContext,
       draftContent: validDraft,
     });
@@ -171,10 +171,10 @@ describe('evaluateAdherence', () => {
     const error = new Error('AI call failed');
     mockCallJson.mockRejectedValue(error);
 
-    const { evaluateAdherence } = await import('./evaluateAdherence.js');
+    const { storyDraftAdherence } = await import('./storyDraftAdherence.js');
 
     await expect(
-      evaluateAdherence({
+      storyDraftAdherence({
         context: validContext,
         draftContent: validDraft,
       }),
@@ -194,8 +194,8 @@ describe('evaluateAdherence', () => {
 
     mockCallJson.mockResolvedValue(mockBreakdown);
 
-    const { evaluateAdherence } = await import('./evaluateAdherence.js');
-    const result = await evaluateAdherence({
+    const { storyDraftAdherence } = await import('./storyDraftAdherence.js');
+    const result = await storyDraftAdherence({
       context: validContext,
       draftContent: minLengthDraft,
     });

@@ -129,15 +129,15 @@ Every service should obtain models through the router so failover and observabil
 ```ts
 import { getModelFor } from '@writers-block/ai-providers';
 
-const model = getModelFor('promptGen');
+const model = getModelFor('storySparkGen');
 const result = await model.call({ prompt: 'Draft a mystery writing prompt.' });
 ```
 
-The default `promptGen` route now balances requests across `openai.gpt-4o-mini`,
+The default `storySparkGen` route now balances requests across `openai.gpt-4o-mini`,
 `anthropic.claude-3.5-haiku-latest`, and `google.gemini-2.5-flash-lite` using a rotating failover
 strategy. Each request starts with a different provider but still falls back to the other candidates
 if the first attempt errors, keeping retry and logging middleware intact. Override the defaults by calling
-`registerServiceRoute('promptGen', …)` at service start-up or by
+`registerServiceRoute('storySparkGen', …)` at service start-up or by
 passing an explicit model key from the `ModelKeyName` enum (for example
 `ModelKeyName.OpenAIGpt5Pro` or `ModelKeyName.AnthropicClaude4SonnetLatest`) to opt into premium
 GPT-5 and Claude Sonnet tiers. Environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`)

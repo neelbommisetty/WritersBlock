@@ -1,9 +1,9 @@
 // Core evaluation functions
-export { evaluateAdherence } from './evaluateAdherence.js';
-export { evaluateNextSteps } from './evaluateNextSteps.js';
+export { storyDraftAdherence } from './storyDraftAdherence.js';
+export { storyDraftNextSteps } from './storyDraftNextSteps.js';
 
-export type { EvaluateAdherenceInput } from './evaluateAdherence.js';
-export type { EvaluateNextStepsInput } from './evaluateNextSteps.js';
+export type { StoryDraftAdherenceInput } from './storyDraftAdherence.js';
+export type { StoryDraftNextStepsInput } from './storyDraftNextSteps.js';
 
 // Types
 export type {
@@ -45,3 +45,11 @@ export { buildAdherencePrompt } from './evaluation/buildAdherencePrompt.js';
 export { buildNextStepsPrompt } from './evaluation/buildNextStepsPrompt.js';
 export { calculateAdherenceScore } from './evaluation/calculateAdherenceScore.js';
 
+// Quality evaluation (exported for development/debugging)
+export { evaluateAdherenceQuality, evaluateNextStepsQuality } from './quality/evaluators.js';
+
+export type {
+  AdherenceQualityScore,
+  NextStepsQualityScore,
+  QualityReport,
+} from './quality/types.js';
