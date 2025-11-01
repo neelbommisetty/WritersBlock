@@ -112,6 +112,9 @@ importers:
       '@writers-block/logger':
         specifier: workspace:*
         version: link:../../libs/logger
+      '@writers-block/story-evaluation-engine':
+        specifier: workspace:*
+        version: link:../../packages/story-evaluation-engine
       '@writers-block/story-spark-generator':
         specifier: workspace:*
         version: link:../../packages/story-spark-generator
@@ -294,6 +297,21 @@ importers:
         version: 3.24.6(zod@3.25.76)
 
   libs/logger: {}
+
+  packages/story-evaluation-engine:
+    dependencies:
+      '@writers-block/ai-core':
+        specifier: workspace:*
+        version: link:../../libs/ai-core
+      '@writers-block/ai-providers':
+        specifier: workspace:*
+        version: link:../../libs/ai-providers
+      '@writers-block/logger':
+        specifier: workspace:*
+        version: link:../../libs/logger
+      zod:
+        specifier: ^3.23.8
+        version: 3.25.76
 
   packages/story-spark-generator:
     dependencies:
@@ -5920,14 +5938,6 @@ snapshots:
       chai: 5.3.3
       tinyrainbow: 2.0.0
 
-  '@vitest/mocker@3.2.4(vite@7.1.12(@types/node@24.6.2)(jiti@1.21.7))':
-    dependencies:
-      '@vitest/spy': 3.2.4
-      estree-walker: 3.0.3
-      magic-string: 0.30.19
-    optionalDependencies:
-      vite: 7.1.12(@types/node@24.6.2)(jiti@1.21.7)
-
   '@vitest/mocker@3.2.4(vite@7.1.12(@types/node@24.6.2)(jiti@2.6.1))':
     dependencies:
       '@vitest/spy': 3.2.4
@@ -8495,7 +8505,7 @@ snapshots:
     dependencies:
       '@types/chai': 5.2.2
       '@vitest/expect': 3.2.4
-      '@vitest/mocker': 3.2.4(vite@7.1.12(@types/node@24.6.2)(jiti@1.21.7))
+      '@vitest/mocker': 3.2.4(vite@7.1.12(@types/node@24.6.2)(jiti@2.6.1))
       '@vitest/pretty-format': 3.2.4
       '@vitest/runner': 3.2.4
       '@vitest/snapshot': 3.2.4

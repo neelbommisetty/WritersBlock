@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "paths": {
+      "@writers-block/ai-core": ["../../libs/ai-core/dist/index.d.ts"],
+      "@writers-block/ai-providers": ["../../libs/ai-providers/dist/index.d.ts"],
+      "@writers-block/logger": ["../../libs/logger/dist/index.d.ts"],
+      "@writers-block/story-evaluation-engine": ["./src/index.ts"]
+    }
+  },
+  "include": ["src/**/*"],
+  "references": [
+    { "path": "../../libs/ai-core" },
+    { "path": "../../libs/ai-providers" },
+    { "path": "../../libs/logger" }
+  ]
+}
+

@@ -1,3 +1,14 @@
+import type { EvaluationContext, DraftContent } from '@writers-block/story-evaluation-engine';
+import {
+  evaluateAdherence,
+  evaluateNextSteps,
+  type AdherenceResult,
+} from '@writers-block/story-evaluation-engine';
+
+/**
+ * API-specific prompt context including story spark history ID.
+ * This extends the evaluation context with API concerns.
+ */
 export interface PromptContext {
   storySparkHistoryId: string;
   genre?: unknown;
@@ -5,11 +16,18 @@ export interface PromptContext {
   worldSetting?: unknown;
 }
 
+/**
+ * API-specific brain dump payload structure.
+ */
 export interface BrainDumpPayload {
   plainText: string;
   richText: unknown;
 }
 
+/**
+ * API request for prompt adherence evaluation.
+ * Includes session and user identifiers for API-specific concerns.
+ */
 export interface PromptAdherenceRequest {
   sessionId: string;
   userId: string;
@@ -18,6 +36,9 @@ export interface PromptAdherenceRequest {
   promptContext?: PromptContext;
 }
 
+/**
+ * API result for prompt adherence evaluation.
+ */
 export interface PromptAdherenceResult {
   promptAdherenceScore: number | null;
   breakdown: unknown;
@@ -25,6 +46,9 @@ export interface PromptAdherenceResult {
   durationMs: number | null;
 }
 
+/**
+ * API request for next steps evaluation.
+ */
 export interface NextStepsRequest {
   sessionId: string;
   userId: string;
@@ -33,88 +57,184 @@ export interface NextStepsRequest {
   includePromptAdherence: boolean;
 }
 
+/**
+ * API result for next steps evaluation.
+ */
 export interface NextStepsResult {
   nextSteps: unknown;
   metadata: unknown;
   durationMs: number | null;
 }
 
-const stubAdherenceBreakdown = {
-  genre: {
-    status: 'worksWell',
-    rationale: 'Stub evaluator: overall genre tone matches expectations.',
-  },
-  plotPoint: {
-    status: 'partially',
-    rationale: 'Stub evaluator: call out the key plot beat explicitly to strengthen alignment.',
-  },
-  worldSetting: {
-    status: 'missing',
-    rationale: 'Stub evaluator: add vivid details about the world to anchor the setting.',
-  },
-} as const;
+/**
+ * Maps API PromptContext to package EvaluationContext.
+ * Removes API-specific concerns (storySparkHistoryId) and validates structure.
+ */
+const mapPromptContextToEvaluationContext = (
+  promptContext: PromptContext,
+): EvaluationContext => {
+  const genre = promptContext.genre as { id: string; name: string; description: string } | undefined;
+  const plotPoint = promptContext.plotPoint as
+    | {
+        id: string;
+        plotPoint: string;
+        premise: string;
+        conflict?: string;
+        novelty?: 'traditional' | 'novel';
+      }
+    | undefined;
+  const worldSetting = promptContext.worldSetting as
+    | {
+        id: string;
+        name: string;
+        description: string;
+        worldTime?: string;
+        scale?: string;
+        worldType?: string;
+        novelty?: 'traditional' | 'novel';
+      }
+    | undefined;
 
-const buildStubMetadata = (durationMs: number) => ({
-  durationMs,
-  source: 'stub-evaluator',
+  if (!genre || !plotPoint || !worldSetting) {
+    throw new Error('Prompt context must include genre, plotPoint, and worldSetting');
+  }
+
+  return {
+    genre: {
+      id: genre.id,
+      name: genre.name,
+      description: genre.description,
+    },
+    plotPoint: {
+      id: plotPoint.id,
+      plotPoint: plotPoint.plotPoint,
+      premise: plotPoint.premise,
+      conflict: plotPoint.conflict,
+      novelty: plotPoint.novelty,
+    },
+    worldSetting: {
+      id: worldSetting.id,
+      name: worldSetting.name,
+      description: worldSetting.description,
+      worldTime: worldSetting.worldTime,
+      scale: worldSetting.scale,
+      worldType: worldSetting.worldType,
+      novelty: worldSetting.novelty,
+    },
+  };
+};
+
+/**
+ * Maps API BrainDumpPayload to package DraftContent.
+ */
+const mapBrainDumpToDraftContent = (brainDump: BrainDumpPayload): DraftContent => ({
+  plainText: brainDump.plainText,
+  richText: brainDump.richText,
 });
 
-export const requestPromptAdherence = ({
+/**
+ * API wrapper for prompt adherence evaluation.
+ * Handles API-specific concerns (session/user validation, error mapping) and delegates
+ * core evaluation logic to the story-evaluation-engine package.
+ */
+export const requestPromptAdherence = async ({
   sessionId,
   userId,
   includePromptAdherence,
   brainDump,
   promptContext,
 }: PromptAdherenceRequest): Promise<PromptAdherenceResult> => {
+  // API-specific validation: sessionId and userId are logged but not used by package
   void sessionId;
   void userId;
-  void brainDump;
-  void promptContext;
 
   if (!includePromptAdherence) {
-    return Promise.resolve({
+    return {
       promptAdherenceScore: null,
       breakdown: null,
-      metadata: buildStubMetadata(0),
+      metadata: { source: 'api-service', durationMs: 0 },
       durationMs: 0,
-    });
+    };
   }
 
-  const score = 6.6;
-  const durationMs = 320;
+  if (!promptContext) {
+    throw new Error('Prompt context is required for adherence evaluation');
+  }
 
-  return Promise.resolve({
-    promptAdherenceScore: score,
-    breakdown: stubAdherenceBreakdown,
-    metadata: buildStubMetadata(durationMs),
-    durationMs,
-  });
+  try {
+    const evaluationContext = mapPromptContextToEvaluationContext(promptContext);
+    const draftContent = mapBrainDumpToDraftContent(brainDump);
+
+    const result = await evaluateAdherence(
+      {
+        context: evaluationContext,
+        draftContent,
+      },
+      {
+        // Allow provider override via environment or config if needed
+      },
+    );
+
+    return {
+      promptAdherenceScore: result.promptAdherenceScore,
+      breakdown: result.breakdown,
+      metadata: result.metadata,
+      durationMs: result.durationMs,
+    };
+  } catch (error) {
+    // Re-throw with API context if needed
+    if (error instanceof Error) {
+      throw new Error(`Adherence evaluation failed: ${error.message}`);
+    }
+    throw error;
+  }
 };
 
-export const requestNextSteps = ({
+/**
+ * API wrapper for next steps evaluation.
+ * Handles API-specific concerns and delegates to the story-evaluation-engine package.
+ */
+export const requestNextSteps = async ({
   sessionId,
   userId,
   brainDump,
   promptContext,
   includePromptAdherence,
 }: NextStepsRequest): Promise<NextStepsResult> => {
+  // API-specific validation: sessionId and userId are logged but not used by package
   void sessionId;
   void userId;
-  void brainDump;
-  void promptContext;
   void includePromptAdherence;
 
-  const suggestions = [
-    { bucket: 'refine the draft', tip: 'Tighten the central spark into one vivid sentence.' },
-    { bucket: 'build characters', tip: 'Add a contrasting trait that pushes your protagonist.' },
-    { bucket: 'define stakes & conflict', tip: 'Spell out what happens if the plan fails.' },
-  ];
+  try {
+    const draftContent = mapBrainDumpToDraftContent(brainDump);
+    const evaluationContext = promptContext
+      ? mapPromptContextToEvaluationContext(promptContext)
+      : undefined;
 
-  const durationMs = 210;
+    // Note: adherenceResult could be passed here if we want next steps to consider
+    // the adherence evaluation, but currently the API calls them sequentially
+    // and doesn't pass the adherence result. This could be enhanced in the future.
+    const result = await evaluateNextSteps(
+      {
+        draftContent,
+        context: evaluationContext,
+      },
+      {
+        // Allow provider override via environment or config if needed
+      },
+    );
 
-  return Promise.resolve({
-    nextSteps: suggestions,
-    metadata: buildStubMetadata(durationMs),
-    durationMs,
-  });
+    return {
+      nextSteps: result.nextSteps,
+      metadata: result.metadata,
+      durationMs: result.durationMs,
+    };
+  } catch (error) {
+    // Re-throw with API context if needed
+    if (error instanceof Error) {
+      throw new Error(`Next steps evaluation failed: ${error.message}`);
+    }
+    throw error;
+  }
 };

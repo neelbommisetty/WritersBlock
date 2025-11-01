@@ -6,6 +6,9 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "paths": {
+      "@writers-block/story-evaluation-engine": [
+        "packages/story-evaluation-engine/src/index.ts"
+      ],
       "@writers-block/story-spark-generator": [
         "packages/story-spark-generator/src/index.ts"
       ],

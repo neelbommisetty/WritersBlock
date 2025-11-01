@@ -1306,6 +1306,10 @@ app.post('/sessions/:sessionId/evaluations', async (c) => {
           durationMs: null,
         };
 
+    // Note: In the future, we could pass adherenceResult to nextSteps
+    // for more contextual suggestions, but the API service wrapper
+    // doesn't currently support this. The package supports it, so this
+    // could be enhanced by adding adherenceResult parameter to NextStepsRequest.
     const nextStepsResult = await requestNextSteps({
       sessionId,
       userId: authCheck.userId,
