@@ -1,6 +1,7 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
+import type { Route } from 'next';
 import { use, useCallback, useMemo } from 'react';
 import { StorySparkHistory } from '@/components/story-spark-history';
 import { WritingSessionHistory } from '@/components/writing-session-history';
@@ -32,9 +33,9 @@ export default function HistoryPage({ params }: HistoryPageProps) {
       const tabValue = value as TabValue;
       if (VALID_TABS.includes(tabValue)) {
         if (tabValue === DEFAULT_TAB) {
-          router.push('/history', { scroll: false });
+          router.push('/history' as Route, { scroll: false });
         } else {
-          router.push(`/history/${tabValue}`, { scroll: false });
+          router.push(`/history/${tabValue}` as Route, { scroll: false });
         }
       }
     },
