@@ -60,7 +60,7 @@ describe('evaluateNextSteps', () => {
   ] as const;
 
   it('returns next steps suggestions from AI call', async () => {
-    mockCallJson.mockResolvedValue(mockSuggestions);
+    mockCallJson.mockResolvedValue({ suggestions: mockSuggestions });
 
     const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
     const result = await evaluateNextSteps(
@@ -85,7 +85,7 @@ describe('evaluateNextSteps', () => {
   });
 
   it('works without story spark context', async () => {
-    mockCallJson.mockResolvedValue(mockSuggestions);
+    mockCallJson.mockResolvedValue({ suggestions: mockSuggestions });
 
     const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
     const result = await evaluateNextSteps({
@@ -98,7 +98,7 @@ describe('evaluateNextSteps', () => {
   });
 
   it('works with story spark context', async () => {
-    mockCallJson.mockResolvedValue(mockSuggestions);
+    mockCallJson.mockResolvedValue({ suggestions: mockSuggestions });
 
     const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
     const result = await evaluateNextSteps({
@@ -122,7 +122,7 @@ describe('evaluateNextSteps', () => {
       durationMs: 320,
     };
 
-    mockCallJson.mockResolvedValue(mockSuggestions);
+    mockCallJson.mockResolvedValue({ suggestions: mockSuggestions });
 
     const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
     const result = await evaluateNextSteps({
@@ -153,7 +153,7 @@ describe('evaluateNextSteps', () => {
 
   it('passes abort signal through to callJson', async () => {
     const abort = new AbortController();
-    mockCallJson.mockResolvedValue(mockSuggestions);
+    mockCallJson.mockResolvedValue({ suggestions: mockSuggestions });
 
     const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
     await evaluateNextSteps(
@@ -179,7 +179,7 @@ describe('evaluateNextSteps', () => {
       },
     ];
 
-    mockCallJson.mockResolvedValue(invalidSuggestions);
+    mockCallJson.mockResolvedValue({ suggestions: invalidSuggestions });
 
     const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
     const result = await evaluateNextSteps({
@@ -210,7 +210,7 @@ describe('evaluateNextSteps', () => {
       plainText: 'A'.repeat(50),
     };
 
-    mockCallJson.mockResolvedValue(mockSuggestions);
+    mockCallJson.mockResolvedValue({ suggestions: mockSuggestions });
 
     const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
     const result = await evaluateNextSteps({
@@ -229,7 +229,7 @@ describe('evaluateNextSteps', () => {
       },
     ];
 
-    mockCallJson.mockResolvedValue(singleSuggestion);
+    mockCallJson.mockResolvedValue({ suggestions: singleSuggestion });
 
     const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
     const result = await evaluateNextSteps({

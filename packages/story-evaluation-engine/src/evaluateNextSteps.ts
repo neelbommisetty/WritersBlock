@@ -18,7 +18,11 @@ import {
 
 const logger = createLogger('story-evaluation-engine:evaluateNextSteps');
 
-const NextStepsOutputSchema = z.array(NextStepSuggestionSchema).min(1, 'At least one suggestion is required');
+const NextStepsOutputSchema = z
+  .object({
+    suggestions: z.array(NextStepSuggestionSchema).min(1, 'At least one suggestion is required'),
+  })
+  .strict();
 
 export interface EvaluateNextStepsInput {
   readonly draftContent: DraftContent;
@@ -75,7 +79,8 @@ export const evaluateNextSteps = async (
   };
 
   try {
-    const suggestions = await callJson(model, callParams);
+    const result = await callJson(model, callParams);
+    const suggestions = result.suggestions;
 
     // Validate bucket values against predefined categories
     const validatedSuggestions: NextStepSuggestion[] = suggestions.map((suggestion) => {
