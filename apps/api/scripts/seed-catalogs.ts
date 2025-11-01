@@ -1,14 +1,22 @@
 import { createLogger } from '@writers-block/logger';
 
-import { seedCatalogsFromFallback } from '../src/catalog/service.js';
+import { seedCatalogsFromFallback, syncCatalogsFromFallback } from '../src/catalog/service.js';
 import { prisma } from '../src/db/client.js';
 
 const logger = createLogger('api:seed');
 
 const main = async () => {
-  logger.info('Seeding catalog tables from fallback JSON');
-  await seedCatalogsFromFallback();
-  logger.info('Catalog seeding complete');
+  const shouldSync = process.argv.includes('--sync');
+
+  if (shouldSync) {
+    logger.info('Syncing catalog tables from fallback JSON (updating existing entries)');
+    await syncCatalogsFromFallback();
+    logger.info('Catalog sync complete');
+  } else {
+    logger.info('Seeding catalog tables from fallback JSON (new entries only)');
+    await seedCatalogsFromFallback();
+    logger.info('Catalog seeding complete');
+  }
 };
 
 main()

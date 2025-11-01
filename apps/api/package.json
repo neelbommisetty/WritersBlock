@@ -18,7 +18,8 @@
     "prisma:generate": "prisma generate --schema prisma/schema.prisma",
     "prisma:migrate": "prisma migrate deploy --schema prisma/schema.prisma",
     "prisma:studio": "prisma studio --schema prisma/schema.prisma",
-    "db:seed": "node --loader ts-node/esm scripts/seed-catalogs.ts"
+    "db:seed": "node --loader ts-node/esm scripts/seed-catalogs.ts",
+    "db:sync": "node --loader ts-node/esm scripts/seed-catalogs.ts --sync"
   },
   "dependencies": {
     "@clerk/clerk-sdk-node": "^5.1.6",

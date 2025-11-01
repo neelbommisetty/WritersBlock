@@ -1,6 +1,151 @@
 {
   "genres": [
     {
+      "id": "adventure.exploration_expedition",
+      "name": "Exploration Expedition",
+      "description": "Teams chart uncharted territories, uncovering lost civilizations and ancient wonders."
+    },
+    {
+      "id": "adventure.heroes_journey",
+      "name": "Hero's Journey",
+      "description": "A reluctant hero is called, tested, transformed, and ultimately returns with newfound wisdom."
+    },
+    {
+      "id": "adventure.military",
+      "name": "Military Adventure",
+      "description": "Soldiers undertake dangerous missions behind enemy lines, testing loyalty and survival skills."
+    },
+    {
+      "id": "adventure.mountain_expedition",
+      "name": "Mountain Expedition",
+      "description": "Climbers and explorers face treacherous peaks, extreme weather, and isolation at high altitudes."
+    },
+    {
+      "id": "adventure.pulp_relic_hunt",
+      "name": "Pulp Relic Hunt",
+      "description": "High-stakes treasure hunts mixing archaeology, traps, and globe-trotting rivalries."
+    },
+    {
+      "id": "adventure.quest_odyssey",
+      "name": "Quest Odyssey",
+      "description": "Heroic journeys filled with trials, allies, and relics guiding the path toward destiny."
+    },
+    {
+      "id": "adventure.sea_voyage",
+      "name": "Sea Voyage Adventure",
+      "description": "Sailors brave storms, pirates, and uncharted waters in pursuit of treasure or discovery."
+    },
+    {
+      "id": "adventure.survivalist",
+      "name": "Survival Adventure",
+      "description": "Characters battle the elements, hostile terrain, and inner limits to stay alive against all odds."
+    },
+    {
+      "id": "adventure.swashbuckling_caper",
+      "name": "Swashbuckling Caper",
+      "description": "Daring rogues chase treasure with swordfights, skyships, and quick wit."
+    },
+    {
+      "id": "comedy.dark",
+      "name": "Dark Comedy",
+      "description": "Finds humor in taboo subjects, tragedy, or existential dread."
+    },
+    {
+      "id": "comedy.ensemble",
+      "name": "Ensemble Comedy",
+      "description": "Large casts of characters navigate overlapping storylines filled with humor and heart."
+    },
+    {
+      "id": "comedy.mockumentary",
+      "name": "Mockumentary Comedy",
+      "description": "Faux documentaries capture awkward hilarity through deadpan interviews and observational gags."
+    },
+    {
+      "id": "comedy.romantic",
+      "name": "Romantic Comedy",
+      "description": "Love stories laced with humor, miscommunication, and comedic obstacles on the path to romance."
+    },
+    {
+      "id": "comedy.satire_parody",
+      "name": "Satire & Parody",
+      "description": "Sharply lampoons tropes, politics, or pop culture with exaggerated wit."
+    },
+    {
+      "id": "comedy.situational",
+      "name": "Situational Comedy",
+      "description": "Ensemble casts navigate recurring scenarios where character quirks spark humor."
+    },
+    {
+      "id": "comedy.slapstick",
+      "name": "Slapstick Comedy",
+      "description": "Physical hijinks, pratfalls, and chaotic misunderstandings drive the laughs."
+    },
+    {
+      "id": "drama.coming_of_age",
+      "name": "Coming-of-Age Drama",
+      "description": "Young protagonists grapple with identity, first loves, and pivotal choices that shape adulthood."
+    },
+    {
+      "id": "drama.crime_saga",
+      "name": "Crime Drama",
+      "description": "Intertwined lives on both sides of the law wrestle with power, loyalty, and consequence."
+    },
+    {
+      "id": "drama.family_saga",
+      "name": "Family Saga",
+      "description": "Multi-generational conflicts explore loyalty, legacy, and inherited secrets."
+    },
+    {
+      "id": "drama.legal",
+      "name": "Legal Drama",
+      "description": "Lawyers, judges, and legal teams navigate complex cases while confronting moral ambiguity."
+    },
+    {
+      "id": "drama.medical",
+      "name": "Medical Drama",
+      "description": "Healthcare professionals balance life-or-death decisions with personal relationships and ethical dilemmas."
+    },
+    {
+      "id": "drama.melodrama",
+      "name": "Melodrama",
+      "description": "Heightened emotions and tangled relationships push characters to breaking points."
+    },
+    {
+      "id": "drama.social_issue",
+      "name": "Social Issue Drama",
+      "description": "Characters confront systemic injustice, activism, and personal sacrifice amid upheaval."
+    },
+    {
+      "id": "drama.tragic_fall",
+      "name": "Tragic Fall",
+      "description": "Ambitious figures face downfall as flaws, fate, or betrayal exact their cost."
+    },
+    {
+      "id": "drama.workplace",
+      "name": "Workplace Drama",
+      "description": "Office politics, professional ambitions, and personal relationships collide in corporate settings."
+    },
+    {
+      "id": "fantasy.dark_grim",
+      "name": "Dark Fantasy Horror",
+      "description": "Gritty tales where sorcery is dangerous, monsters wear human faces, and hope must claw its way through nightmares."
+    },
+    {
+      "id": "fantasy.fairy_tale",
+      "name": "Fairy Tale Retelling",
+      "description": "Classic tales reimagined with new perspectives, twists, and deeper character development."
+    },
+    {
+      "id": "fantasy.folkloric_cozy",
+      "name": "Folkloric Cozy Fantasy",
+      "description": "Gentle tales rooted in local lore, communal rituals, and intimate magic that heals more than it harms."
+    },
+    {
+      "id": "fantasy.gaslamp_occult",
+      "name": "Gaslamp Occult",
+      "description": "Victorian-inspired societies where invention and ritual magic intertwine amid fog-drenched intrigue."
+    },
+    {
       "id": "fantasy.high_epic",
       "name": "High Fantasy Epic",
       "description": "Vast secondary worlds where magic, prophecy, and clashing kingdoms decide the fate of realms."
@@ -11,29 +156,9 @@
       "description": "Magic seeps into grounded worlds, forcing ordinary people to navigate newly awakened wonders and threats."
     },
     {
-      "id": "fantasy.urban_noir",
-      "name": "Urban Fantasy Noir",
-      "description": "Modern cityscapes veined with secret magic, shadow markets, and morally gray heroes navigating both worlds."
-    },
-    {
-      "id": "fantasy.dark_grim",
-      "name": "Dark Fantasy Horror",
-      "description": "Gritty tales where sorcery is dangerous, monsters wear human faces, and hope must claw its way through nightmares."
-    },
-    {
       "id": "fantasy.mythic_retelling",
       "name": "Mythic Retelling",
       "description": "Reimagined legends and folklore that elevate gods, heroes, and cultural myths with fresh perspective."
-    },
-    {
-      "id": "fantasy.sword_sorcery",
-      "name": "Sword & Sorcery Adventure",
-      "description": "Fast-paced quests starring roguish warriors, cunning mages, and treasure worth risking everything to claim."
-    },
-    {
-      "id": "fantasy.gaslamp_occult",
-      "name": "Gaslamp Occult",
-      "description": "Victorian-inspired societies where invention and ritual magic intertwine amid fog-drenched intrigue."
     },
     {
       "id": "fantasy.portal_adventure",
@@ -41,14 +166,269 @@
       "description": "Characters slip through gateways into strange realms, confronting destiny on both sides of the threshold."
     },
     {
-      "id": "fantasy.folkloric_cozy",
-      "name": "Folkloric Cozy Fantasy",
-      "description": "Gentle tales rooted in local lore, communal rituals, and intimate magic that heals more than it harms."
+      "id": "fantasy.sword_sorcery",
+      "name": "Sword & Sorcery Adventure",
+      "description": "Fast-paced quests starring roguish warriors, cunning mages, and treasure worth risking everything to claim."
+    },
+    {
+      "id": "fantasy.urban_noir",
+      "name": "Urban Fantasy Noir",
+      "description": "Modern cityscapes veined with secret magic, shadow markets, and morally gray heroes navigating both worlds."
+    },
+    {
+      "id": "historical.alternate_history",
+      "name": "Alternate History",
+      "description": "What-if timelines that reimagine pivotal events and explore the ripples of divergent choices."
+    },
+    {
+      "id": "historical.ancient_world",
+      "name": "Ancient World Epic",
+      "description": "Epic tales set in antiquity, exploring empires, gods, and civilizations long past."
+    },
+    {
+      "id": "historical.biographical_fiction",
+      "name": "Biographical Fiction",
+      "description": "Imaginative retellings of notable lives blending fact, rumor, and intimate perspective."
+    },
+    {
+      "id": "historical.cultural_slice",
+      "name": "Cultural Slice of History",
+      "description": "Detailed portraits of everyday rituals, traditions, and social change across specific eras."
+    },
+    {
+      "id": "historical.medieval_tales",
+      "name": "Medieval Historical",
+      "description": "Knights, castles, and feudal societies navigate honor, chivalry, and political machinations."
+    },
+    {
+      "id": "historical.military_epic",
+      "name": "Military Historical Epic",
+      "description": "Campaigns, strategy, and soldiers' lives rendered across grand theaters of war and diplomacy."
+    },
+    {
+      "id": "historical.mystery_intrigue",
+      "name": "Historical Intrigue",
+      "description": "Plots steeped in bygone conspiracies where uncovering truth could rewrite accepted history."
+    },
+    {
+      "id": "historical.period_drama",
+      "name": "Historical Period Drama",
+      "description": "Richly textured eras spotlighting social change, personal duty, and intimate struggles against history."
+    },
+    {
+      "id": "horror.body_transformation",
+      "name": "Body Transformation Horror",
+      "description": "Nightmares born from twisted flesh and invasive metamorphosis that challenges humanity."
+    },
+    {
+      "id": "horror.cosmic",
+      "name": "Cosmic Horror",
+      "description": "Inscrutable entities and indifferent universes confronting characters with truths too vast to survive intact."
+    },
+    {
+      "id": "horror.folk",
+      "name": "Folk Horror",
+      "description": "Rural isolation, ancient rituals, and pagan traditions conceal sinister forces that demand sacrifice."
+    },
+    {
+      "id": "horror.gothic",
+      "name": "Gothic Horror",
+      "description": "Crumbled manors, family curses, and creeping dread where the past refuses to stay buried."
+    },
+    {
+      "id": "horror.haunted_place",
+      "name": "Haunted Place Horror",
+      "description": "Malevolent spirits claim locations, forcing intruders to confront tragic histories and lingering trauma."
+    },
+    {
+      "id": "horror.psychological_unraveling",
+      "name": "Psychological Unraveling",
+      "description": "Terror emerges from fractured minds, unreliable senses, and the blurring line between reality and fear."
+    },
+    {
+      "id": "horror.supernatural_thriller",
+      "name": "Supernatural Thriller",
+      "description": "Relentless hauntings, occult conspiracies, and protagonists racing to outwit forces from beyond."
+    },
+    {
+      "id": "horror.survival_terror",
+      "name": "Survival Terror",
+      "description": "Characters are trapped in relentless, deadly scenarios where escape seems impossible."
+    },
+    {
+      "id": "horror.vampire_gothic",
+      "name": "Vampire Gothic",
+      "description": "Immortal predators seduce, hunt, and form complex relationships with mortals across centuries."
+    },
+    {
+      "id": "literary.absurdist",
+      "name": "Absurdist Fiction",
+      "description": "Surreal logic, dark humor, and philosophical puzzles expose the absurdity of existence."
+    },
+    {
+      "id": "literary.experimental",
+      "name": "Experimental Literary Fiction",
+      "description": "Innovative narrative structures challenge conventions and explore new forms of storytelling."
+    },
+    {
+      "id": "literary.magical_realism",
+      "name": "Magical Realism Fable",
+      "description": "Luminous narratives where everyday life mingles with the surreal to illuminate cultural truth."
+    },
+    {
+      "id": "literary.minimalist",
+      "name": "Minimalist Literary Drama",
+      "description": "Spare prose magnifies subtle emotional shifts and unspoken tension in everyday scenes."
+    },
+    {
+      "id": "literary.stream_of_consciousness",
+      "name": "Stream of Consciousness",
+      "description": "Interior monologues capture the flow of thoughts, memories, and perceptions in real-time."
+    },
+    {
+      "id": "mystery.amateur_detective",
+      "name": "Amateur Detective",
+      "description": "Untrained sleuths use curiosity, intuition, and outsider perspectives to solve crimes."
+    },
+    {
+      "id": "mystery.cozy_whodunit",
+      "name": "Cozy Whodunit",
+      "description": "Amateur sleuths solve crimes in charming communities where secrets hide behind warm smiles."
+    },
+    {
+      "id": "mystery.detective_procedural",
+      "name": "Detective Procedural",
+      "description": "Investigators follow clues, forensics, and intuition to untangle layered crimes amid red herrings."
+    },
+    {
+      "id": "mystery.historical_sleuth",
+      "name": "Historical Sleuth",
+      "description": "Detectives untangle crimes in bygone eras, navigating customs, etiquette, and archaic clues."
+    },
+    {
+      "id": "mystery.legal_thriller",
+      "name": "Legal Thriller",
+      "description": "Courtroom showdowns and legal maneuvers that reveal how justice can hinge on strategy."
+    },
+    {
+      "id": "mystery.locked_room",
+      "name": "Locked Room Mystery",
+      "description": "Impossible crimes in sealed spaces challenge investigators to solve the unsolvable."
+    },
+    {
+      "id": "mystery.noir_crime",
+      "name": "Noir Crime",
+      "description": "Moody, morally gray investigations where antiheroes wade through corruption and betrayal."
+    },
+    {
+      "id": "mystery.police_procedural",
+      "name": "Police Procedural",
+      "description": "Law enforcement teams methodically investigate crimes using forensic science and procedure."
+    },
+    {
+      "id": "romance.contemporary",
+      "name": "Contemporary Romance",
+      "description": "Modern love stories navigating careers, identity, and vulnerability in today's world."
+    },
+    {
+      "id": "romance.enemies_to_lovers",
+      "name": "Enemies to Lovers",
+      "description": "Antagonists discover attraction and chemistry despite initial conflict and animosity."
+    },
+    {
+      "id": "romance.fantasy",
+      "name": "Fantasy Romance",
+      "description": "Love tested by magic, mythical creatures, and enchanted realms that demand sacrifice."
+    },
+    {
+      "id": "romance.friends_to_lovers",
+      "name": "Friends to Lovers",
+      "description": "Longtime friends navigate the transition from platonic bond to romantic connection."
+    },
+    {
+      "id": "romance.historical",
+      "name": "Historical Romance",
+      "description": "Heartfelt connections unfolding within the customs, conflicts, and constraints of bygone eras."
+    },
+    {
+      "id": "romance.paranormal",
+      "name": "Paranormal Romance",
+      "description": "Love stories featuring vampires, werewolves, ghosts, or other supernatural beings."
+    },
+    {
+      "id": "romance.comedy",
+      "name": "Romantic Comedy",
+      "description": "Sparkling banter, comedic mishaps, and joyful resolutions where hearts learn to laugh together."
+    },
+    {
+      "id": "romance.science_fiction",
+      "name": "Sci-Fi Romance",
+      "description": "Relationships challenged by futuristic settings, alien cultures, or advanced technological obstacles."
+    },
+    {
+      "id": "romance.second_chance",
+      "name": "Second Chance Romance",
+      "description": "Former lovers reunite to confront unfinished business, personal growth, and rekindled sparks."
+    },
+    {
+      "id": "romance.suspense",
+      "name": "Romantic Suspense",
+      "description": "Love entwined with danger, secrets, and high-stakes revelations."
+    },
+    {
+      "id": "science_fiction.ai_rebellion",
+      "name": "AI Rebellion",
+      "description": "Self-aware machines challenge creators, probing ethics, autonomy, and survival when code chooses revolution."
+    },
+    {
+      "id": "science_fiction.alien_invasion",
+      "name": "Alien Invasion",
+      "description": "Extraterrestrial forces threaten Earth, testing human resilience, unity, and survival instincts."
+    },
+    {
+      "id": "science_fiction.biopunk",
+      "name": "Biopunk Speculative",
+      "description": "Genetic engineering, designer organisms, and biohacking shape society and identity."
+    },
+    {
+      "id": "science_fiction.biotech_thriller",
+      "name": "Biotech Thriller",
+      "description": "Cutting-edge genetics, synthetic life, and bioethics spiraling into conspiracies, cures, and body horror."
+    },
+    {
+      "id": "science_fiction.cyberpunk_noir",
+      "name": "Cyberpunk Noir",
+      "description": "Neon-drenched megacities where hackers, rebels, and private eyes battle corporate oppression in augmented shadows."
+    },
+    {
+      "id": "science_fiction.first_contact",
+      "name": "First Contact Diplomacy",
+      "description": "Humanity negotiates with alien intelligence, exploring communication, culture shock, and existential stakes."
+    },
+    {
+      "id": "science_fiction.generation_ship",
+      "name": "Generation Ship Chronicle",
+      "description": "Generations born aboard long-haul vessels wrestle with heritage, mutiny, and the promise of distant worlds."
     },
     {
       "id": "science_fiction.hard_speculative",
       "name": "Hard Science Fiction",
       "description": "Stories that extrapolate real science and technology into plausible futures with rigorous detail."
+    },
+    {
+      "id": "science_fiction.military_epic",
+      "name": "Military Science Fiction",
+      "description": "Soldiers, marines, and tactical crews wage war across planets and star systems."
+    },
+    {
+      "id": "science_fiction.post_apocalyptic_rebuild",
+      "name": "Post-Apocalyptic Rebuild",
+      "description": "Survivors forging new societies amid ruins, balancing innovation, memory, and the dangers that remain."
+    },
+    {
+      "id": "science_fiction.solarpunk",
+      "name": "Solarpunk Optimism",
+      "description": "Bright, eco-forward futures where cooperative communities wield green technology to heal the planet."
     },
     {
       "id": "science_fiction.soft_social",
@@ -66,334 +446,14 @@
       "description": "Frontier lawlessness among the stars with scrappy crews, dusty outposts, and shootouts over scarce resources."
     },
     {
-      "id": "science_fiction.cyberpunk_noir",
-      "name": "Cyberpunk Noir",
-      "description": "Neon-drenched megacities where hackers, rebels, and private eyes battle corporate oppression in augmented shadows."
-    },
-    {
-      "id": "science_fiction.solarpunk",
-      "name": "Solarpunk Optimism",
-      "description": "Bright, eco-forward futures where cooperative communities wield green technology to heal the planet."
-    },
-    {
       "id": "science_fiction.time_travel",
       "name": "Time Travel Paradox",
       "description": "Chrononauts wrestling with branching timelines, butterfly effects, and the cost of rewriting history."
     },
     {
-      "id": "science_fiction.post_apocalyptic_rebuild",
-      "name": "Post-Apocalyptic Rebuild",
-      "description": "Survivors forging new societies amid ruins, balancing innovation, memory, and the dangers that remain."
-    },
-    {
-      "id": "science_fiction.first_contact",
-      "name": "First Contact Diplomacy",
-      "description": "Humanity negotiates with alien intelligence, exploring communication, culture shock, and existential stakes."
-    },
-    {
-      "id": "science_fiction.biotech_thriller",
-      "name": "Biotech Thriller",
-      "description": "Cutting-edge genetics, synthetic life, and bioethics spiraling into conspiracies, cures, and body horror."
-    },
-    {
-      "id": "science_fiction.ai_rebellion",
-      "name": "AI Rebellion",
-      "description": "Self-aware machines challenge creators, probing ethics, autonomy, and survival when code chooses revolution."
-    },
-    {
-      "id": "science_fiction.generation_ship",
-      "name": "Generation Ship Chronicle",
-      "description": "Generations born aboard long-haul vessels wrestle with heritage, mutiny, and the promise of distant worlds."
-    },
-    {
-      "id": "historical.period_drama",
-      "name": "Historical Period Drama",
-      "description": "Richly textured eras spotlighting social change, personal duty, and intimate struggles against history."
-    },
-    {
-      "id": "historical.alternate_history",
-      "name": "Alternate History",
-      "description": "What-if timelines that reimagine pivotal events and explore the ripples of divergent choices."
-    },
-    {
-      "id": "historical.military_epic",
-      "name": "Military Historical Epic",
-      "description": "Campaigns, strategy, and soldiers' lives rendered across grand theaters of war and diplomacy."
-    },
-    {
-      "id": "historical.biographical_fiction",
-      "name": "Biographical Fiction",
-      "description": "Imaginative retellings of notable lives blending fact, rumor, and intimate perspective."
-    },
-    {
-      "id": "historical.cultural_slice",
-      "name": "Cultural Slice of History",
-      "description": "Detailed portraits of everyday rituals, traditions, and social change across specific eras."
-    },
-    {
-      "id": "historical.mystery_intrigue",
-      "name": "Historical Intrigue",
-      "description": "Plots steeped in bygone conspiracies where uncovering truth could rewrite accepted history."
-    },
-    {
-      "id": "romance.contemporary",
-      "name": "Contemporary Romance",
-      "description": "Modern love stories navigating careers, identity, and vulnerability in today's world."
-    },
-    {
-      "id": "romance.historical",
-      "name": "Historical Romance",
-      "description": "Heartfelt connections unfolding within the customs, conflicts, and constraints of bygone eras."
-    },
-    {
-      "id": "romance.fantasy",
-      "name": "Fantasy Romance",
-      "description": "Love tested by magic, mythical creatures, and enchanted realms that demand sacrifice."
-    },
-    {
-      "id": "romance.romantic_comedy",
-      "name": "Romantic Comedy",
-      "description": "Sparkling banter, comedic mishaps, and joyful resolutions where hearts learn to laugh together."
-    },
-    {
-      "id": "romance.romantic_suspense",
-      "name": "Romantic Suspense",
-      "description": "Love entwined with danger, secrets, and high-stakes revelations."
-    },
-    {
-      "id": "romance.second_chance",
-      "name": "Second Chance Romance",
-      "description": "Former lovers reunite to confront unfinished business, personal growth, and rekindled sparks."
-    },
-    {
-      "id": "romance.sci_fi",
-      "name": "Sci-Fi Romance",
-      "description": "Relationships challenged by futuristic settings, alien cultures, or advanced technological obstacles."
-    },
-    {
-      "id": "mystery.detective_procedural",
-      "name": "Detective Procedural",
-      "description": "Investigators follow clues, forensics, and intuition to untangle layered crimes amid red herrings."
-    },
-    {
-      "id": "mystery.cozy_whodunit",
-      "name": "Cozy Whodunit",
-      "description": "Amateur sleuths solve crimes in charming communities where secrets hide behind warm smiles."
-    },
-    {
-      "id": "mystery.noir_crime",
-      "name": "Noir Crime",
-      "description": "Moody, morally gray investigations where antiheroes wade through corruption and betrayal."
-    },
-    {
-      "id": "mystery.legal_thriller",
-      "name": "Legal Thriller",
-      "description": "Courtroom showdowns and legal maneuvers that reveal how justice can hinge on strategy."
-    },
-    {
-      "id": "mystery.historical_sleuth",
-      "name": "Historical Sleuth",
-      "description": "Detectives untangle crimes in bygone eras, navigating customs, etiquette, and archaic clues."
-    },
-    {
-      "id": "thriller.psychological",
-      "name": "Psychological Thriller",
-      "description": "Mind games, unreliable perceptions, and tense cat-and-mouse conflicts that blur truth and paranoia."
-    },
-    {
-      "id": "thriller.heist_caper",
-      "name": "Heist Caper",
-      "description": "Masterminds assemble crews, plan impossible scores, and improvise when everything inevitably goes wrong."
-    },
-    {
-      "id": "thriller.espionage",
-      "name": "Espionage Thriller",
-      "description": "Spies juggle double lives, covert missions, and geopolitical stakes amid shifting allegiances."
-    },
-    {
-      "id": "thriller.conspiracy",
-      "name": "Conspiracy Thriller",
-      "description": "Ordinary people uncover hidden cabals, racing to expose the truth before it swallows them."
-    },
-    {
-      "id": "thriller.disaster_response",
-      "name": "Disaster Response Thriller",
-      "description": "Rapid-response teams confront catastrophes in real time, balancing heroism, sacrifice, and triage."
-    },
-    {
-      "id": "horror.gothic",
-      "name": "Gothic Horror",
-      "description": "Crumbled manors, family curses, and creeping dread where the past refuses to stay buried."
-    },
-    {
-      "id": "horror.cosmic",
-      "name": "Cosmic Horror",
-      "description": "Inscrutable entities and indifferent universes confronting characters with truths too vast to survive intact."
-    },
-    {
-      "id": "horror.supernatural_thriller",
-      "name": "Supernatural Thriller",
-      "description": "Relentless hauntings, occult conspiracies, and protagonists racing to outwit forces from beyond."
-    },
-    {
-      "id": "horror.body_transformation",
-      "name": "Body Transformation Horror",
-      "description": "Nightmares born from twisted flesh and invasive metamorphosis that challenges humanity."
-    },
-    {
-      "id": "horror.psychological_unraveling",
-      "name": "Psychological Unraveling",
-      "description": "Terror emerges from fractured minds, unreliable senses, and the blurring line between reality and fear."
-    },
-    {
-      "id": "horror.survival_terror",
-      "name": "Survival Terror",
-      "description": "Characters are trapped in relentless, deadly scenarios where escape seems impossible."
-    },
-    {
-      "id": "adventure.survivalist",
-      "name": "Survival Adventure",
-      "description": "Characters battle the elements, hostile terrain, and inner limits to stay alive against all odds."
-    },
-    {
-      "id": "adventure.quest_odyssey",
-      "name": "Quest Odyssey",
-      "description": "Heroic journeys filled with trials, allies, and relics guiding the path toward destiny."
-    },
-    {
-      "id": "adventure.swashbuckling_caper",
-      "name": "Swashbuckling Caper",
-      "description": "Daring rogues chase treasure with swordfights, skyships, and quick wit."
-    },
-    {
-      "id": "adventure.exploration_expedition",
-      "name": "Exploration Expedition",
-      "description": "Teams chart uncharted territories, uncovering lost civilizations and ancient wonders."
-    },
-    {
-      "id": "adventure.heroes_journey",
-      "name": "Hero's Journey",
-      "description": "A reluctant hero is called, tested, transformed, and ultimately returns with newfound wisdom."
-    },
-    {
-      "id": "adventure.pulp_relic_hunt",
-      "name": "Pulp Relic Hunt",
-      "description": "High-stakes treasure hunts mixing archaeology, traps, and globe-trotting rivalries."
-    },
-    {
-      "id": "comedy.satire_parody",
-      "name": "Satire & Parody",
-      "description": "Sharply lampoons tropes, politics, or pop culture with exaggerated wit."
-    },
-    {
-      "id": "comedy.slapstick",
-      "name": "Slapstick Comedy",
-      "description": "Physical hijinks, pratfalls, and chaotic misunderstandings drive the laughs."
-    },
-    {
-      "id": "comedy.dark",
-      "name": "Dark Comedy",
-      "description": "Finds humor in taboo subjects, tragedy, or existential dread."
-    },
-    {
-      "id": "comedy.situational",
-      "name": "Situational Comedy",
-      "description": "Ensemble casts navigate recurring scenarios where character quirks spark humor."
-    },
-    {
-      "id": "comedy.mockumentary",
-      "name": "Mockumentary Comedy",
-      "description": "Faux documentaries capture awkward hilarity through deadpan interviews and observational gags."
-    },
-    {
-      "id": "drama.coming_of_age",
-      "name": "Coming-of-Age Drama",
-      "description": "Young protagonists grapple with identity, first loves, and pivotal choices that shape adulthood."
-    },
-    {
-      "id": "drama.family_saga",
-      "name": "Family Saga",
-      "description": "Multi-generational conflicts explore loyalty, legacy, and inherited secrets."
-    },
-    {
-      "id": "drama.social_issue",
-      "name": "Social Issue Drama",
-      "description": "Characters confront systemic injustice, activism, and personal sacrifice amid upheaval."
-    },
-    {
-      "id": "drama.crime_saga",
-      "name": "Crime Drama",
-      "description": "Intertwined lives on both sides of the law wrestle with power, loyalty, and consequence."
-    },
-    {
-      "id": "drama.melodrama",
-      "name": "Melodrama",
-      "description": "Heightened emotions and tangled relationships push characters to breaking points."
-    },
-    {
-      "id": "drama.tragic_fall",
-      "name": "Tragic Fall",
-      "description": "Ambitious figures face downfall as flaws, fate, or betrayal exact their cost."
-    },
-    {
-      "id": "dystopian.classic_regime",
-      "name": "Classic Dystopia",
-      "description": "Oppressive governments, propaganda, and rebellion ignite fights for freedom."
-    },
-    {
-      "id": "dystopian.nuclear_wasteland",
-      "name": "Nuclear Wasteland",
-      "description": "Post-nuclear societies scavenge, rebuild, and battle for scarce resources."
-    },
-    {
-      "id": "dystopian.eco_collapse",
-      "name": "Eco Collapse",
-      "description": "Environmental ruin reshapes civilization and forces adaptation or extinction."
-    },
-    {
-      "id": "dystopian.techno_surveillance",
-      "name": "Techno-Surveillance State",
-      "description": "Pervasive monitoring, AI governance, and data manipulation tighten authoritarian grips."
-    },
-    {
-      "id": "dystopian.plague_apocalypse",
-      "name": "Plague Apocalypse",
-      "description": "Pandemics devastate populations, leaving survivors to navigate fear and resilience."
-    },
-    {
-      "id": "superhero.classic",
-      "name": "Classic Superhero",
-      "description": "Heroic icons protect the world with moral clarity, secret identities, and epic showdowns."
-    },
-    {
-      "id": "superhero.antihero",
-      "name": "Antihero Vigilante",
-      "description": "Complicated vigilantes walk the line between justice and obsession."
-    },
-    {
-      "id": "superhero.team_up",
-      "name": "Superhero Team-Up",
-      "description": "Diverse heroes unite, clash, and learn to fight as one against greater threats."
-    },
-    {
-      "id": "superhero.villain_pov",
-      "name": "Villain Point of View",
-      "description": "Stories center on masterminds whose ambitions, rivalries, and redemption arcs redefine power."
-    },
-    {
-      "id": "superhero.grounded",
-      "name": "Grounded Superhero",
-      "description": "Realistic takes examine how powers disrupt everyday life, politics, and responsibility."
-    },
-    {
-      "id": "slice_of_life.workplace",
-      "name": "Workplace Slice of Life",
-      "description": "Everyday triumphs and setbacks inside offices, studios, or shops forge camaraderie."
-    },
-    {
-      "id": "slice_of_life.school_days",
-      "name": "School Days Slice of Life",
-      "description": "Classrooms, clubs, and campus rites-of-passage shape friendships and futures."
+      "id": "slice_of_life.creative_pursuit",
+      "name": "Creative Pursuit Slice of Life",
+      "description": "Artists and hobbyists chase inspiration while juggling community, passion, and self-doubt."
     },
     {
       "id": "slice_of_life.family_focus",
@@ -406,24 +466,124 @@
       "description": "Gentle romances unfold through shared routines, quiet gestures, and small joys."
     },
     {
-      "id": "slice_of_life.creative_pursuit",
-      "name": "Creative Pursuit Slice of Life",
-      "description": "Artists and hobbyists chase inspiration while juggling community, passion, and self-doubt."
+      "id": "slice_of_life.rural_life",
+      "name": "Rural Slice of Life",
+      "description": "Stories from small towns and countryside communities where tradition meets modern challenges."
     },
     {
-      "id": "literary.magical_realism",
-      "name": "Magical Realism Fable",
-      "description": "Luminous narratives where everyday life mingles with the surreal to illuminate cultural truth."
+      "id": "slice_of_life.school_days",
+      "name": "School Days Slice of Life",
+      "description": "Classrooms, clubs, and campus rites-of-passage shape friendships and futures."
     },
     {
-      "id": "literary.absurdist",
-      "name": "Absurdist Fiction",
-      "description": "Surreal logic, dark humor, and philosophical puzzles expose the absurdity of existence."
+      "id": "slice_of_life.urban_life",
+      "name": "Urban Slice of Life",
+      "description": "City dwellers navigate daily routines, neighborhoods, and the rhythm of metropolitan existence."
     },
     {
-      "id": "literary.minimalist",
-      "name": "Minimalist Literary Drama",
-      "description": "Spare prose magnifies subtle emotional shifts and unspoken tension in everyday scenes."
+      "id": "slice_of_life.workplace",
+      "name": "Workplace Slice of Life",
+      "description": "Everyday triumphs and setbacks inside offices, studios, or shops forge camaraderie."
+    },
+    {
+      "id": "superhero.antihero",
+      "name": "Antihero Vigilante",
+      "description": "Complicated vigilantes walk the line between justice and obsession."
+    },
+    {
+      "id": "superhero.classic",
+      "name": "Classic Superhero",
+      "description": "Heroic icons protect the world with moral clarity, secret identities, and epic showdowns."
+    },
+    {
+      "id": "superhero.grounded",
+      "name": "Grounded Superhero",
+      "description": "Realistic takes examine how powers disrupt everyday life, politics, and responsibility."
+    },
+    {
+      "id": "superhero.team_up",
+      "name": "Superhero Team-Up",
+      "description": "Diverse heroes unite, clash, and learn to fight as one against greater threats."
+    },
+    {
+      "id": "superhero.villain_pov",
+      "name": "Villain Point of View",
+      "description": "Stories center on masterminds whose ambitions, rivalries, and redemption arcs redefine power."
+    },
+    {
+      "id": "thriller.action",
+      "name": "Action Thriller",
+      "description": "High-octane sequences, chase scenes, and explosive confrontations drive relentless pacing."
+    },
+    {
+      "id": "thriller.conspiracy",
+      "name": "Conspiracy Thriller",
+      "description": "Ordinary people uncover hidden cabals, racing to expose the truth before it swallows them."
+    },
+    {
+      "id": "thriller.disaster_response",
+      "name": "Disaster Response Thriller",
+      "description": "Rapid-response teams confront catastrophes in real time, balancing heroism, sacrifice, and triage."
+    },
+    {
+      "id": "thriller.espionage",
+      "name": "Espionage Thriller",
+      "description": "Spies juggle double lives, covert missions, and geopolitical stakes amid shifting allegiances."
+    },
+    {
+      "id": "thriller.heist_caper",
+      "name": "Heist Caper",
+      "description": "Masterminds assemble crews, plan impossible scores, and improvise when everything inevitably goes wrong."
+    },
+    {
+      "id": "thriller.medical",
+      "name": "Medical Thriller",
+      "description": "Doctors, researchers, and healthcare professionals race against deadly diseases, conspiracies, and bio-terror."
+    },
+    {
+      "id": "thriller.political",
+      "name": "Political Thriller",
+      "description": "Power players in government navigate assassinations, coups, and high-stakes diplomatic games."
+    },
+    {
+      "id": "thriller.psychological",
+      "name": "Psychological Thriller",
+      "description": "Mind games, unreliable perceptions, and tense cat-and-mouse conflicts that blur truth and paranoia."
+    },
+    {
+      "id": "thriller.technological",
+      "name": "Technological Thriller",
+      "description": "Hackers, engineers, and tech experts combat digital threats, AI manipulation, and cyber warfare."
+    },
+    {
+      "id": "western.classic",
+      "name": "Classic Western",
+      "description": "Lawmen, outlaws, and settlers navigate the frontier, where justice is often swift and personal."
+    },
+    {
+      "id": "western.modern",
+      "name": "Modern Western",
+      "description": "Contemporary stories set in the American West exploring legacy, land, and changing values."
+    },
+    {
+      "id": "young_adult.contemporary",
+      "name": "Contemporary YA",
+      "description": "Teen protagonists navigate modern challenges, relationships, and the transition to adulthood."
+    },
+    {
+      "id": "young_adult.fantasy",
+      "name": "YA Fantasy",
+      "description": "Young heroes discover magic, destiny, and power while coming of age in fantastical worlds."
+    },
+    {
+      "id": "young_adult.mystery",
+      "name": "YA Mystery",
+      "description": "Young sleuths investigate crimes, conspiracies, and secrets that challenge their understanding of the world."
+    },
+    {
+      "id": "young_adult.science_fiction",
+      "name": "YA Science Fiction",
+      "description": "Teenage protagonists grapple with futuristic technology, alien encounters, and dystopian societies."
     }
   ]
 }
