@@ -136,8 +136,8 @@ export const EvaluationResults = ({
   return (
     <Card className={cn('space-y-5', className)}>
       <CardHeader className="flex flex-col gap-3 pb-0">
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-1">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-1 min-w-0 flex-1">
             <CardTitle className="text-base">Evaluation results</CardTitle>
             <p className="text-sm text-muted-foreground">
               {includePromptAdherence
@@ -145,7 +145,7 @@ export const EvaluationResults = ({
                 : 'Prompt adherence evaluation was skipped. Suggestions focus on next steps only.'}
             </p>
           </div>
-          <Badge className={cn('text-sm font-semibold', scoreBadgeClass)} variant="outline">
+          <Badge className={cn('text-sm font-semibold shrink-0', scoreBadgeClass)} variant="outline">
             {scoreBadgeLabel}
           </Badge>
         </div>

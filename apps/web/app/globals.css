@@ -201,7 +201,7 @@ a {
 }
 
 .story-forge-editor .ProseMirror {
-  @apply w-full min-h-[24rem] whitespace-pre-wrap text-foreground outline-none;
+  @apply w-full min-h-[16rem] sm:min-h-[24rem] whitespace-pre-wrap text-foreground outline-none;
 }
 
 .story-forge-editor .ProseMirror p {
@@ -237,4 +237,21 @@ a {
 
 .story-forge-editor .ProseMirror-focused {
   @apply rounded-lg outline-none ring-2 ring-primary/40 ring-offset-2 ring-offset-background;
+}
+
+/* Custom scrollbar for editor content area */
+.story-forge-editor-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.story-forge-editor-scroll::-webkit-scrollbar-track {
+  @apply bg-transparent;
+}
+
+.story-forge-editor-scroll::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-border hover:bg-muted-foreground/30;
+}
+
+.story-forge-editor-scroll::-webkit-scrollbar-thumb:hover {
+  @apply bg-muted-foreground/40;
 }

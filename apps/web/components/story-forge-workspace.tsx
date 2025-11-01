@@ -22,6 +22,7 @@ import { MIN_DRAFT_LENGTH } from './story-forge/constants';
 import type { NextStepSuggestion } from './story-forge/evaluation-types';
 
 import { LoadingScene } from './loading-scene';
+import { Skeleton } from './ui/skeleton';
 import { StoryForgeEditor, type StoryForgeEditorSnapshot } from './story-forge-editor';
 import { EvaluationResults } from './story-forge/evaluation-results';
 import { useAutosave } from './story-forge/hooks/useAutosave';
@@ -39,6 +40,8 @@ import {
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Input } from './ui/input';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface StoryForgeWorkspaceProps {
@@ -119,7 +122,62 @@ export const StoryForgeWorkspace = ({
   );
 
   return (
-    <Suspense fallback={<LoadingScene label="Setting the forge..." />}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-0 flex-col gap-4 sm:gap-6 xl:grid xl:grid-cols-[minmax(0,260px)_minmax(0,1fr)] xl:gap-8 xl:min-h-[calc(100vh-12rem)]">
+          <div className="xl:sticky xl:top-8 xl:self-start">
+            <Card>
+              <CardHeader>
+                <Skeleton className="h-5 w-32 mb-2" />
+                <Skeleton className="h-4 w-48" />
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  <Skeleton className="h-6 w-3/4" />
+                  <Skeleton className="h-20 w-full" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
+            <Card className="flex-shrink-0">
+              <CardHeader>
+                <Skeleton className="h-5 w-40 mb-2" />
+                <Skeleton className="h-4 w-full max-w-md" />
+              </CardHeader>
+            </Card>
+            <div className="flex min-h-0 flex-1 flex-col">
+              <Card>
+                <CardHeader>
+                  <Skeleton className="h-10 w-full mb-4" />
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-5/6" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+            <div className="flex-shrink-0">
+              <Card>
+                <CardHeader>
+                  <Skeleton className="h-5 w-32 mb-2" />
+                  <Skeleton className="h-4 w-full max-w-sm" />
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    <Skeleton className="h-20 w-full" />
+                    <Skeleton className="h-20 w-full" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </div>
+      }
+    >
       <StoryForgeWorkspaceBody
         historyId={historyId}
         sessionId={effectiveSessionId}
@@ -180,6 +238,7 @@ const StoryForgeWorkspaceBody = ({
   const [evaluationError, setEvaluationError] = useState<string | null>(null);
   const [isUpdatingAdherence, setIsUpdatingAdherence] = useState(false);
   const [adherenceError, setAdherenceError] = useState<string | null>(null);
+  const [isSparkContextOpen, setIsSparkContextOpen] = useState(false);
 
   // Hydrate editor with session content on load
   useEffect(() => {
@@ -269,27 +328,25 @@ const StoryForgeWorkspaceBody = ({
     [spark, track, sessionId, historyId, router, scheduleAutosave, setCurrentSessionId],
   );
 
-  // Save title when it changes (only if we have a session)
+  // Save title when it changes (only if we have a session and content)
   useEffect(() => {
     if (!sessionId) {
       return;
     }
-    // Trigger autosave to include updated title
-    // If we have editor content, use it; otherwise schedule with empty content
-    // The autosave hook will check for title changes even if content hasn't changed
-    if (editorSnapshot) {
+    // Only save title if we have content - never save empty sessions
+    if (editorSnapshot && editorSnapshot.characterCount > 0 && editorSnapshot.text.trim().length > 0) {
       scheduleAutosave(editorSnapshot);
-    } else if (session?.content) {
-      // Use existing session content if available
+    } else if (session?.content && session.plainText && session.plainText.trim().length > 0) {
+      // Use existing session content if available and not empty
       const sessionSnapshot: StoryForgeEditorSnapshot = {
         json: session.content as StoryForgeEditorSnapshot['json'],
-        text: session.plainText ?? '',
+        text: session.plainText,
         html: '',
-        characterCount: session.plainText?.length ?? 0,
+        characterCount: session.plainText.length,
       };
       scheduleAutosave(sessionSnapshot);
     }
-    // If no editor snapshot and no session content, title will be saved on next editor update
+    // If no content, don't save title changes - wait until user adds content
   }, [sessionTitle, sessionId, editorSnapshot, session, scheduleAutosave]);
 
   const statusMessage = useMemo(() => {
@@ -525,67 +582,86 @@ const StoryForgeWorkspaceBody = ({
   );
 
   return (
-    <div className="space-y-6 xl:grid xl:grid-cols-[minmax(0,360px)_minmax(0,1fr)] xl:items-start xl:gap-8 xl:space-y-0">
-      <Card className="space-y-0">
-        <CardHeader className="space-y-3">
-          <div className="space-y-1">
-            <CardTitle className="text-base">Spark context</CardTitle>
-            <CardDescription>{sparkContextDescription}</CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          {spark ? (
-            <>
-              <div className="space-y-4">
-                <p className="font-display text-xl leading-tight text-foreground">
-                  {spark.storySpark.title ?? 'Untitled spark'}
-                </p>
-                <p className="rounded-lg border border-border/60 bg-muted/40 p-4 text-sm leading-relaxed text-foreground/90">
-                  {spark.storySpark.body ??
-                    spark.storySpark.title ??
-                    'Take this spark anywhere you like.'}
-                </p>
-                {spark.storySpark.hint ? (
-                  <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-4 text-sm text-foreground/80">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Spark hint
-                    </p>
-                    <p className="italic text-foreground/75">{spark.storySpark.hint}</p>
+    <div className="flex min-h-0 flex-col gap-4 sm:gap-6 xl:grid xl:grid-cols-[minmax(0,260px)_minmax(0,1fr)] xl:gap-8 xl:min-h-[calc(100vh-12rem)]">
+      {/* Spark Context - Collapsible on mobile, sidebar on desktop */}
+      <div className="xl:sticky xl:top-8 xl:self-start">
+        <Collapsible open={isSparkContextOpen} onOpenChange={setIsSparkContextOpen} className="xl:block">
+          <Card className="space-y-0 xl:block">
+            <CollapsibleTrigger asChild className="xl:pointer-events-none xl:cursor-default">
+              <CardHeader className="space-y-3 xl:pointer-events-auto">
+                <div className="flex items-center justify-between xl:block">
+                  <div className="space-y-1">
+                    <CardTitle className="text-base">Spark context</CardTitle>
+                    <CardDescription className="xl:block">{sparkContextDescription}</CardDescription>
                   </div>
-                ) : null}
-              </div>
-            </>
-          ) : (
-            <div className="space-y-3 text-sm text-foreground/70">
-              <p>
-                No spark selected yet. Draft how you feel right now or open the generator when you
-                need one.
-              </p>
-              {sparkError ? (
-                <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                  {sparkError}
-                </p>
-              ) : null}
-              {sessionError ? (
-                <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                  {sessionError}
-                </p>
-              ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isRouting}
-                onClick={handleBrowseSparks}
-              >
-                Browse story sparks
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                  <div className="xl:hidden">
+                    {isSparkContextOpen ? (
+                      <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                    )}
+                  </div>
+                </div>
+              </CardHeader>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="xl:!mt-0 xl:!border-0 xl:!bg-transparent xl:!p-0">
+              <CardContent className="space-y-5">
+                {spark ? (
+                  <>
+                    <div className="space-y-4">
+                      <p className="font-display text-xl leading-tight text-foreground">
+                        {spark.storySpark.title ?? 'Untitled spark'}
+                      </p>
+                      <p className="rounded-lg border border-border/60 bg-muted/40 p-4 text-sm leading-relaxed text-foreground/90">
+                        {spark.storySpark.body ??
+                          spark.storySpark.title ??
+                          'Take this spark anywhere you like.'}
+                      </p>
+                      {spark.storySpark.hint ? (
+                        <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-4 text-sm text-foreground/80">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            Spark hint
+                          </p>
+                          <p className="italic text-foreground/75">{spark.storySpark.hint}</p>
+                        </div>
+                      ) : null}
+                    </div>
+                  </>
+                ) : (
+                  <div className="space-y-3 text-sm text-foreground/70">
+                    <p>
+                      No spark selected yet. Draft how you feel right now or open the generator when you
+                      need one.
+                    </p>
+                    {sparkError ? (
+                      <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                        {sparkError}
+                      </p>
+                    ) : null}
+                    {sessionError ? (
+                      <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                        {sessionError}
+                      </p>
+                    ) : null}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isRouting}
+                      onClick={handleBrowseSparks}
+                    >
+                      Browse story sparks
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </CollapsibleContent>
+          </Card>
+        </Collapsible>
+      </div>
 
-      <div className="space-y-4 xl:col-start-2">
-        <Card>
+      {/* Main Content - Editor and Evaluation */}
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
+        <Card className="flex-shrink-0">
           <CardHeader className="space-y-2">
             <CardTitle className="text-base">Story Forge drafting</CardTitle>
             <CardDescription>
@@ -629,12 +705,14 @@ const StoryForgeWorkspaceBody = ({
             </CardContent>
           ) : null}
         </Card>
-        <StoryForgeEditor
-          initialContent={initialContent}
-          onUpdate={handleEditorUpdate}
-          placeholder={placeholder}
-          statusMessage={statusMessage}
-          footerSlot={
+        <div className="flex min-h-0 flex-1 flex-col">
+          <StoryForgeEditor
+            initialContent={initialContent}
+            onUpdate={handleEditorUpdate}
+            placeholder={placeholder}
+            statusMessage={statusMessage}
+            className="flex-1 min-h-0 max-h-[60vh] sm:max-h-none"
+            footerSlot={
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 {autosaveState.saveError ? (
@@ -708,14 +786,17 @@ const StoryForgeWorkspaceBody = ({
               ) : null}
             </div>
           }
-        />
-        <EvaluationResults
-          evaluation={currentEvaluation}
-          includePromptAdherence={includePromptAdherence}
-          isLoading={isEvaluating}
-          error={evaluationError}
-          onSuggestionClick={handleSuggestionClick}
-        />
+          />
+        </div>
+        <div className="flex-shrink-0">
+          <EvaluationResults
+            evaluation={currentEvaluation}
+            includePromptAdherence={includePromptAdherence}
+            isLoading={isEvaluating}
+            error={evaluationError}
+            onSuggestionClick={handleSuggestionClick}
+          />
+        </div>
       </div>
     </div>
   );
