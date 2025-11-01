@@ -43,6 +43,7 @@ import {
   recordWritingSessionEvaluation,
   saveWritingSession,
   fetchSessionForUser,
+  fetchLastSessionForStory,
 } from './sessions/service.js';
 import {
   mapEvaluationToResponse,
@@ -172,7 +173,9 @@ const parseOptionalBoolean = (
 
 const parseHistoryQuery = (
   url: URL,
-): { success: true; filters: StorySparkHistoryFilterOptions } | { success: false; message: string } => {
+):
+  | { success: true; filters: StorySparkHistoryFilterOptions }
+  | { success: false; message: string } => {
   const favoriteParam = parseOptionalBoolean(url.searchParams.get('favorite'), 'favorite');
   if (!favoriteParam.success) {
     return favoriteParam;
@@ -196,9 +199,7 @@ const parseHistoryQuery = (
   return { success: true, filters };
 };
 
-type AuthCheckResult =
-  | { response: Response }
-  | { userId: string };
+type AuthCheckResult = { response: Response } | { userId: string };
 
 const respondUnauthenticated = (c: Context): Response =>
   c.json(
@@ -629,7 +630,9 @@ app.get('/story-sparks', async (c) => {
     });
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : 'Unknown error while retrieving story spark history.';
+      error instanceof Error
+        ? error.message
+        : 'Unknown error while retrieving story spark history.';
     logger.error('Failed to retrieve story spark history', { error: message });
     capturePromptEvent({
       event: 'storySpark.history_query_failed',
@@ -738,7 +741,9 @@ app.get('/story-sparks/:historyId', async (c) => {
     return c.json({ storySpark: entry });
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : 'Unknown error while retrieving story spark history.';
+      error instanceof Error
+        ? error.message
+        : 'Unknown error while retrieving story spark history.';
     logger.error('Failed to retrieve story spark history entry', { historyId, error: message });
     capturePromptEvent({
       event: 'storySpark.history_query_failed',
@@ -808,7 +813,10 @@ app.patch('/story-sparks/:historyId', async (c) => {
 
   if (!updated) {
     return c.json(
-      formatErrorResponse('STORY_SPARK_HISTORY_NOT_FOUND', 'Story spark history entry was not found.'),
+      formatErrorResponse(
+        'STORY_SPARK_HISTORY_NOT_FOUND',
+        'Story spark history entry was not found.',
+      ),
       404,
     );
   }
@@ -924,6 +932,108 @@ app.get('/sessions/:sessionId', async (c) => {
   }
 });
 
+app.get('/sessions/story/:storySparkHistoryId/last', async (c) => {
+  const authCheck = ensureAuthenticated(c);
+  if ('response' in authCheck) {
+    return authCheck.response;
+  }
+
+  const distinctId = resolveDistinctId(c);
+  const start = Date.now();
+
+  const rawStorySparkHistoryId = c.req.param('storySparkHistoryId') ?? '';
+  const storySparkHistoryId = rawStorySparkHistoryId.trim();
+
+  if (storySparkHistoryId.length === 0) {
+    capturePromptEvent({
+      event: 'session.load_last_invalid',
+      distinctId,
+      properties: {
+        route: '/sessions/story/:storySparkHistoryId/last',
+        method: 'GET',
+        storySparkHistoryId: rawStorySparkHistoryId,
+        errorCode: 'INVALID_STORY_SPARK_HISTORY_ID',
+      },
+    });
+    return c.json(
+      formatErrorResponse(
+        'INVALID_STORY_SPARK_HISTORY_ID',
+        'storySparkHistoryId parameter is required.',
+      ),
+      400,
+    );
+  }
+
+  try {
+    const session = await fetchLastSessionForStory({
+      storySparkHistoryId,
+      userId: authCheck.userId,
+    });
+
+    if (!session) {
+      capturePromptEvent({
+        event: 'session.load_last_not_found',
+        distinctId,
+        properties: {
+          route: `/sessions/story/${storySparkHistoryId}/last`,
+          method: 'GET',
+          storySparkHistoryId,
+          errorCode: 'NO_SESSION_FOUND',
+          durationMs: Date.now() - start,
+        },
+      });
+      return c.json(
+        formatErrorResponse('NO_SESSION_FOUND', 'No writing session found for this story.'),
+        404,
+      );
+    }
+
+    capturePromptEvent({
+      event: 'session.load_last_succeeded',
+      distinctId,
+      properties: {
+        route: `/sessions/story/${storySparkHistoryId}/last`,
+        method: 'GET',
+        storySparkHistoryId,
+        sessionId: session.id,
+        hasContent: session.content !== null,
+        hasCurrentEvaluation: session.currentEvaluationId !== null,
+        durationMs: Date.now() - start,
+      },
+    });
+
+    const response: { session: WritingSessionResponse } = {
+      session: mapSessionToResponse(session),
+    };
+
+    return c.json(response, 200);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error loading last session.';
+
+    capturePromptEvent({
+      event: 'session.load_last_failure',
+      distinctId,
+      properties: {
+        route: `/sessions/story/${storySparkHistoryId}/last`,
+        method: 'GET',
+        storySparkHistoryId,
+        errorCode: 'LOAD_FAILED',
+        durationMs: Date.now() - start,
+      },
+    });
+
+    logger.error('Failed to load last writing session for story', {
+      storySparkHistoryId,
+      error: message,
+    });
+
+    return c.json(
+      formatErrorResponse('LOAD_FAILED', 'Failed to load last writing session for story.'),
+      500,
+    );
+  }
+});
+
 app.patch('/sessions/:sessionId', async (c) => {
   const authCheck = ensureAuthenticated(c);
   if ('response' in authCheck) {
@@ -988,7 +1098,7 @@ app.patch('/sessions/:sessionId', async (c) => {
   const body = validation.data;
 
   const storySparkHistoryId =
-    body.storySparkHistoryId === undefined ? undefined : body.storySparkHistoryId ?? null;
+    body.storySparkHistoryId === undefined ? undefined : (body.storySparkHistoryId ?? null);
 
   if (typeof storySparkHistoryId === 'string') {
     const history = await findStorySparkHistoryForUser({
@@ -1218,7 +1328,7 @@ app.post('/sessions/:sessionId/evaluations', async (c) => {
       durationMs:
         adherenceResult.durationMs !== null && nextStepsResult.durationMs !== null
           ? adherenceResult.durationMs + nextStepsResult.durationMs
-          : adherenceResult.durationMs ?? nextStepsResult.durationMs ?? null,
+          : (adherenceResult.durationMs ?? nextStepsResult.durationMs ?? null),
     });
 
     if (!evaluation) {

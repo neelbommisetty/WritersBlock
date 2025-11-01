@@ -145,3 +145,56 @@ export const fetchSession = async (sessionId: string): Promise<SessionLoadResult
 
   return { session, error: null };
 };
+
+export const fetchLastSessionForStory = async (
+  storySparkHistoryId: string,
+): Promise<SessionLoadResult> => {
+  if (typeof window === 'undefined') {
+    return { session: null, error: null };
+  }
+
+  console.info('[story-forge] Fetching last session for story via API', { storySparkHistoryId });
+
+  const response = await fetch(
+    `/api/sessions/story/${encodeURIComponent(storySparkHistoryId)}/last`,
+    {
+      credentials: 'include',
+      cache: 'no-store',
+    },
+  );
+
+  let payload: unknown = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    const message =
+      typeof payload === 'object' && payload !== null && 'error' in payload
+        ? String(
+            (payload as { error?: { message?: string } }).error?.message ??
+              'Unable to load last session for story.',
+          )
+        : `Unable to load last session for story (${response.status})`;
+
+    if (response.status === 404) {
+      return { session: null, error: message };
+    }
+
+    console.error('[story-forge] Last session fetch failed', {
+      storySparkHistoryId,
+      status: response.status,
+      message,
+    });
+    throw new Error(message);
+  }
+
+  const session =
+    payload && typeof payload === 'object' && 'session' in payload
+      ? ((payload as { session: WritingSessionResponse }).session ?? null)
+      : null;
+
+  return { session, error: null };
+};

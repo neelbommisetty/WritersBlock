@@ -9,6 +9,7 @@ interface UseAutosaveOptions {
   readonly debounceMs?: number;
   readonly maxRetries?: number;
   readonly initialSavedAt?: Date | null;
+  readonly initialContent?: StoryForgeEditorSnapshot['json'] | null;
   readonly onTrack?: (eventName: string, properties?: Properties, options?: CaptureOptions) => void;
 }
 
@@ -24,6 +25,7 @@ export const useAutosave = ({
   debounceMs = 5000,
   maxRetries = 3,
   initialSavedAt,
+  initialContent,
   onTrack,
 }: UseAutosaveOptions): {
   readonly state: AutosaveState;
@@ -37,6 +39,24 @@ export const useAutosave = ({
   const pendingSaveRef = useRef<StoryForgeEditorSnapshot | null>(null);
   const saveInProgressRef = useRef<boolean>(false);
   const currentSaveSnapshotRef = useRef<StoryForgeEditorSnapshot | null>(null);
+  const lastSavedSnapshotRef = useRef<StoryForgeEditorSnapshot | null>(null);
+  const initialContentProcessedRef = useRef<boolean>(false);
+
+  // Initialize lastSavedSnapshotRef if we have initial content from a loaded session
+  useEffect(() => {
+    if (!initialContentProcessedRef.current && initialContent) {
+      // Create a snapshot-like object for comparison purposes
+      // We only store the JSON for comparison, as that's what we compare
+      const initialSnapshot: StoryForgeEditorSnapshot = {
+        json: initialContent,
+        text: '', // We don't have the text, but we only compare JSON anyway
+        html: '',
+        characterCount: 0,
+      };
+      lastSavedSnapshotRef.current = initialSnapshot;
+      initialContentProcessedRef.current = true;
+    }
+  }, [initialContent]);
 
   const performAutosave = useCallback(
     async (snapshot: StoryForgeEditorSnapshot, attemptNumber: number): Promise<void> => {
@@ -68,7 +88,9 @@ export const useAutosave = ({
         const durationMs = Date.now() - start;
 
         if (!response.ok) {
-          const errorPayload = await response.json().catch(() => null);
+          const errorPayload = (await response.json().catch(() => null)) as {
+            error?: { message?: string };
+          } | null;
           const message =
             typeof errorPayload === 'object' && errorPayload !== null && 'error' in errorPayload
               ? String(
@@ -111,6 +133,7 @@ export const useAutosave = ({
 
         setSaveError(null);
         setSavedAt(new Date());
+        lastSavedSnapshotRef.current = snapshot;
 
         onTrack?.('story_forge.autosave.success', {
           sessionId,
@@ -168,8 +191,30 @@ export const useAutosave = ({
     [sessionId, historyId, maxRetries, onTrack],
   );
 
+  const hasContentChanged = useCallback(
+    (snapshot: StoryForgeEditorSnapshot, lastSaved: StoryForgeEditorSnapshot | null): boolean => {
+      if (!lastSaved) {
+        // If nothing has been saved yet, consider it changed
+        return true;
+      }
+
+      // Compare JSON content by stringifying (most accurate representation)
+      const currentJson = JSON.stringify(snapshot.json);
+      const savedJson = JSON.stringify(lastSaved.json);
+
+      return currentJson !== savedJson;
+    },
+    [],
+  );
+
   const scheduleAutosave = useCallback(
     (snapshot: StoryForgeEditorSnapshot) => {
+      // Check if content has actually changed since last save
+      if (!hasContentChanged(snapshot, lastSavedSnapshotRef.current)) {
+        // No changes, don't schedule autosave
+        return;
+      }
+
       // Always update to the latest snapshot
       pendingSaveRef.current = snapshot;
 
@@ -180,14 +225,16 @@ export const useAutosave = ({
       autosaveTimeoutRef.current = setTimeout(() => {
         const pending = pendingSaveRef.current;
         if (pending && sessionId && !saveInProgressRef.current) {
-          // Only start a new save if no save is currently in progress
-          setIsSaving(true);
-          void performAutosave(pending, 0);
+          // Double-check content has changed before saving
+          if (hasContentChanged(pending, lastSavedSnapshotRef.current)) {
+            setIsSaving(true);
+            void performAutosave(pending, 0);
+          }
         }
         autosaveTimeoutRef.current = null;
       }, debounceMs);
     },
-    [sessionId, performAutosave, debounceMs],
+    [sessionId, performAutosave, debounceMs, hasContentChanged],
   );
 
   const retrySave = useCallback(() => {
@@ -213,4 +260,3 @@ export const useAutosave = ({
     retrySave,
   };
 };
-

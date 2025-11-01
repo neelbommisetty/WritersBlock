@@ -1,6 +1,15 @@
 'use client';
 
-import { Suspense, useEffect, use, useCallback, useMemo, useRef, useState, useTransition } from 'react';
+import {
+  Suspense,
+  useEffect,
+  use,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { CaptureOptions, Properties } from 'posthog-js';
 import { usePostHog } from 'posthog-js/react';
@@ -14,6 +23,7 @@ import {
   generateSessionId,
   fetchSparkForHistory,
   fetchSession,
+  fetchLastSessionForStory,
   resolvePlotPointLabel,
   resolveWorldLabel,
   type SparkLoadResult,
@@ -33,22 +43,53 @@ export const StoryForgeWorkspace = ({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(initialSessionId ?? null);
+  const [isLoadingLastSession, setIsLoadingLastSession] = useState(false);
 
-  // Generate sessionId if none exists and persist in URL
+  // Load last session for story if historyId is provided but no sessionId
   useEffect(() => {
-    if (!currentSessionId) {
+    if (!currentSessionId && historyId && !isLoadingLastSession) {
+      setIsLoadingLastSession(true);
+      fetchLastSessionForStory(historyId)
+        .then((result) => {
+          if (result.session) {
+            setCurrentSessionId(result.session.id);
+            const params = new URLSearchParams(searchParams?.toString() ?? '');
+            params.set('sessionId', result.session.id);
+            params.set('historyId', historyId);
+            router.replace(`/story-forge?${params.toString()}`, { scroll: false });
+          } else {
+            // No last session found, create a new one
+            const newSessionId = generateSessionId();
+            setCurrentSessionId(newSessionId);
+            const params = new URLSearchParams(searchParams?.toString() ?? '');
+            params.set('sessionId', newSessionId);
+            params.set('historyId', historyId);
+            router.replace(`/story-forge?${params.toString()}`, { scroll: false });
+          }
+        })
+        .catch(() => {
+          // On error, create a new session
+          const newSessionId = generateSessionId();
+          setCurrentSessionId(newSessionId);
+          const params = new URLSearchParams(searchParams?.toString() ?? '');
+          params.set('sessionId', newSessionId);
+          if (historyId) {
+            params.set('historyId', historyId);
+          }
+          router.replace(`/story-forge?${params.toString()}`, { scroll: false });
+        })
+        .finally(() => {
+          setIsLoadingLastSession(false);
+        });
+    } else if (!currentSessionId && !historyId) {
+      // No historyId, just generate a new sessionId
       const newSessionId = generateSessionId();
       setCurrentSessionId(newSessionId);
-
       const params = new URLSearchParams(searchParams?.toString() ?? '');
       params.set('sessionId', newSessionId);
-      if (historyId) {
-        params.set('historyId', historyId);
-      }
-
       router.replace(`/story-forge?${params.toString()}`, { scroll: false });
     }
-  }, [currentSessionId, historyId, router, searchParams]);
+  }, [currentSessionId, historyId, router, searchParams, isLoadingLastSession]);
 
   const sparkResource = useMemo(() => fetchSparkForHistory(historyId), [historyId]);
   const sessionResource = useMemo(
@@ -110,10 +151,18 @@ const StoryForgeWorkspaceBody = ({
     [posthog],
   );
 
-  const { state: autosaveState, scheduleAutosave, retrySave } = useAutosave({
+  const {
+    state: autosaveState,
+    scheduleAutosave,
+    retrySave,
+  } = useAutosave({
     sessionId,
     historyId,
     initialSavedAt: session?.updatedAt ? new Date(session.updatedAt) : null,
+    initialContent:
+      session?.content && typeof session.content === 'object'
+        ? (session.content as StoryForgeEditorSnapshot['json'])
+        : null,
     onTrack: track,
   });
 
@@ -331,9 +380,7 @@ function ContextDetail({ description, label, value }: ContextDetailProps) {
   );
 }
 
-interface ContextBoxProps extends ContextDetailProps {}
-
-const ContextBox = ({ label, value, description }: ContextBoxProps) => (
+const ContextBox = ({ label, value, description }: ContextDetailProps) => (
   <div className="flex h-full flex-col justify-between rounded-lg border border-border/60 bg-muted/30 p-3 text-sm text-foreground/80">
     <ContextDetail label={label} value={value} description={description} />
   </div>
