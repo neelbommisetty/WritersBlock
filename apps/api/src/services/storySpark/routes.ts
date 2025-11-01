@@ -32,6 +32,7 @@ export const createStorySpark = async (c: Context) => {
 
   const start = Date.now();
   const distinctId = resolveDistinctId(c);
+  logger.info('POST /story-sparks - Request received', { distinctId });
   let body: unknown;
 
   try {
@@ -250,6 +251,7 @@ export const createRandomStorySpark = async (c: Context) => {
 
   const start = Date.now();
   const distinctId = resolveDistinctId(c);
+  logger.info('GET /story-sparks/random - Request received', { distinctId });
   try {
     const [genres, plotPoints, worldSettings] = await Promise.all([
       listGenres(),
@@ -359,4 +361,3 @@ export const createRandomStorySpark = async (c: Context) => {
     return c.json(formatErrorResponse('STORY_SPARK_GENERATION_FAILED', message), 500);
   }
 };
-

@@ -40,6 +40,11 @@ export const getSession = async (c: Context) => {
   const start = Date.now();
 
   const rawSessionId = c.req.param('sessionId') ?? '';
+  logger.info('GET /sessions/[sessionId] - Request received', {
+    sessionId: rawSessionId,
+    distinctId,
+  });
+
   const sessionIdValidation = WritingSessionIdSchema.safeParse(rawSessionId);
   if (!sessionIdValidation.success) {
     const message = sessionIdValidation.error.issues[0]?.message ?? 'Invalid session id.';
@@ -133,6 +138,11 @@ export const getLastSessionForStory = async (c: Context) => {
 
   const rawStorySparkHistoryId = c.req.param('storySparkHistoryId') ?? '';
   const storySparkHistoryId = rawStorySparkHistoryId.trim();
+
+  logger.info('GET /sessions/story/[storySparkHistoryId]/last - Request received', {
+    storySparkHistoryId,
+    distinctId,
+  });
 
   if (storySparkHistoryId.length === 0) {
     capturePromptEvent({
@@ -234,6 +244,11 @@ export const updateSession = async (c: Context) => {
   const start = Date.now();
 
   const rawSessionId = c.req.param('sessionId') ?? '';
+  logger.info('PATCH /sessions/[sessionId] - Request received', {
+    sessionId: rawSessionId,
+    distinctId,
+  });
+
   const sessionIdValidation = WritingSessionIdSchema.safeParse(rawSessionId);
   if (!sessionIdValidation.success) {
     const message = sessionIdValidation.error.issues[0]?.message ?? 'Invalid session id.';
@@ -392,7 +407,13 @@ export const createSessionEvaluation = async (c: Context) => {
   const route = `/sessions/${c.req.param('sessionId') ?? ''}/evaluations`;
   const requestStart = Date.now();
 
-  const sessionIdValidation = WritingSessionIdSchema.safeParse(c.req.param('sessionId') ?? '');
+  const rawSessionId = c.req.param('sessionId') ?? '';
+  logger.info('POST /sessions/[sessionId]/evaluations - Request received', {
+    sessionId: rawSessionId,
+    distinctId,
+  });
+
+  const sessionIdValidation = WritingSessionIdSchema.safeParse(rawSessionId);
   if (!sessionIdValidation.success) {
     const message = sessionIdValidation.error.issues[0]?.message ?? 'Invalid session id.';
     capturePromptEvent({
@@ -597,4 +618,3 @@ export const createSessionEvaluation = async (c: Context) => {
     );
   }
 };
-
