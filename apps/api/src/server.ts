@@ -14,6 +14,7 @@ import {
   patchStorySparkHistory,
 } from './services/storySparkHistory/routes.js';
 import {
+  listSessions,
   getSession,
   getLastSessionForStory,
   updateSession,
@@ -51,6 +52,7 @@ app.get('/story-sparks/:historyId', getStorySparkHistory);
 app.patch('/story-sparks/:historyId', patchStorySparkHistory);
 
 // Session routes
+app.get('/sessions', listSessions);
 app.get('/sessions/:sessionId', getSession);
 app.get('/sessions/story/:storySparkHistoryId/last', getLastSessionForStory);
 app.patch('/sessions/:sessionId', updateSession);

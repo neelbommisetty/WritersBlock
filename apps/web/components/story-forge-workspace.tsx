@@ -37,6 +37,7 @@ import {
 } from './story-forge/utils';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
+import { Input } from './ui/input';
 import { cn } from '@/lib/utils';
 
 interface StoryForgeWorkspaceProps {
@@ -142,7 +143,10 @@ const StoryForgeWorkspaceBody = ({
   const [initialContent, setInitialContent] = useState<Content | undefined>(undefined);
   const [isRouting, startRoutingTransition] = useTransition();
   const [includePromptAdherence, setIncludePromptAdherence] = useState<boolean>(
-    session?.includePromptAdherence ?? true,
+    spark ? (session?.includePromptAdherence ?? true) : false,
+  );
+  const [sessionTitle, setSessionTitle] = useState<string>(
+    spark?.storySpark.title ?? session?.title ?? '',
   );
   const [currentEvaluation, setCurrentEvaluation] =
     useState<WritingSessionEvaluationResponse | null>(null);
@@ -159,10 +163,16 @@ const StoryForgeWorkspaceBody = ({
   }, [session]);
 
   useEffect(() => {
-    setIncludePromptAdherence(session?.includePromptAdherence ?? true);
+    if (spark) {
+      setIncludePromptAdherence(session?.includePromptAdherence ?? true);
+      setSessionTitle(spark.storySpark.title ?? session?.title ?? '');
+    } else {
+      setIncludePromptAdherence(false);
+      setSessionTitle(session?.title ?? '');
+    }
     setCurrentEvaluation(session?.currentEvaluation ?? null);
     setEvaluationError(null);
-  }, [session]);
+  }, [session, spark]);
 
   const track = useCallback(
     (eventName: string, properties?: Properties, options?: CaptureOptions) => {
@@ -182,6 +192,7 @@ const StoryForgeWorkspaceBody = ({
   } = useAutosave({
     sessionId,
     historyId,
+    title: sessionTitle,
     initialSavedAt: session?.updatedAt ? new Date(session.updatedAt) : null,
     initialContent:
       session?.content && typeof session.content === 'object'
@@ -211,6 +222,15 @@ const StoryForgeWorkspaceBody = ({
     },
     [spark, track, sessionId, scheduleAutosave],
   );
+
+  // Save title when it changes (if we have editor content)
+  useEffect(() => {
+    if (!sessionId || !editorSnapshot || editorSnapshot.characterCount === 0) {
+      return;
+    }
+    // Trigger autosave to include updated title
+    scheduleAutosave(editorSnapshot);
+  }, [sessionTitle, sessionId, editorSnapshot, scheduleAutosave]);
 
   const statusMessage = useMemo(() => {
     if (autosaveState.isSaving) {
@@ -513,6 +533,21 @@ const StoryForgeWorkspaceBody = ({
                 ? 'What do you immediately feel about the spark? Pour out a quick brain dump—no editing, just momentum.'
                 : 'Capture whatever is on your mind. Free-write until the next spark arrives.'}
             </CardDescription>
+            <div className="space-y-1 pt-2">
+              <label htmlFor="session-title" className="text-xs font-medium text-muted-foreground">
+                Session title
+              </label>
+              <Input
+                id="session-title"
+                value={sessionTitle}
+                onChange={(e) => {
+                  setSessionTitle(e.target.value);
+                }}
+                disabled={!!spark}
+                placeholder={spark ? 'Using spark title' : 'Untitled Session'}
+                className="text-sm"
+              />
+            </div>
           </CardHeader>
           {spark ? (
             <CardContent className="grid gap-3 sm:grid-cols-3">
@@ -560,34 +595,36 @@ const StoryForgeWorkspaceBody = ({
                 ) : null}
               </div>
               <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={includePromptAdherence}
-                    aria-label="Include prompt alignment"
-                    className={cn(
-                      'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition',
-                      includePromptAdherence
-                        ? 'border-primary bg-primary/80'
-                        : 'border-border bg-muted',
-                      (isUpdatingAdherence || isEvaluating) && 'cursor-not-allowed opacity-60',
-                    )}
-                    disabled={isUpdatingAdherence || isEvaluating}
-                    onClick={() => {
-                      void handleIncludePromptAdherenceChange(!includePromptAdherence);
-                    }}
-                  >
-                    <span
-                      aria-hidden
+                {spark ? (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={includePromptAdherence}
+                      aria-label="Include prompt alignment"
                       className={cn(
-                        'ml-1 inline-block h-4 w-4 rounded-full bg-background transition-transform',
-                        includePromptAdherence ? 'translate-x-5' : 'translate-x-0',
+                        'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition',
+                        includePromptAdherence
+                          ? 'border-primary bg-primary/80'
+                          : 'border-border bg-muted',
+                        (isUpdatingAdherence || isEvaluating) && 'cursor-not-allowed opacity-60',
                       )}
-                    />
-                  </button>
-                  <span className="text-xs text-muted-foreground">Include prompt alignment</span>
-                </div>
+                      disabled={isUpdatingAdherence || isEvaluating}
+                      onClick={() => {
+                        void handleIncludePromptAdherenceChange(!includePromptAdherence);
+                      }}
+                    >
+                      <span
+                        aria-hidden
+                        className={cn(
+                          'ml-1 inline-block h-4 w-4 rounded-full bg-background transition-transform',
+                          includePromptAdherence ? 'translate-x-5' : 'translate-x-0',
+                        )}
+                      />
+                    </button>
+                    <span className="text-xs text-muted-foreground">Include prompt alignment</span>
+                  </div>
+                ) : null}
                 <Button
                   type="button"
                   variant="default"

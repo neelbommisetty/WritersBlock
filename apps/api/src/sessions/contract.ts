@@ -26,6 +26,7 @@ export const UpdateWritingSessionSchema = z
       .min(1, 'storySparkHistoryId cannot be empty.')
       .optional()
       .or(z.literal(null)),
+    title: z.string().optional().or(z.literal(null)),
     status: WritingSessionStatusSchema.optional(),
     includePromptAdherence: z.boolean().optional(),
     content: jsonValueSchema.optional().or(z.literal(null)),
@@ -35,6 +36,7 @@ export const UpdateWritingSessionSchema = z
   .refine(
     (value) =>
       value.storySparkHistoryId !== undefined ||
+      value.title !== undefined ||
       value.status !== undefined ||
       value.includePromptAdherence !== undefined ||
       value.content !== undefined ||

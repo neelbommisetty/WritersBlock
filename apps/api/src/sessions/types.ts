@@ -11,6 +11,7 @@ export type WritingSessionEvaluationRecord = Prisma.WritingSessionEvaluationGetP
 export interface WritingSessionResponse {
   id: string;
   storySparkHistoryId: string | null;
+  title: string | null;
   status: string;
   includePromptAdherence: boolean;
   content: unknown;
@@ -39,6 +40,7 @@ export const mapSessionToResponse = (
 ): WritingSessionResponse => ({
   id: session.id,
   storySparkHistoryId: session.storySparkHistoryId ?? null,
+  title: session.title ?? null,
   status: session.status,
   includePromptAdherence: session.includePromptAdherence,
   content: session.content ?? null,

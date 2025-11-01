@@ -422,6 +422,11 @@ export const StorySparkHistory = () => {
                   <Badge>{entry.genre.name}</Badge>
                   <Badge variant="outline">{entry.plotPoint.name}</Badge>
                   <Badge variant="outline">{entry.worldSetting.name}</Badge>
+                  {entry.hasActiveSession ? (
+                    <Badge variant="default" className="bg-green-600 hover:bg-green-700">
+                      In Progress
+                    </Badge>
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button

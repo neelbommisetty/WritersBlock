@@ -38,6 +38,7 @@ export interface StorySparkHistoryEntry {
   readonly genre: StorySparkGenreSummary;
   readonly plotPoint: StorySparkPlotPointSummary;
   readonly worldSetting: StorySparkWorldSettingSummary;
+  readonly hasActiveSession?: boolean;
 }
 
 export interface StorySparkHistoryListResponse {

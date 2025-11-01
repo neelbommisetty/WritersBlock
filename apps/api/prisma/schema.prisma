@@ -91,6 +91,7 @@ model WritingSession {
   id                     String               @id @default(uuid())
   clerkUserId            String
   storySparkHistoryId    String?
+  title                  String?
   status                 WritingSessionStatus @default(IN_PROGRESS)
   includePromptAdherence Boolean              @default(true)
   content                Json?

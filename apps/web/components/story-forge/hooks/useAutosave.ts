@@ -6,6 +6,7 @@ import type { StoryForgeEditorSnapshot } from '../../story-forge-editor';
 interface UseAutosaveOptions {
   readonly sessionId: string | null;
   readonly historyId?: string;
+  readonly title?: string | null;
   readonly debounceMs?: number;
   readonly maxRetries?: number;
   readonly initialSavedAt?: Date | null;
@@ -22,6 +23,7 @@ interface AutosaveState {
 export const useAutosave = ({
   sessionId,
   historyId,
+  title,
   debounceMs = 5000,
   maxRetries = 3,
   initialSavedAt,
@@ -93,6 +95,7 @@ export const useAutosave = ({
             content: snapshot.json,
             plainText: snapshot.text,
             ...(historyId ? { storySparkHistoryId: historyId } : {}),
+            ...(title !== undefined ? { title } : {}),
           }),
         });
 

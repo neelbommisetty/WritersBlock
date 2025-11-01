@@ -65,6 +65,8 @@ export type PromptAnalyticsEvent =
   | 'session.load_last_invalid'
   | 'session.load_last_not_found'
   | 'session.load_last_failure'
+  | 'session.list_succeeded'
+  | 'session.list_failure'
   | 'brainDump.evaluate.success'
   | 'brainDump.evaluate.failure';
 

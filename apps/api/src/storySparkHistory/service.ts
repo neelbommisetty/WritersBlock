@@ -234,7 +234,33 @@ export const listStorySparkHistory = async ({
     orderBy: { updatedAt: 'desc' },
   });
 
-  return Promise.all(records.map((record) => mapStorySparkHistoryRecord(record, { resolver })));
+  // Check for active sessions for each spark
+  const sparkIds = records.map((record) => record.id);
+  const activeSessions = await prisma.writingSession.findMany({
+    where: {
+      clerkUserId: userId,
+      storySparkHistoryId: { in: sparkIds },
+      status: 'IN_PROGRESS',
+    },
+    select: {
+      storySparkHistoryId: true,
+    },
+    distinct: ['storySparkHistoryId'],
+  });
+
+  const activeSessionIds = new Set(
+    activeSessions.map((session) => session.storySparkHistoryId).filter((id): id is string => id !== null),
+  );
+
+  return Promise.all(
+    records.map(async (record) => {
+      const entry = await mapStorySparkHistoryRecord(record, { resolver });
+      return {
+        ...entry,
+        hasActiveSession: activeSessionIds.has(record.id),
+      };
+    }),
+  );
 };
 
 export const findStorySparkHistoryForUser = async ({
