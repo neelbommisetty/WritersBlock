@@ -73,6 +73,51 @@
       "description": "Gaslight, factories, and social clubs; innovation and inequality hand in hand."
     },
     {
+      "id": "classic_dystopian_regime",
+      "worldTime": "Alternate Modern / Near-Future",
+      "scale": "Regional / Nation",
+      "worldType": "Realistic with Authoritarian Elements",
+      "novelty": "traditional",
+      "name": "Classic Dystopian Regime",
+      "description": "Oppressive governments, propaganda, and rebellion ignite fights for freedom against totalitarian control."
+    },
+    {
+      "id": "nuclear_wasteland",
+      "worldTime": "Post-Apocalyptic",
+      "scale": "Regional / World",
+      "worldType": "Realistic / Survivalist",
+      "novelty": "traditional",
+      "name": "Nuclear Wasteland",
+      "description": "Post-nuclear societies scavenge, rebuild, and battle for scarce resources in irradiated landscapes."
+    },
+    {
+      "id": "eco_collapse_world",
+      "worldTime": "Near-Future / Post-Apocalyptic",
+      "scale": "Regional / World",
+      "worldType": "Realistic with Environmental Catastrophe",
+      "novelty": "traditional",
+      "name": "Eco Collapse World",
+      "description": "Environmental ruin reshapes civilization and forces adaptation or extinction as ecosystems fail."
+    },
+    {
+      "id": "techno_surveillance_state",
+      "worldTime": "Near-Future",
+      "scale": "Nation / Regional",
+      "worldType": "Super-Advanced Technology with Authoritarian Control",
+      "novelty": "traditional",
+      "name": "Techno-Surveillance State",
+      "description": "Pervasive monitoring, AI governance, and data manipulation tighten authoritarian grips on society."
+    },
+    {
+      "id": "plague_apocalypse",
+      "worldTime": "Modern / Near-Future",
+      "scale": "Regional / World",
+      "worldType": "Realistic / Survivalist",
+      "novelty": "traditional",
+      "name": "Plague Apocalypse",
+      "description": "Pandemics devastate populations, leaving survivors to navigate fear, resilience, and the collapse of civilization."
+    },
+    {
       "id": "post_apocalyptic_heartland",
       "worldTime": "Post-Apocalyptic",
       "scale": "Regional / World",
@@ -80,6 +125,15 @@
       "novelty": "traditional",
       "name": "Post-Apocalyptic Heartland",
       "description": "Collapsed supply chains and found-family caravans; hope stitched from salvage."
+    },
+    {
+      "id": "last_sanctuary",
+      "worldTime": "Post-Apocalyptic / Modern",
+      "scale": "Outpost / Community",
+      "worldType": "Realistic / Survivalist",
+      "novelty": "traditional",
+      "name": "Last Sanctuary",
+      "description": "A dwindling refuge shelters the final survivors of a catastrophe or persecution; resource scarcity and external threats force agonizing decisions about who can be saved."
     },
     {
       "id": "space_station_frontier",
@@ -253,12 +307,12 @@
       "description": "Storm-lashed cloisters and hidden catacombs where vows clash with restless spirits."
     },
     {
-      "id": "jungle_ruin_expedition",
+      "id": "jungle_ruins",
       "worldTime": "Pulpy Early 20th Century",
-      "scale": "Expedition / Regional",
+      "scale": "Regional",
       "worldType": "Realistic with Mystical Remnants",
       "novelty": "traditional",
-      "name": "Jungle Ruin Expedition",
+      "name": "Jungle Ruins",
       "description": "Canopy-choked trails, rival explorers, and ancient wards protecting secrets from intruders."
     },
     {

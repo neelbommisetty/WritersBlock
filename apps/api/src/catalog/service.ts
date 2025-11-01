@@ -53,8 +53,14 @@ const loadFallbackCatalogs = (): FallbackCatalogs => {
   };
 
   const genres = readJson('genres.json', (value) => GenresFileSchema.parse(value).genres);
-  const plotPoints = readJson('plot-points.json', (value) => PlotPointsFileSchema.parse(value).plotPoints);
-  const worldSettings = readJson('world-settings.json', (value) => WorldSettingsFileSchema.parse(value).worldSettings);
+  const plotPoints = readJson(
+    'plot-points.json',
+    (value) => PlotPointsFileSchema.parse(value).plotPoints,
+  );
+  const worldSettings = readJson(
+    'world-settings.json',
+    (value) => WorldSettingsFileSchema.parse(value).worldSettings,
+  );
 
   cachedFallbackCatalogs = {
     genres,
@@ -119,12 +125,118 @@ const seedCatalog = async (catalog: CatalogType, data: FallbackCatalogs): Promis
   }
 };
 
+const syncCatalog = async (catalog: CatalogType, data: FallbackCatalogs): Promise<void> => {
+  switch (catalog) {
+    case 'genres': {
+      // Upsert all genres from JSON
+      for (const genre of data.genres) {
+        await prisma.genrePreset.upsert({
+          where: { id: genre.id },
+          update: {
+            name: genre.name,
+            description: genre.description,
+          },
+          create: {
+            id: genre.id,
+            name: genre.name,
+            description: genre.description,
+          },
+        });
+      }
+      // Delete genres that are no longer in JSON
+      const jsonIds = new Set(data.genres.map((g) => g.id));
+      const existingGenres = await prisma.genrePreset.findMany({ select: { id: true } });
+      const idsToDelete = existingGenres.filter((g) => !jsonIds.has(g.id)).map((g) => g.id);
+      if (idsToDelete.length > 0) {
+        await prisma.genrePreset.deleteMany({
+          where: { id: { in: idsToDelete } },
+        });
+      }
+      break;
+    }
+    case 'plotPoints': {
+      // Upsert all plot points from JSON
+      for (const plotPoint of data.plotPoints) {
+        await prisma.plotPointPreset.upsert({
+          where: { id: plotPoint.id },
+          update: {
+            plotPoint: plotPoint.plotPoint,
+            premise: plotPoint.premise,
+            conflict: plotPoint.conflict,
+            novelty: plotPoint.novelty,
+          },
+          create: {
+            id: plotPoint.id,
+            plotPoint: plotPoint.plotPoint,
+            premise: plotPoint.premise,
+            conflict: plotPoint.conflict,
+            novelty: plotPoint.novelty,
+          },
+        });
+      }
+      // Delete plot points that are no longer in JSON
+      const jsonIds = new Set(data.plotPoints.map((p) => p.id));
+      const existingPlotPoints = await prisma.plotPointPreset.findMany({ select: { id: true } });
+      const idsToDelete = existingPlotPoints.filter((p) => !jsonIds.has(p.id)).map((p) => p.id);
+      if (idsToDelete.length > 0) {
+        await prisma.plotPointPreset.deleteMany({
+          where: { id: { in: idsToDelete } },
+        });
+      }
+      break;
+    }
+    case 'worldSettings': {
+      // Upsert all world settings from JSON
+      for (const setting of data.worldSettings) {
+        await prisma.worldSettingPreset.upsert({
+          where: { id: setting.id },
+          update: {
+            name: setting.name,
+            description: setting.description,
+            worldTime: setting.worldTime,
+            scale: setting.scale,
+            worldType: setting.worldType,
+            novelty: setting.novelty,
+          },
+          create: {
+            id: setting.id,
+            name: setting.name,
+            description: setting.description,
+            worldTime: setting.worldTime,
+            scale: setting.scale,
+            worldType: setting.worldType,
+            novelty: setting.novelty,
+          },
+        });
+      }
+      // Delete world settings that are no longer in JSON
+      const jsonIds = new Set(data.worldSettings.map((s) => s.id));
+      const existingSettings = await prisma.worldSettingPreset.findMany({ select: { id: true } });
+      const idsToDelete = existingSettings.filter((s) => !jsonIds.has(s.id)).map((s) => s.id);
+      if (idsToDelete.length > 0) {
+        await prisma.worldSettingPreset.deleteMany({
+          where: { id: { in: idsToDelete } },
+        });
+      }
+      break;
+    }
+  }
+};
+
 export const seedCatalogsFromFallback = async (): Promise<void> => {
   const fallback = loadFallbackCatalogs();
 
   await seedCatalog('genres', fallback);
   await seedCatalog('plotPoints', fallback);
   await seedCatalog('worldSettings', fallback);
+};
+
+export const syncCatalogsFromFallback = async (): Promise<void> => {
+  const fallback = loadFallbackCatalogs();
+
+  await syncCatalog('genres', fallback);
+  await syncCatalog('plotPoints', fallback);
+  await syncCatalog('worldSettings', fallback);
 };
 
 export const ensureCatalogsSeeded = async (): Promise<void> => {

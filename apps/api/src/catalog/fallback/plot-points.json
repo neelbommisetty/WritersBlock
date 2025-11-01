@@ -8,13 +8,6 @@
       "novelty": "traditional"
     },
     {
-      "id": "plot_enemies_to_lovers",
-      "plotPoint": "Enemies to Lovers",
-      "premise": "Two characters begin in opposition due to clashing goals, rivalries, or misunderstandings.",
-      "conflict": "Growing attraction forces them to question allegiances and risk the worlds they fought to protect.",
-      "novelty": "traditional"
-    },
-    {
       "id": "plot_the_chosen_one",
       "plotPoint": "The Chosen One",
       "premise": "An ordinary individual discovers a destiny only they can fulfill.",
@@ -134,10 +127,38 @@
       "novelty": "traditional"
     },
     {
-      "id": "plot_last_sanctuary",
-      "plotPoint": "Last Sanctuary",
-      "premise": "A dwindling refuge shelters the final survivors of a catastrophe or persecution.",
-      "conflict": "Resource scarcity and external threats force agonizing decisions about who can be saved.",
+      "id": "plot_the_sacrifice",
+      "plotPoint": "The Sacrifice",
+      "premise": "A character must give up something precious—a loved one, their innocence, or their ideals—for a greater good.",
+      "conflict": "The cost of sacrifice tests their resolve and forces them to question whether the goal justifies what they've lost.",
+      "novelty": "traditional"
+    },
+    {
+      "id": "plot_wrongly_accused",
+      "plotPoint": "Wrongly Accused",
+      "premise": "The protagonist is framed or blamed for a crime, mistake, or betrayal they didn't commit.",
+      "conflict": "They must prove their innocence while evading capture, confronting the real culprit, and maintaining trust.",
+      "novelty": "traditional"
+    },
+    {
+      "id": "plot_great_escape",
+      "plotPoint": "The Great Escape",
+      "premise": "Characters are trapped in captivity, oppression, or a dangerous situation and must break free.",
+      "conflict": "Time runs short, guards close in, and escape requires betraying others or leaving someone behind.",
+      "novelty": "traditional"
+    },
+    {
+      "id": "plot_coming_of_age",
+      "plotPoint": "Coming of Age",
+      "premise": "A young character faces a pivotal moment that forces them to mature and accept adult responsibilities.",
+      "conflict": "They must abandon childhood innocence while grappling with loss, love, and irreversible choices.",
+      "novelty": "traditional"
+    },
+    {
+      "id": "plot_revenge_forgiveness",
+      "plotPoint": "Revenge vs Forgiveness",
+      "premise": "A character seeks vengeance for a past wrong but faces the choice between justice and mercy.",
+      "conflict": "Taking revenge risks becoming what they hate, while forgiveness feels like betrayal of those they've lost.",
       "novelty": "traditional"
     },
     {
@@ -159,13 +180,6 @@
       "plotPoint": "When Worlds Collide",
       "premise": "Two previously separate realities begin to overlap.",
       "conflict": "Characters navigate contradictions and threats emerging from the collision.",
-      "novelty": "novel"
-    },
-    {
-      "id": "plot_sentient_place",
-      "plotPoint": "Sentient Place",
-      "premise": "A city, building, or landmass has a will of its own.",
-      "conflict": "Its desires test the survival, morality, and ingenuity of those inside.",
       "novelty": "novel"
     },
     {
@@ -208,6 +222,27 @@
       "plotPoint": "Empathy Plague",
       "premise": "A contagion causes people to feel one another's emotions and memories.",
       "conflict": "Society struggles to function as privacy erodes and collective trauma overwhelms communities.",
+      "novelty": "novel"
+    },
+    {
+      "id": "plot_body_swap",
+      "plotPoint": "Body Swap",
+      "premise": "Characters accidentally or intentionally exchange bodies, identities, or consciousnesses.",
+      "conflict": "They must navigate each other's lives, relationships, and secrets while finding a way back.",
+      "novelty": "novel"
+    },
+    {
+      "id": "plot_curse_to_gift",
+      "plotPoint": "Curse Transforms to Gift",
+      "premise": "Something initially perceived as a curse, disability, or punishment reveals itself as a hidden power or blessing.",
+      "conflict": "Accepting this transformation requires letting go of old identity and facing new responsibilities.",
+      "novelty": "novel"
+    },
+    {
+      "id": "plot_parallel_lives",
+      "plotPoint": "Parallel Lives",
+      "premise": "Characters discover they exist simultaneously in multiple timelines, realities, or versions of themselves.",
+      "conflict": "Decisions ripple across versions, and actions in one reality affect all others.",
       "novelty": "novel"
     }
   ]
