@@ -2,21 +2,16 @@
 export { evaluateAdherence } from './evaluateAdherence.js';
 export { evaluateNextSteps } from './evaluateNextSteps.js';
 
-export type {
-  EvaluateAdherenceInput,
-  EvaluateAdherenceOptions,
-} from './evaluateAdherence.js';
-
-export type {
-  EvaluateNextStepsInput,
-  EvaluateNextStepsOptions,
-} from './evaluateNextSteps.js';
+export type { EvaluateAdherenceInput } from './evaluateAdherence.js';
+export type { EvaluateNextStepsInput } from './evaluateNextSteps.js';
 
 // Types
 export type {
   AdherenceBreakdown,
   AdherenceResult,
   DraftContent,
+  EvaluateAdherenceOptions,
+  EvaluateNextStepsOptions,
   EvaluationContext,
   EvaluationMetadata,
   NextStepSuggestion,
