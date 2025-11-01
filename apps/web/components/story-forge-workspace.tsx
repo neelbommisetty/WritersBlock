@@ -15,21 +15,29 @@ import type { CaptureOptions, Properties } from 'posthog-js';
 import { usePostHog } from 'posthog-js/react';
 import type { Content } from '@tiptap/react';
 
+import type { WritingSessionEvaluationResponse } from '@writers-block/api/src/sessions/types';
+
+import { MIN_DRAFT_LENGTH } from './story-forge/constants';
+import type { NextStepSuggestion } from './story-forge/evaluation-types';
+
 import { LoadingScene } from './loading-scene';
 import { StoryForgeEditor, type StoryForgeEditorSnapshot } from './story-forge-editor';
-import { Button } from './ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
+import { EvaluationResults } from './story-forge/evaluation-results';
+import { useAutosave } from './story-forge/hooks/useAutosave';
 import {
   generateSessionId,
   fetchSparkForHistory,
   fetchSession,
   fetchLastSessionForStory,
+  evaluateSession,
   resolvePlotPointLabel,
   resolveWorldLabel,
   type SparkLoadResult,
   type SessionLoadResult,
 } from './story-forge/utils';
-import { useAutosave } from './story-forge/hooks/useAutosave';
+import { Button } from './ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
+import { cn } from '@/lib/utils';
 
 interface StoryForgeWorkspaceProps {
   readonly historyId?: string;
@@ -133,12 +141,27 @@ const StoryForgeWorkspaceBody = ({
   const [editorSnapshot, setEditorSnapshot] = useState<StoryForgeEditorSnapshot | null>(null);
   const [initialContent, setInitialContent] = useState<Content | undefined>(undefined);
   const [isRouting, startRoutingTransition] = useTransition();
+  const [includePromptAdherence, setIncludePromptAdherence] = useState<boolean>(
+    session?.includePromptAdherence ?? true,
+  );
+  const [currentEvaluation, setCurrentEvaluation] =
+    useState<WritingSessionEvaluationResponse | null>(null);
+  const [isEvaluating, setIsEvaluating] = useState(false);
+  const [evaluationError, setEvaluationError] = useState<string | null>(null);
+  const [isUpdatingAdherence, setIsUpdatingAdherence] = useState(false);
+  const [adherenceError, setAdherenceError] = useState<string | null>(null);
 
   // Hydrate editor with session content on load
   useEffect(() => {
     if (session?.content && typeof session.content === 'object') {
       setInitialContent(session.content as Content);
     }
+  }, [session]);
+
+  useEffect(() => {
+    setIncludePromptAdherence(session?.includePromptAdherence ?? true);
+    setCurrentEvaluation(session?.currentEvaluation ?? null);
+    setEvaluationError(null);
   }, [session]);
 
   const track = useCallback(
@@ -243,6 +266,171 @@ const StoryForgeWorkspaceBody = ({
     [spark],
   );
 
+  const characterCount = editorSnapshot?.characterCount ?? 0;
+  const remainingCharacters = Math.max(0, MIN_DRAFT_LENGTH - characterCount);
+  const evaluationButtonDisabled =
+    isEvaluating || isUpdatingAdherence || !sessionId || characterCount < MIN_DRAFT_LENGTH;
+
+  const handleIncludePromptAdherenceChange = useCallback(
+    async (nextValue: boolean) => {
+      if (nextValue === includePromptAdherence) {
+        return;
+      }
+
+      const previousValue = includePromptAdherence;
+      setIncludePromptAdherence(nextValue);
+      setAdherenceError(null);
+      setIsUpdatingAdherence(true);
+
+      const eventProperties = {
+        sessionId,
+        include_prompt_adherence: nextValue,
+      } as const;
+
+      if (!sessionId) {
+        setIsUpdatingAdherence(false);
+        track('story_forge.adherence.toggle', {
+          ...eventProperties,
+          status: 'local',
+        });
+        return;
+      }
+
+      try {
+        const response = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ includePromptAdherence: nextValue }),
+        });
+
+        if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as {
+            error?: { message?: string };
+          } | null;
+          const message =
+            typeof body === 'object' && body !== null && 'error' in body
+              ? String(body.error?.message ?? 'Failed to update preference.')
+              : `Failed to update preference (${response.status})`;
+          setIncludePromptAdherence(previousValue);
+          setAdherenceError(message);
+          track('story_forge.adherence.toggle', {
+            ...eventProperties,
+            status: 'failure',
+            status_code: response.status,
+          });
+        } else {
+          setAdherenceError(null);
+          track('story_forge.adherence.toggle', {
+            ...eventProperties,
+            status: 'success',
+          });
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Failed to update preference.';
+        setIncludePromptAdherence(previousValue);
+        setAdherenceError(message);
+        track('story_forge.adherence.toggle', {
+          ...eventProperties,
+          status: 'failure',
+          error: message,
+        });
+      } finally {
+        setIsUpdatingAdherence(false);
+      }
+    },
+    [includePromptAdherence, sessionId, track],
+  );
+
+  const handleEvaluate = useCallback(async () => {
+    if (!sessionId) {
+      return;
+    }
+
+    if (characterCount < MIN_DRAFT_LENGTH) {
+      setEvaluationError(
+        `Add at least ${remainingCharacters} more character${remainingCharacters === 1 ? '' : 's'} before evaluating.`,
+      );
+      return;
+    }
+
+    setIsEvaluating(true);
+    setEvaluationError(null);
+
+    track('story_forge.evaluate.started', {
+      sessionId,
+      include_prompt_adherence: includePromptAdherence,
+      character_count: characterCount,
+    });
+
+    try {
+      const result = await evaluateSession(sessionId, {
+        includePromptAdherence,
+      });
+
+      setCurrentEvaluation(result.evaluation);
+      if (result.session) {
+        setIncludePromptAdherence(result.session.includePromptAdherence);
+      }
+
+      const durationMs =
+        typeof result.evaluation.durationMs === 'number' ? result.evaluation.durationMs : null;
+
+      track('story_forge.evaluate.success', {
+        sessionId,
+        include_prompt_adherence: includePromptAdherence,
+        prompt_adherence_score: result.evaluation.promptAdherenceScore ?? null,
+        duration_ms: durationMs,
+        has_breakdown: Boolean(result.evaluation.breakdown),
+        next_steps_count: Array.isArray(result.evaluation.nextSteps)
+          ? result.evaluation.nextSteps.length
+          : 0,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Evaluation failed.';
+      setEvaluationError(message);
+
+      const status =
+        error && typeof error === 'object' && 'status' in error
+          ? ((error as { status?: number }).status ?? null)
+          : null;
+      const payload =
+        error && typeof error === 'object' && 'payload' in error
+          ? ((error as { payload?: unknown }).payload ?? null)
+          : null;
+      const errorCode =
+        payload && typeof payload === 'object' && payload && 'error' in payload
+          ? ((payload as { error?: { code?: string } }).error?.code ?? null)
+          : null;
+
+      track('story_forge.evaluate.failure', {
+        sessionId,
+        include_prompt_adherence: includePromptAdherence,
+        status,
+        error_code: errorCode,
+      });
+    } finally {
+      setIsEvaluating(false);
+    }
+  }, [characterCount, includePromptAdherence, remainingCharacters, sessionId, track]);
+
+  const handleSuggestionClick = useCallback(
+    (suggestion: NextStepSuggestion) => {
+      if (!sessionId) {
+        return;
+      }
+
+      track('story_forge.suggestion.click', {
+        sessionId,
+        bucket: suggestion.bucket,
+        tip: suggestion.tip,
+      });
+    },
+    [sessionId, track],
+  );
+
   return (
     <div className="space-y-6 xl:grid xl:grid-cols-[minmax(0,360px)_minmax(0,1fr)] xl:items-start xl:gap-8 xl:space-y-0">
       <Card className="space-y-0">
@@ -339,25 +527,84 @@ const StoryForgeWorkspaceBody = ({
           placeholder={placeholder}
           statusMessage={statusMessage}
           footerSlot={
-            <div className="flex items-center gap-2">
-              {autosaveState.saveError ? (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {autosaveState.saveError ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-auto px-2 py-1 text-xs"
+                    onClick={retrySave}
+                  >
+                    Retry save
+                  </Button>
+                ) : null}
+                {spark ? (
+                  <span className="text-xs text-muted-foreground">
+                    Spark created {new Date(spark.createdAt).toLocaleString()}
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={includePromptAdherence}
+                    aria-label="Include prompt alignment"
+                    className={cn(
+                      'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition',
+                      includePromptAdherence
+                        ? 'border-primary bg-primary/80'
+                        : 'border-border bg-muted',
+                      (isUpdatingAdherence || isEvaluating) && 'cursor-not-allowed opacity-60',
+                    )}
+                    disabled={isUpdatingAdherence || isEvaluating}
+                    onClick={() => {
+                      void handleIncludePromptAdherenceChange(!includePromptAdherence);
+                    }}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'ml-1 inline-block h-4 w-4 rounded-full bg-background transition-transform',
+                        includePromptAdherence ? 'translate-x-5' : 'translate-x-0',
+                      )}
+                    />
+                  </button>
+                  <span className="text-xs text-muted-foreground">Include prompt alignment</span>
+                </div>
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="default"
                   size="sm"
-                  className="h-auto px-2 py-1 text-xs"
-                  onClick={retrySave}
+                  disabled={evaluationButtonDisabled}
+                  onClick={() => {
+                    void handleEvaluate();
+                  }}
                 >
-                  Retry save
+                  {isEvaluating ? 'Evaluating…' : 'Evaluate'}
                 </Button>
-              ) : null}
-              {spark ? (
+              </div>
+              {characterCount < MIN_DRAFT_LENGTH ? (
                 <span className="text-xs text-muted-foreground">
-                  Spark created {new Date(spark.createdAt).toLocaleString()}
+                  Add {remainingCharacters} more character
+                  {remainingCharacters === 1 ? '' : 's'} to unlock evaluation.
                 </span>
+              ) : null}
+              {adherenceError ? (
+                <span className="text-xs text-destructive">{adherenceError}</span>
               ) : null}
             </div>
           }
+        />
+        <EvaluationResults
+          evaluation={currentEvaluation}
+          includePromptAdherence={includePromptAdherence}
+          isLoading={isEvaluating}
+          error={evaluationError}
+          onSuggestionClick={handleSuggestionClick}
         />
       </div>
     </div>
