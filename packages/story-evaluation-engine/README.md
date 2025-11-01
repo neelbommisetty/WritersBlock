@@ -5,7 +5,7 @@ AI-powered story evaluation engine for WritersBlock. The package provides core e
 ## Features
 
 - **Prompt Adherence Evaluation**: Three-pillar scoring system (genre, plot point, world setting) with weighted calculation
-- **Next-Step Suggestions**: Contextual guidance from predefined buckets to help writers progress their drafts
+- **Next-Step Suggestions**: Up to 3 prioritized, contextual suggestions with comprehensive tips to help writers progress their drafts
 - **Pure Evaluation Logic**: No API-specific concerns - session IDs, user context, and persistence are handled by calling services
 
 ## Installation
@@ -89,13 +89,13 @@ result.nextSteps.forEach((suggestion) => {
 - `AdherenceResult` - Adherence evaluation result with score, breakdown, and metadata
 - `NextStepsResult` - Next-step suggestions with tips and metadata
 - `AdherenceBreakdown` - Three-pillar breakdown (genre, plotPoint, worldSetting)
-- `NextStepSuggestion` - Individual suggestion with bucket category and tip
+- `NextStepSuggestion` - Individual suggestion with bucket category (chosen by AI model) and comprehensive tip
 
 ### Constants
 
 - Pillar weights: `GENRE_WEIGHT`, `PLOT_POINT_WEIGHT`, `WORLD_SETTING_WEIGHT`
 - Score mappings: `SCORE_WORKS_WELL`, `SCORE_PARTIALLY`, `SCORE_MISSING`
-- Next step buckets: Predefined categories for suggestions
+- Next step bucket examples: Example category names that may be used by the AI model
 
 ## Evaluation Rubric
 
@@ -107,9 +107,16 @@ The adherence evaluation uses a three-pillar rubric:
 
 Each pillar receives a status: `worksWell`, `partially`, or `missing`, which maps to scores (1.0, 0.6, 0.2) and is combined into a 0-10 weighted score.
 
-## Next Step Buckets
+## Next Step Suggestions
 
-Suggestions are organized into predefined categories:
+Next steps evaluation returns up to 3 suggestions, ordered by priority/immediacy (most immediate first). Each suggestion includes:
+
+- **Bucket**: A category name chosen by the AI model that best describes the suggestion. The model may use example categories or create custom category names as appropriate.
+- **Tip**: Comprehensive yet concise guidance with detailed, actionable advice (no specific length limits - focused on being truly helpful)
+
+### Example Bucket Categories
+
+The following are example category names the AI model may use:
 
 - `refine the draft`
 - `build characters`
@@ -118,6 +125,8 @@ Suggestions are organized into predefined categories:
 - `define stakes & conflict`
 - `outline the story`
 - `write the story`
+
+Note: These are examples only. The AI model may choose any category name that best fits each suggestion.
 
 ## Quality Evaluation Framework
 
@@ -140,10 +149,10 @@ When enabled, quality scores are logged at DEBUG level for each evaluation. The 
 - Score calibration (does calculated score align with breakdown statuses?)
 
 **Next Steps Quality Metrics:**
-- Suggestion count (target: 3-5 suggestions)
+- Suggestion count (target: up to 3 suggestions, ordered by priority)
 - Tip specificity (actionable, concrete advice with action verbs)
 - Bucket diversity (variety across suggestion categories)
-- Tip quality (substantive, 40-150 characters ideal)
+- Tip quality (comprehensive yet concise, detailed and substantive)
 
 Quality scores range from 0-1, with detailed sub-scores and feedback for each dimension.
 

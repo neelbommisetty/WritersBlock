@@ -28,9 +28,9 @@ const baseContext: EvaluationContext = {
 const baseAdherenceResult: AdherenceResult = {
   promptAdherenceScore: 6.6,
   breakdown: {
-    genre: { status: 'worksWell', rationale: 'Genre is well-matched' },
-    plotPoint: { status: 'partially', rationale: 'Plot point needs work' },
-    worldSetting: { status: 'missing', rationale: 'World setting is absent' },
+    genre: { status: 'worksWell', rationale: 'Genre is well-matched', tip: null },
+    plotPoint: { status: 'partially', rationale: 'Plot point needs work', tip: 'Improve plot point' },
+    worldSetting: { status: 'missing', rationale: 'World setting is absent', tip: 'Add world setting' },
   },
   metadata: { durationMs: 320, source: 'test' },
   durationMs: 320,
@@ -66,9 +66,10 @@ describe('buildNextStepsPrompt', () => {
     expect(prompt).toContain('World Setting: missing - World setting is absent');
   });
 
-  it('includes all next step buckets', () => {
+  it('includes all example next step buckets', () => {
     const prompt = buildNextStepsPrompt(baseDraft);
 
+    expect(prompt).toContain('example category names');
     expect(prompt).toContain('refine the draft');
     expect(prompt).toContain('build characters');
     expect(prompt).toContain('world building');
@@ -76,6 +77,7 @@ describe('buildNextStepsPrompt', () => {
     expect(prompt).toContain('define stakes & conflict');
     expect(prompt).toContain('outline the story');
     expect(prompt).toContain('write the story');
+    expect(prompt).toContain('custom category name');
   });
 
   it('includes JSON structure requirement', () => {
@@ -116,6 +118,22 @@ describe('buildNextStepsPrompt', () => {
     expect(prompt).toContain('Story spark context:');
     expect(prompt).toContain('Adherence evaluation results:');
     expect(prompt).toContain('Actionable and specific');
+  });
+
+  it('instructs to provide up to 3 suggestions ordered by priority', () => {
+    const prompt = buildNextStepsPrompt(baseDraft);
+
+    expect(prompt).toContain('suggest up to 3 next steps');
+    expect(prompt).toContain('Order your suggestions by priority');
+    expect(prompt).toContain('most immediate next step first');
+  });
+
+  it('instructs to provide comprehensive tips', () => {
+    const prompt = buildNextStepsPrompt(baseDraft);
+
+    expect(prompt).toContain('comprehensive yet concise');
+    expect(prompt).toContain('detailed, actionable guidance');
+    expect(prompt).not.toContain('1-2 sentences');
   });
 });
 

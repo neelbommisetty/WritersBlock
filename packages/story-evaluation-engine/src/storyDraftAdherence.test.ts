@@ -51,6 +51,7 @@ describe('storyDraftAdherence', () => {
       genre: {
         status: 'worksWell' as const,
         rationale: 'The mystery genre tone is well-established.',
+        tip: null,
       },
       plotPoint: {
         status: 'partially' as const,
@@ -60,6 +61,7 @@ describe('storyDraftAdherence', () => {
       worldSetting: {
         status: 'worksWell' as const,
         rationale: 'The fog harbor setting is vividly described.',
+        tip: null,
       },
     };
 
@@ -127,9 +129,9 @@ describe('storyDraftAdherence', () => {
   it('passes abort signal through to callJson', async () => {
     const abort = new AbortController();
     const mockBreakdown = {
-      genre: { status: 'worksWell' as const, rationale: 'Good' },
-      plotPoint: { status: 'worksWell' as const, rationale: 'Good' },
-      worldSetting: { status: 'worksWell' as const, rationale: 'Good' },
+      genre: { status: 'worksWell' as const, rationale: 'Good', tip: null },
+      plotPoint: { status: 'worksWell' as const, rationale: 'Good', tip: null },
+      worldSetting: { status: 'worksWell' as const, rationale: 'Good', tip: null },
     };
 
     mockCallJson.mockResolvedValue(mockBreakdown);
@@ -149,9 +151,9 @@ describe('storyDraftAdherence', () => {
 
   it('calculates correct weighted score', async () => {
     const mockBreakdown = {
-      genre: { status: 'worksWell' as const, rationale: 'Perfect' },
-      plotPoint: { status: 'partially' as const, rationale: 'Partial' },
-      worldSetting: { status: 'missing' as const, rationale: 'Missing' },
+      genre: { status: 'worksWell' as const, rationale: 'Perfect', tip: null },
+      plotPoint: { status: 'partially' as const, rationale: 'Partial', tip: 'Improve plot' },
+      worldSetting: { status: 'missing' as const, rationale: 'Missing', tip: 'Add world details' },
     };
 
     mockCallJson.mockResolvedValue(mockBreakdown);
@@ -187,9 +189,9 @@ describe('storyDraftAdherence', () => {
     };
 
     const mockBreakdown = {
-      genre: { status: 'worksWell' as const, rationale: 'Good' },
-      plotPoint: { status: 'worksWell' as const, rationale: 'Good' },
-      worldSetting: { status: 'worksWell' as const, rationale: 'Good' },
+      genre: { status: 'worksWell' as const, rationale: 'Good', tip: null },
+      plotPoint: { status: 'worksWell' as const, rationale: 'Good', tip: null },
+      worldSetting: { status: 'worksWell' as const, rationale: 'Good', tip: null },
     };
 
     mockCallJson.mockResolvedValue(mockBreakdown);

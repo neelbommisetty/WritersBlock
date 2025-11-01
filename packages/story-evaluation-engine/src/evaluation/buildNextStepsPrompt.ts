@@ -47,25 +47,26 @@ ${draftContent.plainText}
   prompt += `
 Based on the draft${context ? ' and its alignment with the story spark' : ''}${
     adherenceResult ? ' and the adherence evaluation' : ''
-  }, suggest 3-5 next steps to help the writer progress.
+  }, suggest up to 3 next steps to help the writer progress. Order your suggestions by priority, with the most immediate next step first.
 
-Available suggestion categories:
+Here are some example category names you might find useful:
 ${bucketsList}
+You may use one of these categories, or choose a custom category name that best fits each suggestion. Select the category name that most accurately describes the type of guidance you're providing.
 
 Return your suggestions as a JSON object with a "suggestions" array. Each suggestion should:
-1. Use one of the predefined bucket categories above
-2. Provide a specific, actionable tip (1-2 sentences)
+1. Use a bucket category name (from the examples above, or a custom name that best fits)
+2. Provide a comprehensive yet concise tip with detailed, actionable guidance (no specific length limits - focus on being truly helpful and substantive)
 
 Example format:
 {
   "suggestions": [
     {
       "bucket": "refine the draft",
-      "tip": "Specific actionable advice here..."
+      "tip": "Comprehensive actionable advice here that provides detailed guidance..."
     },
     {
       "bucket": "build characters",
-      "tip": "Specific actionable advice here..."
+      "tip": "Comprehensive actionable advice here that provides detailed guidance..."
     }
   ]
 }
@@ -76,7 +77,7 @@ Focus on suggestions that are:
 - ${context ? 'Aligned with the story spark context' : 'Generally helpful for story development'}
 ${adherenceResult ? '- Address areas identified in the adherence evaluation' : ''}
 
-Provide variety across different buckets. Avoid generic advice.`;
+Order suggestions by priority/immediacy (most immediate first). Provide comprehensive tips that are detailed yet concise. Avoid generic advice.`;
 
   return prompt;
 };

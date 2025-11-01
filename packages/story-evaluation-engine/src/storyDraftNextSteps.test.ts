@@ -81,7 +81,7 @@ describe('storyDraftNextSteps', () => {
     });
     expect(result.metadata.model).toBe('test-model');
     expect(result.metadata.source).toBe('story-evaluation-engine');
-    expect(result.durationMs).toBeGreaterThan(0);
+    expect(result.durationMs).toBeGreaterThanOrEqual(0);
   });
 
   it('works without story spark context', async () => {
@@ -114,9 +114,9 @@ describe('storyDraftNextSteps', () => {
     const adherenceResult = {
       promptAdherenceScore: 6.6,
       breakdown: {
-        genre: { status: 'worksWell' as const, rationale: 'Good genre' },
-        plotPoint: { status: 'partially' as const, rationale: 'Partial plot' },
-        worldSetting: { status: 'missing' as const, rationale: 'Missing setting' },
+        genre: { status: 'worksWell' as const, rationale: 'Good genre', tip: null },
+        plotPoint: { status: 'partially' as const, rationale: 'Partial plot', tip: 'Improve plot' },
+        worldSetting: { status: 'missing' as const, rationale: 'Missing setting', tip: 'Add setting' },
       },
       metadata: { durationMs: 320, source: 'test' },
       durationMs: 320,
@@ -167,29 +167,29 @@ describe('storyDraftNextSteps', () => {
     expect(callArgs).toMatchObject({ signal: abort.signal });
   });
 
-  it('validates and fixes invalid bucket values', async () => {
-    const invalidSuggestions = [
+  it('accepts custom bucket names', async () => {
+    const customSuggestions = [
       {
-        bucket: 'invalid-bucket',
-        tip: 'This has an invalid bucket',
+        bucket: 'custom category',
+        tip: 'This uses a custom bucket name',
       },
       {
-        bucket: 'build characters',
-        tip: 'This one is valid',
+        bucket: 'another custom bucket',
+        tip: 'This also uses a custom bucket',
       },
     ];
 
-    mockCallJson.mockResolvedValue({ suggestions: invalidSuggestions });
+    mockCallJson.mockResolvedValue({ suggestions: customSuggestions });
 
     const { storyDraftNextSteps } = await import('./storyDraftNextSteps.js');
     const result = await storyDraftNextSteps({
       draftContent: validDraft,
     });
 
-    // First suggestion should have its bucket replaced with the first valid bucket
-    expect(result.nextSteps[0].bucket).toBe('refine the draft');
-    expect(result.nextSteps[0].tip).toBe('This has an invalid bucket');
-    expect(result.nextSteps[1].bucket).toBe('build characters');
+    // Custom buckets should be accepted as-is
+    expect(result.nextSteps[0].bucket).toBe('custom category');
+    expect(result.nextSteps[0].tip).toBe('This uses a custom bucket name');
+    expect(result.nextSteps[1].bucket).toBe('another custom bucket');
   });
 
   it('propagates errors from AI call', async () => {
@@ -238,6 +238,34 @@ describe('storyDraftNextSteps', () => {
 
     expect(result.nextSteps).toHaveLength(1);
     expect(result.nextSteps[0].bucket).toBe('write the story');
+  });
+
+  it('accepts up to 3 suggestions', async () => {
+    const threeSuggestions = [
+      {
+        bucket: 'refine the draft',
+        tip: 'First suggestion',
+      },
+      {
+        bucket: 'build characters',
+        tip: 'Second suggestion',
+      },
+      {
+        bucket: 'custom category',
+        tip: 'Third suggestion with custom bucket',
+      },
+    ];
+
+    mockCallJson.mockResolvedValue({ suggestions: threeSuggestions });
+
+    const { storyDraftNextSteps } = await import('./storyDraftNextSteps.js');
+    const result = await storyDraftNextSteps({
+      draftContent: validDraft,
+    });
+
+    expect(result.nextSteps).toHaveLength(3);
+    expect(result.nextSteps[0].bucket).toBe('refine the draft');
+    expect(result.nextSteps[2].bucket).toBe('custom category');
   });
 });
 

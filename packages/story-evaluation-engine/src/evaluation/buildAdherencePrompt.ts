@@ -38,26 +38,34 @@ Evaluate the draft against each of the three components above. For each componen
 For each pillar, provide:
 1. A status: one of "worksWell", "partially", or "missing"
 2. A rationale: A brief explanation (2-3 sentences) of why this status was assigned, citing specific evidence from the draft
-3. An optional tip: If the status is "partially" or "missing", provide one actionable suggestion for improvement
+3. A tip: If the status is "partially" or "missing", provide one actionable suggestion for improvement. If the status is "worksWell", set tip to null.
 
-Return your evaluation as a JSON object with this exact structure:
+Return your evaluation as a JSON object with this exact structure. Each of the three properties (genre, plotPoint, worldSetting) must be an object with status, rationale, and tip fields:
+
 {
   "genre": {
-    "status": "worksWell" | "partially" | "missing",
+    "status": "worksWell",
     "rationale": "Your explanation here...",
-    "tip": "Optional improvement tip if status is not worksWell"
+    "tip": null
   },
   "plotPoint": {
-    "status": "worksWell" | "partially" | "missing",
+    "status": "partially",
     "rationale": "Your explanation here...",
-    "tip": "Optional improvement tip if status is not worksWell"
+    "tip": "Actionable improvement tip"
   },
   "worldSetting": {
-    "status": "worksWell" | "partially" | "missing",
+    "status": "missing",
     "rationale": "Your explanation here...",
-    "tip": "Optional improvement tip if status is not worksWell"
+    "tip": "Actionable improvement tip"
   }
 }
+
+CRITICAL: Each property (genre, plotPoint, worldSetting) must be an object, not a string. Each object must have three fields:
+- "status": one of the strings "worksWell", "partially", or "missing"
+- "rationale": a string with your explanation
+- "tip": a string with actionable advice, or null if status is "worksWell"
+
+The tip field must always be included in the response. Use null when a tip is not needed (status is "worksWell").
 
 Be specific and constructive in your feedback. Focus on how the draft aligns with each component of the story spark.`;
 };

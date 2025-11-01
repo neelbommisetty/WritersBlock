@@ -4,7 +4,7 @@ import { createLogger } from '@writers-block/logger';
 import { z } from 'zod';
 
 import { buildNextStepsPrompt } from './evaluation/buildNextStepsPrompt.js';
-import { MIN_DRAFT_LENGTH, NEXT_STEP_BUCKETS } from './evaluation/constants.js';
+import { MIN_DRAFT_LENGTH } from './evaluation/constants.js';
 import {
   type AdherenceResult,
   type DraftContent,
@@ -21,7 +21,7 @@ const logger = createLogger('story-evaluation-engine:storyDraftNextSteps');
 
 const NextStepsOutputSchema = z
   .object({
-    suggestions: z.array(NextStepSuggestionSchema).min(1, 'At least one suggestion is required'),
+    suggestions: z.array(NextStepSuggestionSchema).min(1, 'At least one suggestion is required').max(3, 'At most 3 suggestions allowed'),
   })
   .strict();
 
@@ -83,21 +83,6 @@ export const storyDraftNextSteps = async (
     const result = await callJson(model, callParams);
     const suggestions = result.suggestions;
 
-    // Validate bucket values against predefined categories
-    const validatedSuggestions: NextStepSuggestion[] = suggestions.map((suggestion) => {
-      if (!NEXT_STEP_BUCKETS.includes(suggestion.bucket as (typeof NEXT_STEP_BUCKETS)[number])) {
-        logger.warn('Invalid bucket in suggestion, using first valid bucket', {
-          invalidBucket: suggestion.bucket,
-          validBuckets: NEXT_STEP_BUCKETS,
-        });
-        return {
-          ...suggestion,
-          bucket: NEXT_STEP_BUCKETS[0],
-        };
-      }
-      return suggestion;
-    });
-
     const durationMs = Date.now() - start;
 
     const metadata: EvaluationMetadata = {
@@ -108,7 +93,7 @@ export const storyDraftNextSteps = async (
 
     logger.info('Next steps evaluation succeeded', {
       modelName: model.name,
-      suggestionCount: validatedSuggestions.length,
+      suggestionCount: suggestions.length,
       durationMs,
     });
 
@@ -117,7 +102,7 @@ export const storyDraftNextSteps = async (
       try {
         const qualityScore = evaluateNextStepsQuality(
           {
-            nextSteps: validatedSuggestions,
+            nextSteps: suggestions,
             metadata,
             durationMs,
           },
@@ -138,7 +123,7 @@ export const storyDraftNextSteps = async (
     }
 
     return {
-      nextSteps: validatedSuggestions,
+      nextSteps: suggestions,
       metadata,
       durationMs,
     };

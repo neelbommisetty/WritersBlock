@@ -205,11 +205,11 @@ function evaluateScoreCalibration(result: AdherenceResult): number {
 
 function evaluateSuggestionCount(suggestions: readonly NextStepSuggestion[]): number {
   const count = suggestions.length;
-  if (count >= 3 && count <= 5) return 1.0;
-  if (count === 2) return 0.8;
-  if (count === 1) return 0.6;
-  if (count === 6) return 0.9;
-  if (count > 6) return 0.7; // Too many
+  // Target is up to 3 suggestions (most immediate first)
+  if (count === 3) return 1.0; // Perfect
+  if (count === 2) return 0.9; // Good
+  if (count === 1) return 0.7; // Acceptable but could have more
+  if (count > 3) return 0.5; // Too many (shouldn't happen due to schema validation)
   return 0.2; // Invalid (shouldn't happen due to validation)
 }
 
@@ -287,23 +287,21 @@ function evaluateTipQualityForNextSteps(suggestions: readonly NextStepSuggestion
     const tip = suggestion.tip;
     const length = tip.length;
 
-    // Ideal length: 40-150 characters
+    // Comprehensive tips should be substantive (no specific length limits, but should have detail)
     let lengthScore = 0;
-    if (length >= 40 && length <= 150) {
-      lengthScore = 1.0;
-    } else if (length >= 30 && length < 40) {
-      lengthScore = 0.8;
-    } else if (length > 150 && length <= 200) {
-      lengthScore = 0.9;
-    } else if (length > 200) {
-      lengthScore = 0.7; // Too verbose
+    if (length >= 100) {
+      lengthScore = 1.0; // Comprehensive tips are encouraged
+    } else if (length >= 50 && length < 100) {
+      lengthScore = 0.8; // Good but could be more detailed
+    } else if (length >= 30 && length < 50) {
+      lengthScore = 0.6; // Acceptable but brief
     } else {
-      lengthScore = 0.5; // Too short
+      lengthScore = 0.4; // Too brief for comprehensive guidance
     }
 
     // Check for substance (not just generic advice)
     const isSubstantive =
-      length >= 40 &&
+      length >= 50 &&
       !tip.toLowerCase().includes('make it better') &&
       !tip.toLowerCase().includes('improve your writing');
 
@@ -370,8 +368,8 @@ function getSuggestionCountFeedback(
 ): string | undefined {
   if (score >= 0.8) return undefined;
   const count = suggestions.length;
-  if (count < 3) return `Too few suggestions (${count}). Target: 3-5 suggestions.`;
-  if (count > 6) return `Too many suggestions (${count}). Target: 3-5 suggestions.`;
+  if (count < 3) return `Too few suggestions (${count}). Target: up to 3 suggestions ordered by priority.`;
+  if (count > 3) return `Too many suggestions (${count}). Target: up to 3 suggestions.`;
   return undefined;
 }
 
@@ -390,7 +388,7 @@ function getBucketDiversityFeedback(
   if (score >= 0.8) return undefined;
   const uniqueBuckets = new Set(suggestions.map((s) => s.bucket));
   if (uniqueBuckets.size === 1) {
-    return `All suggestions are in the same category. Diversify across ${NEXT_STEP_BUCKETS.length} available buckets.`;
+    return `All suggestions are in the same category. Consider diversifying across different writing aspects.`;
   }
   return 'Suggestion categories lack diversity. Vary across different writing aspects.';
 }
@@ -400,10 +398,10 @@ function getTipQualityFeedbackForNextSteps(
   score: number,
 ): string | undefined {
   if (score >= 0.8) return undefined;
-  const shortTips = suggestions.filter((s) => s.tip.length < 40);
+  const shortTips = suggestions.filter((s) => s.tip.length < 50);
   if (shortTips.length > 0) {
-    return 'Some tips are too brief. Provide more substantive guidance (40-150 chars ideal).';
+    return 'Some tips are too brief. Provide comprehensive yet concise guidance with detailed, actionable advice.';
   }
-  return 'Some tips could be more substantive and specific.';
+  return 'Some tips could be more comprehensive and substantive.';
 }
 
