@@ -52,21 +52,23 @@ Based on the draft${context ? ' and its alignment with the story spark' : ''}${
 Available suggestion categories:
 ${bucketsList}
 
-Return your suggestions as a JSON array. Each suggestion should:
+Return your suggestions as a JSON object with a "suggestions" array. Each suggestion should:
 1. Use one of the predefined bucket categories above
 2. Provide a specific, actionable tip (1-2 sentences)
 
 Example format:
-[
-  {
-    "bucket": "refine the draft",
-    "tip": "Specific actionable advice here..."
-  },
-  {
-    "bucket": "build characters",
-    "tip": "Specific actionable advice here..."
-  }
-]
+{
+  "suggestions": [
+    {
+      "bucket": "refine the draft",
+      "tip": "Specific actionable advice here..."
+    },
+    {
+      "bucket": "build characters",
+      "tip": "Specific actionable advice here..."
+    }
+  ]
+}
 
 Focus on suggestions that are:
 - Actionable and specific

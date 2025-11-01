@@ -81,7 +81,8 @@ describe('buildNextStepsPrompt', () => {
   it('includes JSON structure requirement', () => {
     const prompt = buildNextStepsPrompt(baseDraft);
 
-    expect(prompt).toContain('JSON array');
+    expect(prompt).toContain('JSON object');
+    expect(prompt).toContain('"suggestions"');
     expect(prompt).toContain('"bucket"');
     expect(prompt).toContain('"tip"');
     expect(prompt).toContain('Example format');
