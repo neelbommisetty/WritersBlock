@@ -832,6 +832,98 @@ app.patch('/story-sparks/:historyId', async (c) => {
   return c.json({ storySpark: updated });
 });
 
+app.get('/sessions/:sessionId', async (c) => {
+  const authCheck = ensureAuthenticated(c);
+  if ('response' in authCheck) {
+    return authCheck.response;
+  }
+
+  const distinctId = resolveDistinctId(c);
+  const start = Date.now();
+
+  const rawSessionId = c.req.param('sessionId') ?? '';
+  const sessionIdValidation = WritingSessionIdSchema.safeParse(rawSessionId);
+  if (!sessionIdValidation.success) {
+    const message = sessionIdValidation.error.issues[0]?.message ?? 'Invalid session id.';
+    capturePromptEvent({
+      event: 'session.load_invalid',
+      distinctId,
+      properties: {
+        route: `/sessions/${rawSessionId}`,
+        method: 'GET',
+        sessionId: rawSessionId,
+        errorCode: 'INVALID_SESSION_ID',
+      },
+    });
+    return c.json(formatErrorResponse('INVALID_SESSION_ID', message), 400);
+  }
+
+  const sessionId = sessionIdValidation.data;
+
+  try {
+    const session = await fetchSessionForUser({
+      sessionId,
+      userId: authCheck.userId,
+    });
+
+    if (!session) {
+      capturePromptEvent({
+        event: 'session.load_not_found',
+        distinctId,
+        properties: {
+          route: `/sessions/${sessionId}`,
+          method: 'GET',
+          sessionId,
+          errorCode: 'SESSION_NOT_FOUND',
+          durationMs: Date.now() - start,
+        },
+      });
+      return c.json(formatErrorResponse('SESSION_NOT_FOUND', 'Writing session not found.'), 404);
+    }
+
+    capturePromptEvent({
+      event: 'session.load_succeeded',
+      distinctId,
+      properties: {
+        route: `/sessions/${sessionId}`,
+        method: 'GET',
+        sessionId,
+        storySparkHistoryId: session.storySparkHistoryId ?? null,
+        hasContent: session.content !== null,
+        hasCurrentEvaluation: session.currentEvaluationId !== null,
+        durationMs: Date.now() - start,
+      },
+    });
+
+    const response: { session: WritingSessionResponse } = {
+      session: mapSessionToResponse(session),
+    };
+
+    return c.json(response, 200);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error loading session.';
+
+    capturePromptEvent({
+      event: 'session.load_failure',
+      distinctId,
+      properties: {
+        route: `/sessions/${sessionId}`,
+        method: 'GET',
+        sessionId,
+        errorCode: 'LOAD_FAILED',
+        durationMs: Date.now() - start,
+      },
+    });
+
+    logger.error('Failed to load writing session', {
+      sessionId,
+      error: message,
+    });
+
+    return c.json(formatErrorResponse('LOAD_FAILED', 'Failed to load writing session.'), 500);
+  }
+});
+
 app.patch('/sessions/:sessionId', async (c) => {
   const authCheck = ensureAuthenticated(c);
   if ('response' in authCheck) {

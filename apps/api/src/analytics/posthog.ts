@@ -57,6 +57,10 @@ export type PromptAnalyticsEvent =
   | 'session.save_succeeded'
   | 'session.save_failed'
   | 'session.save_invalid'
+  | 'session.load_succeeded'
+  | 'session.load_invalid'
+  | 'session.load_not_found'
+  | 'session.load_failure'
   | 'brainDump.evaluate.success'
   | 'brainDump.evaluate.failure';
 
