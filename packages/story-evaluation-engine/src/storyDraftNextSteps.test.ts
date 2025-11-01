@@ -11,7 +11,7 @@ vi.mock('@writers-block/ai-providers', () => ({
   getModelFor: (...args: unknown[]) => mockGetModelFor(...args),
 }));
 
-describe('evaluateNextSteps', () => {
+describe('storyDraftNextSteps', () => {
   beforeEach(() => {
     mockCallJson.mockReset();
     mockGetModelFor.mockReset();
@@ -62,8 +62,8 @@ describe('evaluateNextSteps', () => {
   it('returns next steps suggestions from AI call', async () => {
     mockCallJson.mockResolvedValue({ suggestions: mockSuggestions });
 
-    const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
-    const result = await evaluateNextSteps(
+    const { storyDraftNextSteps } = await import('./storyDraftNextSteps.js');
+    const result = await storyDraftNextSteps(
       {
         draftContent: validDraft,
       },
@@ -72,7 +72,7 @@ describe('evaluateNextSteps', () => {
       },
     );
 
-    expect(mockGetModelFor).toHaveBeenCalledWith('promptGen', 'anthropic.test');
+    expect(mockGetModelFor).toHaveBeenCalledWith('storyDraftNextSteps', 'anthropic.test');
     expect(mockCallJson).toHaveBeenCalledTimes(1);
     expect(result.nextSteps).toHaveLength(3);
     expect(result.nextSteps[0]).toMatchObject({
@@ -87,8 +87,8 @@ describe('evaluateNextSteps', () => {
   it('works without story spark context', async () => {
     mockCallJson.mockResolvedValue({ suggestions: mockSuggestions });
 
-    const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
-    const result = await evaluateNextSteps({
+    const { storyDraftNextSteps } = await import('./storyDraftNextSteps.js');
+    const result = await storyDraftNextSteps({
       draftContent: validDraft,
     });
 
@@ -100,8 +100,8 @@ describe('evaluateNextSteps', () => {
   it('works with story spark context', async () => {
     mockCallJson.mockResolvedValue({ suggestions: mockSuggestions });
 
-    const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
-    const result = await evaluateNextSteps({
+    const { storyDraftNextSteps } = await import('./storyDraftNextSteps.js');
+    const result = await storyDraftNextSteps({
       draftContent: validDraft,
       context: validContext,
     });
@@ -124,8 +124,8 @@ describe('evaluateNextSteps', () => {
 
     mockCallJson.mockResolvedValue({ suggestions: mockSuggestions });
 
-    const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
-    const result = await evaluateNextSteps({
+    const { storyDraftNextSteps } = await import('./storyDraftNextSteps.js');
+    const result = await storyDraftNextSteps({
       draftContent: validDraft,
       context: validContext,
       adherenceResult,
@@ -140,10 +140,10 @@ describe('evaluateNextSteps', () => {
       plainText: 'Too short',
     };
 
-    const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
+    const { storyDraftNextSteps } = await import('./storyDraftNextSteps.js');
 
     await expect(
-      evaluateNextSteps({
+      storyDraftNextSteps({
         draftContent: shortDraft,
       }),
     ).rejects.toThrow('at least 50 characters');
@@ -155,8 +155,8 @@ describe('evaluateNextSteps', () => {
     const abort = new AbortController();
     mockCallJson.mockResolvedValue({ suggestions: mockSuggestions });
 
-    const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
-    await evaluateNextSteps(
+    const { storyDraftNextSteps } = await import('./storyDraftNextSteps.js');
+    await storyDraftNextSteps(
       {
         draftContent: validDraft,
       },
@@ -181,8 +181,8 @@ describe('evaluateNextSteps', () => {
 
     mockCallJson.mockResolvedValue({ suggestions: invalidSuggestions });
 
-    const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
-    const result = await evaluateNextSteps({
+    const { storyDraftNextSteps } = await import('./storyDraftNextSteps.js');
+    const result = await storyDraftNextSteps({
       draftContent: validDraft,
     });
 
@@ -196,10 +196,10 @@ describe('evaluateNextSteps', () => {
     const error = new Error('AI call failed');
     mockCallJson.mockRejectedValue(error);
 
-    const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
+    const { storyDraftNextSteps } = await import('./storyDraftNextSteps.js');
 
     await expect(
-      evaluateNextSteps({
+      storyDraftNextSteps({
         draftContent: validDraft,
       }),
     ).rejects.toThrow('AI call failed');
@@ -212,8 +212,8 @@ describe('evaluateNextSteps', () => {
 
     mockCallJson.mockResolvedValue({ suggestions: mockSuggestions });
 
-    const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
-    const result = await evaluateNextSteps({
+    const { storyDraftNextSteps } = await import('./storyDraftNextSteps.js');
+    const result = await storyDraftNextSteps({
       draftContent: minLengthDraft,
     });
 
@@ -231,8 +231,8 @@ describe('evaluateNextSteps', () => {
 
     mockCallJson.mockResolvedValue({ suggestions: singleSuggestion });
 
-    const { evaluateNextSteps } = await import('./evaluateNextSteps.js');
-    const result = await evaluateNextSteps({
+    const { storyDraftNextSteps } = await import('./storyDraftNextSteps.js');
+    const result = await storyDraftNextSteps({
       draftContent: validDraft,
     });
 

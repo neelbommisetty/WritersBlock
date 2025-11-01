@@ -119,7 +119,7 @@ const defaultCapabilitySort = (a: ModelMetadata, b: ModelMetadata): number => {
 };
 
 const getCostRank = (tier?: CostTier): number =>
-  tier === undefined ? Number.POSITIVE_INFINITY : COST_RANK[tier] ?? Number.POSITIVE_INFINITY;
+  tier === undefined ? Number.POSITIVE_INFINITY : (COST_RANK[tier] ?? Number.POSITIVE_INFINITY);
 
 const normalizeRetryOptions = (retry?: number | RetryOptions): RetryOptions | undefined => {
   if (typeof retry === 'number') {
@@ -129,9 +129,7 @@ const normalizeRetryOptions = (retry?: number | RetryOptions): RetryOptions | un
   return retry ? { ...retry } : undefined;
 };
 
-const normalizeRouteConfig = (
-  config: ServiceRouteConfig,
-): NormalizedServiceRouteConfig => {
+const normalizeRouteConfig = (config: ServiceRouteConfig): NormalizedServiceRouteConfig => {
   const retry = normalizeRetryOptions(config.retry);
   const logging = config.logging ? { ...config.logging } : undefined;
 
@@ -484,7 +482,9 @@ export class ModelRouter {
     const matches = candidateMetas.filter(route.filter);
 
     if (matches.length === 0) {
-      throw new Error(`No models available for service "${serviceName}" that match the capability filter.`);
+      throw new Error(
+        `No models available for service "${serviceName}" that match the capability filter.`,
+      );
     }
 
     const sorter = route.sort ?? defaultCapabilitySort;
@@ -515,17 +515,14 @@ export const setModelRouterLogLevel = (level: LogLevel): void => {
 
 const defaultRouter = new ModelRouter();
 
-export const registerServiceRoute = (
-  serviceName: string,
-  config: ServiceRouteConfig,
-): void => {
+export const registerServiceRoute = (serviceName: string, config: ServiceRouteConfig): void => {
   defaultRouter.registerServiceRoute(serviceName, config);
 };
 
 export const getModelFor = (serviceName: string, overrideKey?: ModelKey): BaseModel =>
   defaultRouter.getModelFor(serviceName, overrideKey);
 
-registerServiceRoute('promptGen', {
+registerServiceRoute('storySparkGen', {
   strategy: ServiceRouteStrategy.RotatingFailover,
   models: [
     ModelKeyName.OpenAIGpt4oMini,
@@ -535,7 +532,17 @@ registerServiceRoute('promptGen', {
   retry: { retries: 2 },
 });
 
-registerServiceRoute('storySparkGen', {
+registerServiceRoute('storyDraftNextSteps', {
+  strategy: ServiceRouteStrategy.RotatingFailover,
+  models: [
+    ModelKeyName.OpenAIGpt4oMini,
+    ModelKeyName.AnthropicClaude37SonnetLatest,
+    ModelKeyName.GoogleGemini25Flash,
+  ],
+  retry: { retries: 2 },
+});
+
+registerServiceRoute('storyDraftAdherence', {
   strategy: ServiceRouteStrategy.RotatingFailover,
   models: [
     ModelKeyName.OpenAIGpt4oMini,

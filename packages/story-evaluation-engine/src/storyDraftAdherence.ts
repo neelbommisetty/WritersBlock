@@ -14,10 +14,11 @@ import {
   type EvaluationContext,
   type EvaluationMetadata,
 } from './evaluation/types.js';
+import { evaluateAdherenceQuality } from './quality/evaluators.js';
 
-const logger = createLogger('story-evaluation-engine:evaluateAdherence');
+const logger = createLogger('story-evaluation-engine:storyDraftAdherence');
 
-export interface EvaluateAdherenceInput {
+export interface StoryDraftAdherenceInput {
   readonly context: EvaluationContext;
   readonly draftContent: DraftContent;
 }
@@ -30,8 +31,8 @@ export interface EvaluateAdherenceInput {
  * @returns Adherence evaluation result with score, breakdown, and metadata
  * @throws Error if draft is too short or evaluation fails
  */
-export const evaluateAdherence = async (
-  input: EvaluateAdherenceInput,
+export const storyDraftAdherence = async (
+  input: StoryDraftAdherenceInput,
   options: EvaluateAdherenceOptions = {},
 ): Promise<AdherenceResult> => {
   const { context, draftContent } = input;
@@ -57,9 +58,9 @@ export const evaluateAdherence = async (
 
   const instruction = buildAdherencePrompt(context, draftContent);
 
-  // Use 'promptGen' route which is pre-configured with rotating failover
+  // Use 'storyDraftAdherence' route which is pre-configured with rotating failover
   // Can be overridden via options.providerOverride
-  const model = getModelFor('promptGen', options.providerOverride as ModelKey | undefined);
+  const model = getModelFor('storyDraftAdherence', options.providerOverride as ModelKey | undefined);
   logger.info('Resolved evaluation model', {
     modelName: model.name,
     providerOverride: options.providerOverride ?? null,
@@ -90,6 +91,32 @@ export const evaluateAdherence = async (
       worldSetting: context.worldSetting.id,
       durationMs,
     });
+
+    // Optional quality evaluation (enabled via EVAL_QUALITY_LOGGING env var)
+    if (process.env.EVAL_QUALITY_LOGGING === 'true') {
+      try {
+        const qualityScore = evaluateAdherenceQuality(
+          {
+            promptAdherenceScore: score,
+            breakdown,
+            metadata,
+            durationMs,
+          },
+          context,
+        );
+        logger.debug('Adherence quality evaluation', {
+          overallQuality: qualityScore.overall,
+          subScores: qualityScore.scores,
+          feedback: qualityScore.feedback,
+          modelName: model.name,
+        });
+      } catch (qualityError) {
+        // Don't fail the main evaluation if quality check fails
+        logger.warn('Quality evaluation failed', {
+          error: qualityError instanceof Error ? qualityError.message : String(qualityError),
+        });
+      }
+    }
 
     return {
       promptAdherenceScore: score,

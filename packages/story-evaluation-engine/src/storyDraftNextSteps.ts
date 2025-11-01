@@ -15,8 +15,9 @@ import {
   NextStepSuggestionSchema,
   type NextStepsResult,
 } from './evaluation/types.js';
+import { evaluateNextStepsQuality } from './quality/evaluators.js';
 
-const logger = createLogger('story-evaluation-engine:evaluateNextSteps');
+const logger = createLogger('story-evaluation-engine:storyDraftNextSteps');
 
 const NextStepsOutputSchema = z
   .object({
@@ -24,7 +25,7 @@ const NextStepsOutputSchema = z
   })
   .strict();
 
-export interface EvaluateNextStepsInput {
+export interface StoryDraftNextStepsInput {
   readonly draftContent: DraftContent;
   readonly context?: EvaluationContext;
   readonly adherenceResult?: AdherenceResult;
@@ -38,8 +39,8 @@ export interface EvaluateNextStepsInput {
  * @returns Next-step suggestions with tips and metadata
  * @throws Error if draft is too short or evaluation fails
  */
-export const evaluateNextSteps = async (
-  input: EvaluateNextStepsInput,
+export const storyDraftNextSteps = async (
+  input: StoryDraftNextStepsInput,
   options: EvaluateNextStepsOptions = {},
 ): Promise<NextStepsResult> => {
   const { draftContent, context, adherenceResult } = input;
@@ -64,9 +65,9 @@ export const evaluateNextSteps = async (
 
   const instruction = buildNextStepsPrompt(draftContent, context, adherenceResult);
 
-  // Use 'promptGen' route which is pre-configured with rotating failover
+  // Use 'storyDraftNextSteps' route which is pre-configured with rotating failover
   // Can be overridden via options.providerOverride
-  const model = getModelFor('promptGen', options.providerOverride as ModelKey | undefined);
+  const model = getModelFor('storyDraftNextSteps', options.providerOverride as ModelKey | undefined);
   logger.info('Resolved next steps model', {
     modelName: model.name,
     providerOverride: options.providerOverride ?? null,
@@ -110,6 +111,31 @@ export const evaluateNextSteps = async (
       suggestionCount: validatedSuggestions.length,
       durationMs,
     });
+
+    // Optional quality evaluation (enabled via EVAL_QUALITY_LOGGING env var)
+    if (process.env.EVAL_QUALITY_LOGGING === 'true') {
+      try {
+        const qualityScore = evaluateNextStepsQuality(
+          {
+            nextSteps: validatedSuggestions,
+            metadata,
+            durationMs,
+          },
+          draftContent.plainText.length,
+        );
+        logger.debug('Next steps quality evaluation', {
+          overallQuality: qualityScore.overall,
+          subScores: qualityScore.scores,
+          feedback: qualityScore.feedback,
+          modelName: model.name,
+        });
+      } catch (qualityError) {
+        // Don't fail the main evaluation if quality check fails
+        logger.warn('Quality evaluation failed', {
+          error: qualityError instanceof Error ? qualityError.message : String(qualityError),
+        });
+      }
+    }
 
     return {
       nextSteps: validatedSuggestions,

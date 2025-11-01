@@ -127,25 +127,48 @@ const model = getModelFor('storyGenerator');
 const response = await model.call({ prompt: 'Generate a JSON outline…', mode: 'json' });
 ```
 
-## Default `promptGen` route
+## Default service routes
 
-At module load, the router seeds a `promptGen` route with a rotating failover strategy that shifts
-which provider handles the first attempt while still falling back to the other model on errors.
-This keeps the load balanced between OpenAI GPT-4o Mini and Claude 3.5 Haiku without sacrificing
-resilience. Services that only need the
-workspace defaults can simply call:
+At module load, the router seeds three service routes with differentiated model selection based on task complexity and quality requirements:
+
+### `storySparkGen` (Economy/Standard tier)
+Cost-optimized route for story spark generation using a rotating failover strategy:
+- `OpenAIGpt4oMini` (Standard tier)
+- `AnthropicClaude35HaikuLatest` (Economy tier)
+- `GoogleGemini25FlashLite` (Economy tier)
+
+This balances cost and quality for structured content generation tasks.
+
+### `storyDraftAdherence` (Economy tier)
+Economy route for adherence evaluation, which performs adequately with smaller models:
+- `OpenAIGpt4oMini` (Standard tier)
+- `AnthropicClaude35HaikuLatest` (Economy tier)
+- `GoogleGemini25FlashLite` (Economy tier)
+
+Adherence evaluation involves straightforward pattern matching and scoring that economy models handle well.
+
+### `storyDraftNextSteps` (Standard tier)
+Standard route for next steps generation, requiring higher quality for strategic writing advice:
+- `OpenAIGpt4oMini` (Standard tier)
+- `AnthropicClaude37SonnetLatest` (Standard tier - upgraded from Haiku)
+- `GoogleGemini25Flash` (Standard tier - upgraded from Flash Lite)
+
+Next steps generation benefits from improved reasoning capabilities for providing actionable, contextual writing guidance.
+
+All routes use `RotatingFailover` strategy to balance load across providers while maintaining failover resilience.
 
 ```ts
 import { getModelFor } from '@writers-block/ai-providers';
 
-const model = getModelFor('promptGen');
+const sparkModel = getModelFor('storySparkGen');
+const adherenceModel = getModelFor('storyDraftAdherence');
+const nextStepsModel = getModelFor('storyDraftNextSteps');
 ```
 
 Import `{ ModelKeyName }` from `@writers-block/ai-providers` when you need to reference these
 canonical keys directly in your own routes.
 
 Override the behaviour by registering your own route during service start-up (call
-`registerServiceRoute('promptGen', …)` before the first lookup) or by passing an override model key
-into `getModelFor('promptGen', ModelKeyName.AnthropicClaude4SonnetLatest)` or
-`getModelFor('promptGen', ModelKeyName.OpenAIGpt5Pro)` when executing a request to opt into premium
-Claude Sonnet 4 or GPT-5 tiers.
+`registerServiceRoute('serviceName', …)` before the first lookup) or by passing an override model key
+into `getModelFor('serviceName', ModelKeyName.AnthropicClaude4SonnetLatest)` or
+`getModelFor('serviceName', ModelKeyName.OpenAIGpt5Pro)` when executing a request to opt into premium tiers.

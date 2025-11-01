@@ -1,7 +1,7 @@
 import type { EvaluationContext, DraftContent } from '@writers-block/story-evaluation-engine';
 import {
-  evaluateAdherence,
-  evaluateNextSteps,
+  storyDraftAdherence,
+  storyDraftNextSteps,
   type AdherenceResult,
 } from '@writers-block/story-evaluation-engine';
 
@@ -165,7 +165,7 @@ export const requestPromptAdherence = async ({
     const evaluationContext = mapPromptContextToEvaluationContext(promptContext);
     const draftContent = mapBrainDumpToDraftContent(brainDump);
 
-    const result = await evaluateAdherence(
+    const result = await storyDraftAdherence(
       {
         context: evaluationContext,
         draftContent,
@@ -215,7 +215,7 @@ export const requestNextSteps = async ({
     // Note: adherenceResult could be passed here if we want next steps to consider
     // the adherence evaluation, but currently the API calls them sequentially
     // and doesn't pass the adherence result. This could be enhanced in the future.
-    const result = await evaluateNextSteps(
+    const result = await storyDraftNextSteps(
       {
         draftContent,
         context: evaluationContext,
