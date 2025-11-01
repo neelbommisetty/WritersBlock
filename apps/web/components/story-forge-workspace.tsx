@@ -266,7 +266,14 @@ const StoryForgeWorkspaceBody = ({
     [spark],
   );
 
-  const characterCount = editorSnapshot?.characterCount ?? 0;
+  // Use session plainText for character count if available and editorSnapshot is null (on initial load)
+  const characterCount = useMemo(() => {
+    if (editorSnapshot?.characterCount !== undefined && editorSnapshot.characterCount !== null) {
+      return editorSnapshot.characterCount;
+    }
+    return session?.plainText?.length ?? 0;
+  }, [editorSnapshot?.characterCount, session?.plainText?.length]);
+
   const remainingCharacters = Math.max(0, MIN_DRAFT_LENGTH - characterCount);
   const evaluationButtonDisabled =
     isEvaluating || isUpdatingAdherence || !sessionId || characterCount < MIN_DRAFT_LENGTH;
