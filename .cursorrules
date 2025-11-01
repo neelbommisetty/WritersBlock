@@ -1,0 +1,112 @@
+# WritersBlock Cursor Rules
+
+These rules are derived from the AGENTS.md guidelines and apply to all code changes in this repository.
+
+## Project Structure
+
+- **Story Spark Generator**: Shared logic in `packages/story-spark-generator/`
+- **Core Libraries**: Low-level/shared libraries under `libs/` (e.g., `libs/ai-core/`)
+- **User-Facing Packages**: APIs, CLIs, UI packages under `packages/`
+- **API**: HTTP API in `apps/api/` using Hono
+- **Web App**: Frontend in `apps/web/` using Next.js 14 App Router
+- **Seed Data**: Story spark presets in `packages/story-spark-generator/src/presets/` (one JSON file per catalog)
+
+## Technology Stack
+
+- **Runtime**: Node.js 22+ with TypeScript (ESM modules only, no JavaScript-only modules)
+- **Package Manager**: pnpm with workspace scripts backed by Turborepo
+- **Build**: Turborepo pipelines with cached builds
+- **Testing**: Vitest for test suites
+- **Linting**: ESLint + Prettier with TypeScript presets
+
+## Code Organization
+
+### API (`apps/api/`)
+
+- Keep all source files in TypeScript, respect ESM configuration (`"type": "module"`)
+- Use named exports for helpers; reserve default export for the configured Hono app
+- Mount new HTTP routes on the shared `app` instance in `src/server.ts`
+- Return JSON payloads via `c.json(...)`
+- Validate request bodies with Zod schemas
+- Use `createLogger` from `@writers-block/logger` for structured logging
+- Gate mutation/generation endpoints with Clerk middleware; catalog endpoints remain public
+
+### Web App (`apps/web/`)
+
+- Treat `app/` files as server components by default
+- Only add `'use client'` when hooks, browser APIs, or interactive state are needed
+- Funnel API access through `lib/api/` helpers or `lib/server/` proxy utilities
+- Never hand-roll `fetch` calls from components
+- Colocate route-specific logic in `app/` folders
+- Put shared presentation logic in `components/`
+- Use `@/` path alias (not relative paths)
+- Use `cn` helper from `@/lib/utils` for Tailwind class composition
+- Use shadcn/ui primitives from `components/ui/` (don't create bespoke elements)
+- Pull design tokens from `theme.config.ts` or CSS variables
+
+## Data & Schema
+
+- Group story spark components by catalog in JSON files with consistent keys
+- Avoid hardcoding strings; consume through preset accessors from story spark generator
+- Story spark seed entries: plain `name` and `description` strings (no locale maps)
+- Document schema updates in README with usage notes
+- For Prisma schemas: generate migrations via CLI (`prisma migrate ...`), never hand-edit `prisma/migrations/`
+
+## Analytics (PostHog)
+
+- **Non-optional**: Every feature must emit success and failure events
+- Include `route`, `method`, `durationMs`, and relevant identifiers in all events
+- **API**: Use `capturePromptEvent` helper
+- **Web**: Use PostHog provider helpers from `components/posthog-provider.tsx` and `lib/analytics/`
+- Never wire analytics directly to third-party clients in feature code
+- Reusable UI primitives: expose props for forwarding metadata to tracking events
+- Document new event families/naming conventions for dashboards
+
+## Dependencies & References
+
+- Use `workspace:*` specifiers for internal packages (pnpm links local sources)
+- Surface shared ambient types through `/types` directory
+- Prefer well-supported packages for common utilities (casing, pluralization, etc.)
+- Update `package.json` scripts/dependencies only when necessary
+
+## Testing & Quality
+
+- **API**: Cover new behavior with Vitest tests in `src/__tests/`
+  - Exercise handlers through `app.request(...)` to test middleware/analytics
+  - Use `vi.mock` to isolate external modules (Clerk, PostHog, story spark generator)
+- **Web**: Run `pnpm --filter @writers-block/web lint` and `pnpm --filter @writers-block/web typecheck` after changes
+- Add test coverage before expanding features
+
+## Changesets & Commits
+
+- **Required**: Every commit modifying a package/library must include a changeset in `.changeset/`
+- Scope changesets to affected workspace (e.g., `@writers-block/story-spark-generator`, `@writers-block/api`, `@writers-block/web`, `libs/*`)
+- Record user-facing changes with changeset entries
+- Run `pnpm changeset` to create changesets
+
+## Development Workflow
+
+1. After installing dependencies: run `pnpm build` from root (primes Turbo caches)
+2. Before submitting: run lint, test, and typecheck for affected workspaces
+3. For API changes: `pnpm lint/test/typecheck --filter @writers-block/api`
+4. For web changes: `pnpm lint/typecheck --filter @writers-block/web`
+
+## TypeScript Standards
+
+- Use `readonly` for component props and object literals that shouldn't be mutated
+- Export typed props/interfaces
+- Avoid `any` types; use proper type definitions
+
+## Environment Variables
+
+- Resolve configuration exclusively from environment variables
+- Provide clear error messages when variables are missing
+- Update `README.md` when introducing new variables
+- Test missing-variable scenarios in test suites
+
+## Documentation
+
+- Update `README.md` when introducing new scripts, directories, or workflows
+- Include setup steps for API and UI
+- Document schema updates with usage notes
+
