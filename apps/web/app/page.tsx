@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { Route } from 'next';
 
 import { Button } from '@/components/ui/button';
 
@@ -16,10 +17,10 @@ export default function LandingPage() {
         </p>
         <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
           <Button asChild size="lg">
-            <Link href="/story-spark">Generate a story spark</Link>
+            <Link href={"/story-spark" as Route}>Generate a story spark</Link>
           </Button>
           <Button asChild variant="ghost" size="lg">
-            <Link href="/story-forge">Start writing</Link>
+            <Link href={"/story-forge" as Route}>Start writing</Link>
           </Button>
         </div>
       </section>

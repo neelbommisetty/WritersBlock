@@ -11,6 +11,7 @@ import {
   useTransition,
 } from 'react';
 import { useRouter } from 'next/navigation';
+import type { Route } from 'next';
 import type { CaptureOptions, Properties } from 'posthog-js';
 import { usePostHog } from 'posthog-js/react';
 import type { Content } from '@tiptap/react';
@@ -45,17 +46,17 @@ interface StoryForgeWorkspaceProps {
   readonly sessionId?: string;
 }
 
-const buildStoryForgePath = (historyId?: string, sessionId?: string): string => {
+const buildStoryForgePath = (historyId?: string, sessionId?: string): Route => {
   if (historyId && sessionId) {
-    return `/story-forge/spark/${encodeURIComponent(historyId)}/${encodeURIComponent(sessionId)}`;
+    return `/story-forge/spark/${encodeURIComponent(historyId)}/${encodeURIComponent(sessionId)}` as Route;
   }
   if (historyId) {
-    return `/story-forge/spark/${encodeURIComponent(historyId)}`;
+    return `/story-forge/spark/${encodeURIComponent(historyId)}` as Route;
   }
   if (sessionId) {
-    return `/story-forge/session/${encodeURIComponent(sessionId)}`;
+    return `/story-forge/session/${encodeURIComponent(sessionId)}` as Route;
   }
-  return '/story-forge';
+  return '/story-forge' as Route;
 };
 
 export const StoryForgeWorkspace = ({
