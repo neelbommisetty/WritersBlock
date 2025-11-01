@@ -178,6 +178,7 @@ const StoryForgeWorkspaceBody = ({
     state: autosaveState,
     scheduleAutosave,
     retrySave,
+    forceSave,
   } = useAutosave({
     sessionId,
     historyId,
@@ -372,6 +373,12 @@ const StoryForgeWorkspaceBody = ({
     });
 
     try {
+      // Force save current editor content before evaluating to ensure
+      // the evaluation uses the latest draft, not just what's been persisted
+      if (editorSnapshot) {
+        await forceSave(editorSnapshot);
+      }
+
       const result = await evaluateSession(sessionId, {
         includePromptAdherence,
       });
@@ -420,7 +427,7 @@ const StoryForgeWorkspaceBody = ({
     } finally {
       setIsEvaluating(false);
     }
-  }, [characterCount, includePromptAdherence, remainingCharacters, sessionId, track]);
+  }, [characterCount, includePromptAdherence, remainingCharacters, sessionId, track, editorSnapshot, forceSave]);
 
   const handleSuggestionClick = useCallback(
     (suggestion: NextStepSuggestion) => {
