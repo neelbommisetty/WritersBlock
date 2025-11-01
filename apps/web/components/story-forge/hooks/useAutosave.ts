@@ -79,6 +79,18 @@ export const useAutosave = ({
         return;
       }
 
+      // Never save a session when there is no text content
+      if (snapshot.characterCount === 0 || snapshot.text.trim().length === 0) {
+        saveInProgressRef.current = false;
+        currentSaveSnapshotRef.current = null;
+        // Clear pending save if it's empty
+        if (pendingSaveRef.current?.characterCount === 0) {
+          pendingSaveRef.current = null;
+        }
+        setIsSaving(false);
+        return;
+      }
+
       // Mark that a save is in progress and store the snapshot being saved
       saveInProgressRef.current = true;
       currentSaveSnapshotRef.current = snapshot;
@@ -225,6 +237,11 @@ export const useAutosave = ({
 
   const scheduleAutosave = useCallback(
     (snapshot: StoryForgeEditorSnapshot) => {
+      // Never schedule autosave for empty content
+      if (snapshot.characterCount === 0 || snapshot.text.trim().length === 0) {
+        return;
+      }
+
       // Mark initial content as processed once we see content in the editor
       if (initialContent && !initialContentProcessedRef.current && snapshot.characterCount > 0) {
         initialContentProcessedRef.current = true;
@@ -232,15 +249,6 @@ export const useAutosave = ({
 
       // Check if title has changed
       const titleChanged = title !== lastSavedTitleRef.current;
-
-      // Prevent saving empty content if we have initial content that hasn't been loaded yet
-      // This prevents the editor's initial empty state from overwriting existing session content
-      // BUT allow saving if title has changed (title-only updates should go through)
-      if (initialContent && !initialContentProcessedRef.current && snapshot.characterCount === 0 && !titleChanged) {
-        // Don't schedule autosave for empty content when initial content is still being loaded
-        // unless title has changed
-        return;
-      }
 
       // Check if content has actually changed since last save
       const contentChanged = hasContentChanged(snapshot, lastSavedSnapshotRef.current);
@@ -260,22 +268,13 @@ export const useAutosave = ({
       autosaveTimeoutRef.current = setTimeout(() => {
         const pending = pendingSaveRef.current;
         if (pending && sessionId && !saveInProgressRef.current) {
-          // Double-check content has changed before saving
-          // Also check that we're not saving empty content over existing content
-          const isEmpty = pending.characterCount === 0;
-          const hasSavedContent =
-            lastSavedSnapshotRef.current?.characterCount !== undefined &&
-            lastSavedSnapshotRef.current.characterCount > 0;
+          // Never save empty content
+          if (pending.characterCount === 0 || pending.text.trim().length === 0) {
+            return;
+          }
 
           // Check if title changed
           const pendingTitleChanged = title !== lastSavedTitleRef.current;
-
-          // Don't save empty content if we previously had content (unless user explicitly cleared it)
-          // This prevents accidental overwrites during initialization
-          // BUT allow saving if title has changed (title-only updates should go through)
-          if (isEmpty && hasSavedContent && initialContent && !initialContentProcessedRef.current && !pendingTitleChanged) {
-            return;
-          }
 
           const pendingContentChanged = hasContentChanged(pending, lastSavedSnapshotRef.current);
 
@@ -310,6 +309,11 @@ export const useAutosave = ({
   const forceSave = useCallback(
     async (snapshot: StoryForgeEditorSnapshot): Promise<void> => {
       if (!sessionId) {
+        return;
+      }
+
+      // Never save a session when there is no text content
+      if (snapshot.characterCount === 0 || snapshot.text.trim().length === 0) {
         return;
       }
 

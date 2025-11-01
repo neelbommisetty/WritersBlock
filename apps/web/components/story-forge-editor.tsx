@@ -256,12 +256,13 @@ export const StoryForgeEditor = ({
       aria-disabled={disabled}
       className={cn(
         'flex w-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm',
+        'flex-1 min-h-0',
         disabled && 'opacity-80 saturate-75',
         className,
       )}
       role="group"
     >
-      <div className="flex flex-wrap items-center gap-1 border-b border-border bg-muted/20 px-3 py-2">
+      <div className="flex-shrink-0 flex flex-wrap items-center gap-1 border-b border-border bg-muted/20 px-3 py-2">
         {toolbarConfig.map(({ command, icon: Icon, isActive, isEnabled, label }) => {
           const active = Boolean(editor && isActive?.(editor));
           const unavailable = disabled || !editor || (isEnabled ? !isEnabled(editor) : false);
@@ -328,10 +329,10 @@ export const StoryForgeEditor = ({
           </Button>
         </span>
       </div>
-      <div className="relative">
+      <div className="story-forge-editor-scroll relative flex-1 min-h-0 overflow-y-auto">
         <EditorContent className="story-forge-editor px-4 py-5" editor={editor} />
       </div>
-      <footer className="flex flex-col gap-1 border-t border-border bg-muted/10 px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+      <footer className="flex-shrink-0 flex flex-col gap-1 border-t border-border bg-muted/10 px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
         <span>{statusMessage ?? 'Drafting in Story Forge mode'}</span>
         <div className="flex items-center gap-2">
           {footerSlot}

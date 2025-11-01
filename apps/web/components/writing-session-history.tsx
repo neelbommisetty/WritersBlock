@@ -12,6 +12,7 @@ import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { LoadingScene } from './loading-scene';
+import { Skeleton } from './ui/skeleton';
 import { cn } from '@/lib/utils';
 
 interface WritingSession {
@@ -146,7 +147,42 @@ export const WritingSessionHistory = () => {
   }, []);
 
   if (isLoading && sessions.length === 0) {
-    return <LoadingScene label="Loading writing sessions…" />;
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <Skeleton className="h-9 w-48 mb-2" />
+            <Skeleton className="h-4 w-64" />
+          </div>
+          <Skeleton className="h-9 w-24" />
+        </div>
+        <div className="space-y-4">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Card key={i}>
+              <CardHeader>
+                <CardTitle>
+                  <Skeleton className="h-6 w-48" />
+                </CardTitle>
+                <CardDescription>
+                  <Skeleton className="h-4 w-32 mt-2" />
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-5/6" />
+                  <Skeleton className="h-4 w-4/6" />
+                </div>
+                <div className="mt-4 flex gap-2">
+                  <Skeleton className="h-5 w-16" />
+                  <Skeleton className="h-5 w-20" />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
   }
 
   if (error && sessions.length === 0) {
@@ -212,7 +248,26 @@ export const WritingSessionHistory = () => {
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {sessions.map((session) => (
+          {isLoading && sessions.length > 0 ? (
+            <>
+              {sessions.map((session) => (
+                <Card key={session.id} className="opacity-60">
+                  <CardHeader>
+                    <Skeleton className="h-6 w-3/4 mb-2" />
+                    <Skeleton className="h-4 w-1/2" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2">
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-5/6" />
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </>
+          ) : (
+            <>
+              {sessions.map((session) => (
             <Card
               key={session.id}
               className="cursor-pointer transition-colors hover:bg-accent/50"
@@ -254,8 +309,10 @@ export const WritingSessionHistory = () => {
                   )}
                 </div>
               </CardContent>
-            </Card>
-          ))}
+              </Card>
+              ))}
+            </>
+          )}
         </div>
       )}
     </div>

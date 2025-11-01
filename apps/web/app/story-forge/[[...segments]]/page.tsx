@@ -32,7 +32,7 @@ export default async function StoryForgePage({ params }: StoryForgePageProps) {
   }
 
   return (
-    <div className="pb-12">
+    <div className="pb-4 sm:pb-8 lg:pb-12">
       <StoryForgeWorkspace historyId={historyId} sessionId={sessionId} />
     </div>
   );
