@@ -8,7 +8,10 @@
 - ✅ Phase 1 API foundation: `GET /sessions/:sessionId` endpoint implemented for session loading with PostHog analytics.
 - ✅ Phase 1 Session Management: Session ID generation, URL persistence, session creation/loading, and editor content hydration implemented.
 - ✅ Phase 1 Autosave: Debounced autosave (5s) with retry logic, status messages ("Saved at" indicator), error handling, and PostHog tracking implemented. Code simplified by extracting `useAutosave` hook and utilities to `components/story-forge/hooks/useAutosave.ts` and `components/story-forge/utils.ts`.
-- ⏳ Outstanding for Phase 1: Wire evaluation flows (Evaluate button, adherence toggle, results rendering) and emit evaluation analytics events.
+- ✅ Phase 1 API Evaluation Endpoint: `POST /sessions/:sessionId/evaluations` implemented with full request/response flow, error handling, and PostHog analytics (`brainDump.evaluate.success`, `brainDump.evaluate.failure`).
+- ⏳ Outstanding for Phase 1: Wire evaluation flows in UI (Evaluate button, adherence toggle, results rendering) and emit evaluation analytics events.
+- ✅ **Package Complete**: `@writers-block/story-evaluation-engine` package implemented with AI-powered adherence scoring and next-step suggestions. API service updated to use package.
+- ✅ **Testing Complete**: Comprehensive test suite (37 tests) covering all core functionality, edge cases, and integration scenarios. All tests passing.
 
 ## Phase 1 – Session Foundations & Evaluation MVP
 
@@ -18,7 +21,8 @@
 - ✅ Add `GET /sessions/:sessionId` endpoint for loading existing sessions with storySparkHistory and currentEvaluation data, including PostHog analytics (`session.load_succeeded`, `session.load_invalid`, `session.load_not_found`, `session.load_failure`).
 - ✅ Add `PATCH /sessions/:id` for autosave writes, persisting the adherence toggle and emitting PostHog events (`route`, `method`, `durationMs`, `sessionId`, `promptId`, `adherenceMode`). (Implementation complete)
 - ✅ Create `writingSessionEvaluations` to hold the latest evaluation payloads (overall score, pillar breakdown, rationale, response metadata). (Schema exists)
-- ✅ Proxy evaluation requests from the UI to the new story-evaluation service endpoints, storing the latest result reference on the session. (`POST /sessions/:sessionId/evaluations` implemented)
+- ✅ **API service updated**: `apps/api/src/storyEvaluation/service.ts` now uses `@writers-block/story-evaluation-engine` package. API-specific concerns (session/user context, persistence) remain in API service; core evaluation logic delegated to package.
+- ✅ Proxy evaluation requests from the UI to the story-evaluation engine via API service, storing the latest result reference on the session. (`POST /sessions/:sessionId/evaluations` implemented with full error handling and analytics)
 
 ### Web
 
@@ -30,11 +34,21 @@
 - ⏳ Render the latest evaluation inline: score badge with quick rationale or `null` state copy when adherence is skipped, plus suggestion chips for next steps.
 - ⏳ Capture analytics for evaluation start/completion, adherence toggle changes, and suggestion interactions.
 
-### Story-Evaluation Service
+### Story-Evaluation Engine Package
 
-- Stand up the service contract with two endpoints: `POST /ai/evaluate-adherence` (three-pillar rubric, weights 0.4/0.35/0.25, statuses `worksWell|partially|missing`) and `POST /ai/brainstorm-next-steps`.
-- Implement superficial adherence scoring that maps statuses to {1, 0.6, 0.2}, rolls them into a 0–10 score, returns per-pillar rationales, and emits +1 tips for non-`worksWell` pillars or positive reinforcement when all pillars pass.
-- Deliver next-step suggestions drawn from the agreed buckets (`refine the draft`, `build characters`, `world building`, `build on plot`, `define stakes & conflict`, `outline the story`, `write the story`), adapting output when adherence is disabled or no prompt is linked.
+- ✅ **Package created**: New `@writers-block/story-evaluation-engine` package following `story-spark-generator` architecture pattern.
+- ✅ **Core types and schemas**: EvaluationContext, DraftContent, AdherenceBreakdown, NextStepSuggestion with Zod validation.
+- ✅ **Prompt construction**: `buildAdherencePrompt` and `buildNextStepsPrompt` functions for constructing AI evaluation prompts.
+- ✅ **Scoring logic**: `calculateAdherenceScore` function with weighted three-pillar calculation (genre 0.4, plotPoint 0.35, worldSetting 0.25).
+- ✅ **AI-powered adherence evaluation**: `evaluateAdherence` function implemented with AI integration, status mapping (`worksWell|partially|missing` → {1, 0.6, 0.2}), and weighted 0–10 score calculation.
+- ✅ **AI-powered next-step suggestions**: `evaluateNextSteps` function implemented with contextual suggestion generation from predefined buckets, adapting when context is missing.
+- ✅ **Validation**: Minimum draft length validation (50 characters) with clear error messages.
+- ✅ **Integration**: Package uses `@writers-block/ai-core` and `@writers-block/ai-providers`, tracks metadata (duration, model, tokens).
+- ✅ **Testing**: Comprehensive test suite implemented (37 tests total):
+  - Unit tests for scoring logic (`calculateAdherenceScore.test.ts` - 5 tests)
+  - Unit tests for prompt building (`buildAdherencePrompt.test.ts` - 6 tests, `buildNextStepsPrompt.test.ts` - 9 tests)
+  - Integration tests with mocked AI responses (`evaluateAdherence.test.ts` - 7 tests, `evaluateNextSteps.test.ts` - 10 tests)
+  - Edge cases covered: short content, empty content, missing context, invalid bucket values, error propagation
 
 ## Phase 2 – Manual Versioning & History UX
 

@@ -27,6 +27,7 @@
     "@prisma/client": "^6.17.1",
     "@writers-block/ai-providers": "workspace:*",
     "@writers-block/logger": "workspace:*",
+    "@writers-block/story-evaluation-engine": "workspace:*",
     "@writers-block/story-spark-generator": "workspace:*",
     "dotenv": "^16.4.5",
     "hono": "^4.10.3",
