@@ -49,4 +49,3 @@ export async function GET(
     return proxyFailure(error);
   }
 }
-

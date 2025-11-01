@@ -80,9 +80,10 @@ These rules are derived from the AGENTS.md guidelines and apply to all code chan
 ## Changesets & Commits
 
 - **Required**: Every commit modifying a package/library must include a changeset in `.changeset/`
+- **Include changesets in the same commit as the code changes**—do not create separate commits for changesets
 - Scope changesets to affected workspace (e.g., `@writers-block/story-spark-generator`, `@writers-block/api`, `@writers-block/web`, `libs/*`)
 - Record user-facing changes with changeset entries
-- Run `pnpm changeset` to create changesets
+- Run `pnpm changeset` to create changesets before committing code changes
 
 ## Development Workflow
 
