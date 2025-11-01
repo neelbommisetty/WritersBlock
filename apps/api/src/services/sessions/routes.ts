@@ -11,6 +11,7 @@ import {
   saveWritingSession,
   fetchSessionForUser,
   fetchLastSessionForStory,
+  listWritingSessions,
 } from '../../sessions/service.js';
 import {
   mapEvaluationToResponse,
@@ -29,6 +30,81 @@ import { ensureAuthenticated, respondForbidden } from '../auth.js';
 import { buildStorySparkContext, formatErrorResponse, resolveDistinctId } from '../utils.js';
 
 const logger = createLogger('api:sessions');
+
+export const listSessions = async (c: Context) => {
+  const authCheck = ensureAuthenticated(c);
+  if ('response' in authCheck) {
+    return authCheck.response;
+  }
+
+  const distinctId = resolveDistinctId(c);
+  const start = Date.now();
+  const route = '/sessions';
+  const method = 'GET';
+
+  logger.info('GET /sessions - Request received', { distinctId });
+
+  const url = new URL(c.req.url, 'http://localhost');
+  const limitParam = url.searchParams.get('limit');
+  const offsetParam = url.searchParams.get('offset');
+
+  const limit = limitParam ? Math.max(1, Math.min(100, Number.parseInt(limitParam, 10) || 50)) : 50;
+  const offset = offsetParam ? Math.max(0, Number.parseInt(offsetParam, 10) || 0) : 0;
+
+  try {
+    const sessions = await listWritingSessions({
+      userId: authCheck.userId,
+      limit,
+      offset,
+    });
+
+    const response = {
+      sessions: sessions.map(mapSessionToResponse),
+      total: sessions.length,
+    };
+
+    capturePromptEvent({
+      event: 'session.list_succeeded',
+      distinctId,
+      properties: {
+        route,
+        method,
+        count: sessions.length,
+        limit,
+        offset,
+        durationMs: Date.now() - start,
+      },
+    });
+
+    logger.info('GET /sessions - Request succeeded', {
+      count: sessions.length,
+      limit,
+      offset,
+      durationMs: Date.now() - start,
+    });
+
+    return c.json(response, 200);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error listing sessions.';
+
+    capturePromptEvent({
+      event: 'session.list_failure',
+      distinctId,
+      properties: {
+        route,
+        method,
+        errorCode: 'LIST_FAILED',
+        durationMs: Date.now() - start,
+      },
+    });
+
+    logger.error('Failed to list writing sessions', {
+      error: message,
+    });
+
+    return c.json(formatErrorResponse('LIST_FAILED', 'Failed to list writing sessions.'), 500);
+  }
+};
 
 export const getSession = async (c: Context) => {
   const authCheck = ensureAuthenticated(c);
@@ -338,6 +414,7 @@ export const updateSession = async (c: Context) => {
       sessionId,
       userId: authCheck.userId,
       storySparkHistoryId,
+      title: body.title,
       status: body.status,
       includePromptAdherence: body.includePromptAdherence,
       content:
@@ -482,7 +559,7 @@ export const createSessionEvaluation = async (c: Context) => {
     return c.json(formatErrorResponse('SESSION_NOT_FOUND', 'Writing session not found.'), 404);
   }
 
-  const includePromptAdherence =
+  let includePromptAdherence =
     validation.data.includePromptAdherence ?? session.includePromptAdherence;
 
   let promptContext: PromptContext | undefined;
@@ -494,6 +571,11 @@ export const createSessionEvaluation = async (c: Context) => {
     if (storySparkHistory) {
       promptContext = buildStorySparkContext(storySparkHistory);
     }
+  }
+
+  // If includePromptAdherence is true but no promptContext exists, disable it
+  if (includePromptAdherence && !promptContext) {
+    includePromptAdherence = false;
   }
 
   const brainDump = {

@@ -27,6 +27,7 @@ export interface SaveWritingSessionInput {
   sessionId: string;
   userId: string;
   storySparkHistoryId?: string | null;
+  title?: string | null;
   status?: WritingSessionStatus;
   includePromptAdherence?: boolean;
   content?: Prisma.InputJsonValue | null;
@@ -73,10 +74,37 @@ export const fetchLastSessionForStory = async ({
   return session ?? undefined;
 };
 
+export interface ListWritingSessionsOptions {
+  readonly userId: string;
+  readonly limit?: number;
+  readonly offset?: number;
+}
+
+export const listWritingSessions = async ({
+  userId,
+  limit = 50,
+  offset = 0,
+}: ListWritingSessionsOptions): Promise<WritingSessionWithCurrentEvaluation[]> => {
+  const sessions = await prisma.writingSession.findMany({
+    where: {
+      clerkUserId: userId,
+    },
+    include: sessionInclude,
+    orderBy: {
+      updatedAt: 'desc',
+    },
+    take: limit,
+    skip: offset,
+  });
+
+  return sessions;
+};
+
 export const saveWritingSession = async ({
   sessionId,
   userId,
   storySparkHistoryId,
+  title,
   status,
   includePromptAdherence,
   content,
@@ -92,6 +120,7 @@ export const saveWritingSession = async ({
     includePromptAdherence: includePromptAdherence ?? true,
     status: status ?? 'IN_PROGRESS',
     ...(storySparkHistoryId !== undefined ? { storySparkHistoryId } : {}),
+    ...(title !== undefined ? { title } : {}),
     ...(content !== undefined ? { content: toNullableJsonInput(content) } : {}),
     ...(plainText !== undefined ? { contentText: plainText } : {}),
   };
@@ -122,6 +151,10 @@ export const saveWritingSession = async ({
 
   if (includePromptAdherence !== undefined) {
     updateData.includePromptAdherence = includePromptAdherence;
+  }
+
+  if (title !== undefined) {
+    updateData.title = title;
   }
 
   if (content !== undefined) {
