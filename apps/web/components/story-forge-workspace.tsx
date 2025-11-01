@@ -1,117 +1,104 @@
 'use client';
 
-import { Suspense, use, useCallback, useMemo, useRef, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, use, useCallback, useMemo, useRef, useState, useTransition } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import type { CaptureOptions, Properties } from 'posthog-js';
 import { usePostHog } from 'posthog-js/react';
-
-import type { StorySparkHistoryEntry } from '@writers-block/api/src/storySparkHistory/types';
+import type { Content } from '@tiptap/react';
 
 import { LoadingScene } from './loading-scene';
 import { StoryForgeEditor, type StoryForgeEditorSnapshot } from './story-forge-editor';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
+import {
+  generateSessionId,
+  fetchSparkForHistory,
+  fetchSession,
+  resolvePlotPointLabel,
+  resolveWorldLabel,
+  type SparkLoadResult,
+  type SessionLoadResult,
+} from './story-forge/utils';
+import { useAutosave } from './story-forge/hooks/useAutosave';
 
 interface StoryForgeWorkspaceProps {
   readonly historyId?: string;
+  readonly sessionId?: string;
 }
 
-type SparkLoadResult = {
-  readonly entry: StorySparkHistoryEntry | null;
-  readonly error: string | null;
-};
+export const StoryForgeWorkspace = ({
+  historyId,
+  sessionId: initialSessionId,
+}: StoryForgeWorkspaceProps) => {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(initialSessionId ?? null);
 
-const fetchSparkForHistory = async (historyId?: string): Promise<SparkLoadResult> => {
-  if (!historyId) {
-    console.info('[story-forge] No historyId provided; skipping spark fetch');
-    return { entry: null, error: null };
-  }
+  // Generate sessionId if none exists and persist in URL
+  useEffect(() => {
+    if (!currentSessionId) {
+      const newSessionId = generateSessionId();
+      setCurrentSessionId(newSessionId);
 
-  if (typeof window === 'undefined') {
-    return { entry: null, error: null };
-  }
+      const params = new URLSearchParams(searchParams?.toString() ?? '');
+      params.set('sessionId', newSessionId);
+      if (historyId) {
+        params.set('historyId', historyId);
+      }
 
-  const storageKey = `writersblock:story-forge:spark:${historyId}`;
-
-  try {
-    const cached = window.sessionStorage.getItem(storageKey);
-    if (cached) {
-      console.info('[story-forge] Hydrating spark from session storage', { historyId });
-      return { entry: JSON.parse(cached) as StorySparkHistoryEntry, error: null };
+      router.replace(`/story-forge?${params.toString()}`, { scroll: false });
     }
-  } catch (storageError) {
-    console.warn('[story-forge] Failed to parse cached spark', storageError);
-  }
+  }, [currentSessionId, historyId, router, searchParams]);
 
-  console.info('[story-forge] Fetching spark via API', { historyId });
-
-  const response = await fetch(`/api/story-sparks/history/${encodeURIComponent(historyId)}`, {
-    credentials: 'include',
-    cache: 'no-store',
-  });
-
-  let payload: unknown = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
-  }
-
-  if (!response.ok) {
-    const message =
-      typeof payload === 'object' && payload !== null && 'error' in payload
-        ? String((payload as { error?: { message?: string } }).error?.message ?? 'Unable to load story spark.')
-        : `Unable to load story spark (${response.status})`;
-
-    if (response.status === 404) {
-      return { entry: null, error: message };
-    }
-
-    console.error('[story-forge] Spark fetch failed', {
-      historyId,
-      status: response.status,
-      message,
-    });
-    throw new Error(message);
-  }
-
-  const entry =
-    payload && typeof payload === 'object' && 'storySpark' in payload
-      ? ((payload as { storySpark: StorySparkHistoryEntry }).storySpark ?? null)
-      : null;
-
-  if (entry) {
-    try {
-      window.sessionStorage.setItem(storageKey, JSON.stringify(entry));
-    } catch (storageError) {
-      console.warn('[story-forge] Failed to cache spark in session storage', storageError);
-    }
-  }
-
-  return { entry, error: null };
-};
-
-export const StoryForgeWorkspace = ({ historyId }: StoryForgeWorkspaceProps) => {
-  const resource = useMemo(() => fetchSparkForHistory(historyId), [historyId]);
+  const sparkResource = useMemo(() => fetchSparkForHistory(historyId), [historyId]);
+  const sessionResource = useMemo(
+    () =>
+      currentSessionId
+        ? fetchSession(currentSessionId)
+        : Promise.resolve({ session: null, error: null }),
+    [currentSessionId],
+  );
 
   return (
     <Suspense fallback={<LoadingScene label="Setting the forge..." />}>
-      <StoryForgeWorkspaceBody historyId={historyId} resource={resource} />
+      <StoryForgeWorkspaceBody
+        historyId={historyId}
+        sessionId={currentSessionId}
+        sparkResource={sparkResource}
+        sessionResource={sessionResource}
+      />
     </Suspense>
   );
 };
 
-interface StoryForgeWorkspaceBodyProps extends StoryForgeWorkspaceProps {
-  readonly resource: Promise<SparkLoadResult>;
+interface StoryForgeWorkspaceBodyProps {
+  readonly historyId?: string;
+  readonly sessionId: string | null;
+  readonly sparkResource: Promise<SparkLoadResult>;
+  readonly sessionResource: Promise<SessionLoadResult>;
 }
 
-const StoryForgeWorkspaceBody = ({ historyId, resource }: StoryForgeWorkspaceBodyProps) => {
+const StoryForgeWorkspaceBody = ({
+  historyId,
+  sessionId,
+  sparkResource,
+  sessionResource,
+}: StoryForgeWorkspaceBodyProps) => {
   const router = useRouter();
   const posthog = usePostHog();
   const editorStartedRef = useRef(false);
-  const { entry: spark, error } = use(resource);
+  const { entry: spark, error: sparkError } = use(sparkResource);
+  const { session, error: sessionError } = use(sessionResource);
   const [editorSnapshot, setEditorSnapshot] = useState<StoryForgeEditorSnapshot | null>(null);
+  const [initialContent, setInitialContent] = useState<Content | undefined>(undefined);
   const [isRouting, startRoutingTransition] = useTransition();
+
+  // Hydrate editor with session content on load
+  useEffect(() => {
+    if (session?.content && typeof session.content === 'object') {
+      setInitialContent(session.content as Content);
+    }
+  }, [session]);
 
   const track = useCallback(
     (eventName: string, properties?: Properties, options?: CaptureOptions) => {
@@ -123,24 +110,53 @@ const StoryForgeWorkspaceBody = ({ historyId, resource }: StoryForgeWorkspaceBod
     [posthog],
   );
 
+  const { state: autosaveState, scheduleAutosave, retrySave } = useAutosave({
+    sessionId,
+    historyId,
+    initialSavedAt: session?.updatedAt ? new Date(session.updatedAt) : null,
+    onTrack: track,
+  });
+
   const handleEditorUpdate = useCallback(
     (snapshot: StoryForgeEditorSnapshot) => {
       setEditorSnapshot(snapshot);
-      if (!spark) {
-        return;
-      }
+
       if (!editorStartedRef.current && snapshot.characterCount > 0) {
         editorStartedRef.current = true;
-        track('story_forge.editor.started', {
-          history_id: spark.id,
-          character_count: snapshot.characterCount,
-        });
+        if (spark) {
+          track('story_forge.editor.started', {
+            history_id: spark.id,
+            character_count: snapshot.characterCount,
+          });
+        }
+      }
+
+      // Schedule autosave
+      if (sessionId) {
+        scheduleAutosave(snapshot);
       }
     },
-    [spark, track],
+    [spark, track, sessionId, scheduleAutosave],
   );
 
   const statusMessage = useMemo(() => {
+    if (autosaveState.isSaving) {
+      return 'Saving...';
+    }
+    if (autosaveState.saveError) {
+      return 'Failed to save. Click to retry.';
+    }
+    if (autosaveState.savedAt) {
+      const timeAgo = Math.floor((Date.now() - autosaveState.savedAt.getTime()) / 1000);
+      if (timeAgo < 60) {
+        return `Saved ${timeAgo} second${timeAgo !== 1 ? 's' : ''} ago`;
+      }
+      const minutesAgo = Math.floor(timeAgo / 60);
+      if (minutesAgo < 60) {
+        return `Saved ${minutesAgo} minute${minutesAgo !== 1 ? 's' : ''} ago`;
+      }
+      return `Saved at ${autosaveState.savedAt.toLocaleTimeString()}`;
+    }
     if (editorSnapshot && editorSnapshot.characterCount > 0) {
       return `Draft length: ${editorSnapshot.characterCount.toLocaleString()} characters`;
     }
@@ -148,10 +164,14 @@ const StoryForgeWorkspaceBody = ({ historyId, resource }: StoryForgeWorkspaceBod
       return `Brain dump inspired by "${spark.storySpark.title ?? 'your spark'}"`;
     }
     return 'Brain dump whatever arrives first';
-  }, [editorSnapshot, spark]);
+  }, [editorSnapshot, spark, autosaveState]);
 
   const placeholder = useMemo(() => {
-    if (spark && typeof spark.storySpark.hint === 'string' && spark.storySpark.hint.trim().length > 0) {
+    if (
+      spark &&
+      typeof spark.storySpark.hint === 'string' &&
+      spark.storySpark.hint.trim().length > 0
+    ) {
       return spark.storySpark.hint;
     }
 
@@ -182,7 +202,6 @@ const StoryForgeWorkspaceBody = ({ historyId, resource }: StoryForgeWorkspaceBod
             <CardTitle className="text-base">Spark context</CardTitle>
             <CardDescription>{sparkContextDescription}</CardDescription>
           </div>
-          {/* Removed badges */}
         </CardHeader>
         <CardContent className="space-y-5">
           {spark ? (
@@ -192,7 +211,9 @@ const StoryForgeWorkspaceBody = ({ historyId, resource }: StoryForgeWorkspaceBod
                   {spark.storySpark.title ?? 'Untitled spark'}
                 </p>
                 <p className="rounded-lg border border-border/60 bg-muted/40 p-4 text-sm leading-relaxed text-foreground/90">
-                  {spark.storySpark.body ?? spark.storySpark.title ?? 'Take this spark anywhere you like.'}
+                  {spark.storySpark.body ??
+                    spark.storySpark.title ??
+                    'Take this spark anywhere you like.'}
                 </p>
                 {spark.storySpark.hint ? (
                   <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-4 text-sm text-foreground/80">
@@ -206,13 +227,26 @@ const StoryForgeWorkspaceBody = ({ historyId, resource }: StoryForgeWorkspaceBod
             </>
           ) : (
             <div className="space-y-3 text-sm text-foreground/70">
-              <p>No spark selected yet. Draft how you feel right now or open the generator when you need one.</p>
-              {error ? (
+              <p>
+                No spark selected yet. Draft how you feel right now or open the generator when you
+                need one.
+              </p>
+              {sparkError ? (
                 <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                  {error}
+                  {sparkError}
                 </p>
               ) : null}
-              <Button type="button" variant="outline" disabled={isRouting} onClick={handleBrowseSparks}>
+              {sessionError ? (
+                <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  {sessionError}
+                </p>
+              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isRouting}
+                onClick={handleBrowseSparks}
+              >
                 Browse story sparks
               </Button>
             </div>
@@ -251,15 +285,29 @@ const StoryForgeWorkspaceBody = ({ historyId, resource }: StoryForgeWorkspaceBod
           ) : null}
         </Card>
         <StoryForgeEditor
+          initialContent={initialContent}
           onUpdate={handleEditorUpdate}
           placeholder={placeholder}
           statusMessage={statusMessage}
           footerSlot={
-            spark ? (
-              <span className="text-xs text-muted-foreground">
-                Spark created {new Date(spark.createdAt).toLocaleString()}
-              </span>
-            ) : null
+            <div className="flex items-center gap-2">
+              {autosaveState.saveError ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-auto px-2 py-1 text-xs"
+                  onClick={retrySave}
+                >
+                  Retry save
+                </Button>
+              ) : null}
+              {spark ? (
+                <span className="text-xs text-muted-foreground">
+                  Spark created {new Date(spark.createdAt).toLocaleString()}
+                </span>
+              ) : null}
+            </div>
           }
         />
       </div>
@@ -272,12 +320,6 @@ interface ContextDetailProps {
   readonly value: string;
   readonly description?: string | null;
 }
-
-const resolvePlotPointLabel = (plotPoint: StorySparkHistoryEntry['plotPoint']) =>
-  plotPoint.name ?? plotPoint.id;
-
-const resolveWorldLabel = (world: StorySparkHistoryEntry['worldSetting']) =>
-  world.name ?? world.id ?? 'Unknown setting';
 
 function ContextDetail({ description, label, value }: ContextDetailProps) {
   return (
