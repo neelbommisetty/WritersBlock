@@ -121,7 +121,8 @@ export const fetchSession = async (sessionId: string): Promise<SessionLoadResult
     const message =
       typeof payload === 'object' && payload !== null && 'error' in payload
         ? String(
-            (payload as { error?: { message?: string } }).error?.message ?? 'Unable to load session.',
+            (payload as { error?: { message?: string } }).error?.message ??
+              'Unable to load session.',
           )
         : `Unable to load session (${response.status})`;
 
@@ -144,4 +145,3 @@ export const fetchSession = async (sessionId: string): Promise<SessionLoadResult
 
   return { session, error: null };
 };
-
