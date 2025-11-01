@@ -54,7 +54,15 @@ export const useAutosave = ({
         characterCount: 0,
       };
       lastSavedSnapshotRef.current = initialSnapshot;
-      initialContentProcessedRef.current = true;
+      // Mark as processed only if initialContent is actually empty
+      // Otherwise, wait until we see actual content in the editor
+      if (!initialContent || 
+          (typeof initialContent === 'object' && 
+           'content' in initialContent && 
+           Array.isArray(initialContent.content) && 
+           initialContent.content.length === 0)) {
+        initialContentProcessedRef.current = true;
+      }
     }
   }, [initialContent]);
 
@@ -209,6 +217,18 @@ export const useAutosave = ({
 
   const scheduleAutosave = useCallback(
     (snapshot: StoryForgeEditorSnapshot) => {
+      // Mark initial content as processed once we see content in the editor
+      if (initialContent && !initialContentProcessedRef.current && snapshot.characterCount > 0) {
+        initialContentProcessedRef.current = true;
+      }
+
+      // Prevent saving empty content if we have initial content that hasn't been loaded yet
+      // This prevents the editor's initial empty state from overwriting existing session content
+      if (initialContent && !initialContentProcessedRef.current && snapshot.characterCount === 0) {
+        // Don't schedule autosave for empty content when initial content is still being loaded
+        return;
+      }
+
       // Check if content has actually changed since last save
       if (!hasContentChanged(snapshot, lastSavedSnapshotRef.current)) {
         // No changes, don't schedule autosave
@@ -226,6 +246,17 @@ export const useAutosave = ({
         const pending = pendingSaveRef.current;
         if (pending && sessionId && !saveInProgressRef.current) {
           // Double-check content has changed before saving
+          // Also check that we're not saving empty content over existing content
+          const isEmpty = pending.characterCount === 0;
+          const hasSavedContent = lastSavedSnapshotRef.current?.characterCount !== undefined && 
+            lastSavedSnapshotRef.current.characterCount > 0;
+          
+          // Don't save empty content if we previously had content (unless user explicitly cleared it)
+          // This prevents accidental overwrites during initialization
+          if (isEmpty && hasSavedContent && initialContent && !initialContentProcessedRef.current) {
+            return;
+          }
+
           if (hasContentChanged(pending, lastSavedSnapshotRef.current)) {
             setIsSaving(true);
             void performAutosave(pending, 0);
@@ -234,7 +265,7 @@ export const useAutosave = ({
         autosaveTimeoutRef.current = null;
       }, debounceMs);
     },
-    [sessionId, performAutosave, debounceMs, hasContentChanged],
+    [sessionId, performAutosave, debounceMs, hasContentChanged, initialContent],
   );
 
   const retrySave = useCallback(() => {
