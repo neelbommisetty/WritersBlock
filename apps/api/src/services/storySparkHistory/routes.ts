@@ -24,6 +24,8 @@ export const listStorySparks = async (c: Context) => {
   const route = '/story-sparks';
   const method = 'GET';
 
+  logger.info('GET /story-sparks - Request received', { distinctId });
+
   const url = new URL(c.req.url, 'http://localhost');
   const parsed = parseHistoryQuery(url);
 
@@ -76,13 +78,20 @@ export const listStorySparks = async (c: Context) => {
     storySparks: entries,
   };
 
+  const durationMs = Date.now() - start;
+  logger.info('GET /story-sparks - Request succeeded', {
+    durationMs,
+    total: entries.length,
+    filters: parsed.filters,
+  });
+
   capturePromptEvent({
     event: 'storySpark.history_listed',
     distinctId,
     properties: {
       route,
       method,
-      durationMs: Date.now() - start,
+      durationMs,
       total: entries.length,
       filters: parsed.filters,
     },
@@ -101,6 +110,9 @@ export const getStorySparkHistory = async (c: Context) => {
   const historyId = rawHistoryId.trim();
 
   if (historyId.length === 0) {
+    logger.error('GET /story-sparks/[historyId] - Invalid historyId parameter', {
+      historyId: rawHistoryId,
+    });
     return c.json(
       formatErrorResponse('INVALID_HISTORY_ID', 'historyId parameter is required.'),
       400,
@@ -111,6 +123,8 @@ export const getStorySparkHistory = async (c: Context) => {
   const start = Date.now();
   const route = `/story-sparks/${historyId}`;
   const method = 'GET';
+
+  logger.info('GET /story-sparks/[historyId] - Request received', { historyId, distinctId });
 
   try {
     const entry = await findStorySparkHistoryForUser({
@@ -189,27 +203,48 @@ export const patchStorySparkHistory = async (c: Context) => {
     return authCheck.response;
   }
 
+  const start = Date.now();
   const historyId = c.req.param('historyId') ?? '';
   const trimmedHistoryId = historyId.trim();
 
   if (trimmedHistoryId.length === 0) {
+    logger.error('PATCH /story-sparks/[historyId] - Invalid historyId parameter', {
+      historyId,
+    });
     return c.json(
       formatErrorResponse('INVALID_HISTORY_ID', 'historyId parameter is required.'),
       400,
     );
   }
 
+  logger.info('PATCH /story-sparks/[historyId] - Request received', {
+    historyId: trimmedHistoryId,
+    distinctId: resolveDistinctId(c),
+  });
+
   let payload: unknown;
 
   try {
     payload = await c.req.json();
-  } catch {
+  } catch (error) {
+    const durationMs = Date.now() - start;
+    logger.error('PATCH /story-sparks/[historyId] - Invalid JSON payload', {
+      durationMs,
+      historyId: trimmedHistoryId,
+      error: error instanceof Error ? error.message : String(error),
+    });
     return c.json(formatErrorResponse('INVALID_JSON', 'Request body must be valid JSON.'), 400);
   }
 
   const validation = UpdateStorySparkHistorySchema.safeParse(payload);
   if (!validation.success) {
     const message = validation.error.issues[0]?.message ?? 'Invalid request payload.';
+    const durationMs = Date.now() - start;
+    logger.error('PATCH /story-sparks/[historyId] - Invalid request payload', {
+      durationMs,
+      historyId: trimmedHistoryId,
+      message,
+    });
     return c.json(formatErrorResponse('INVALID_REQUEST', message), 400);
   }
 
@@ -226,7 +261,9 @@ export const patchStorySparkHistory = async (c: Context) => {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : 'Unknown error while updating story spark history.';
-    logger.error('Failed to update story spark history entry', {
+    const durationMs = Date.now() - start;
+    logger.error('PATCH /story-sparks/[historyId] - Failed to update', {
+      durationMs,
       historyId: trimmedHistoryId,
       error: message,
     });
@@ -234,6 +271,11 @@ export const patchStorySparkHistory = async (c: Context) => {
   }
 
   if (!updated) {
+    const durationMs = Date.now() - start;
+    logger.warn('PATCH /story-sparks/[historyId] - Story spark history entry not found', {
+      durationMs,
+      historyId: trimmedHistoryId,
+    });
     return c.json(
       formatErrorResponse(
         'STORY_SPARK_HISTORY_NOT_FOUND',
@@ -243,7 +285,9 @@ export const patchStorySparkHistory = async (c: Context) => {
     );
   }
 
-  logger.info('Updated story spark history entry', {
+  const durationMs = Date.now() - start;
+  logger.info('PATCH /story-sparks/[historyId] - Request succeeded', {
+    durationMs,
     historyId: trimmedHistoryId,
     ...(updates.isFavorite !== undefined ? { isFavorite: updates.isFavorite } : {}),
   });
@@ -261,4 +305,3 @@ export const patchStorySparkHistory = async (c: Context) => {
 
   return c.json({ storySpark: updated });
 };
-
