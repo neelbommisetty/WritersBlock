@@ -19,8 +19,9 @@ export const SCORE_MISSING = 0.2;
 export const MIN_DRAFT_LENGTH = 50;
 
 /**
- * Predefined next step buckets.
- * These categories organize suggestions for writers.
+ * Example next step bucket categories.
+ * These are suggested category names that the AI model may use, but custom category names are also allowed.
+ * The model chooses the bucket name that best fits each suggestion.
  */
 export const NEXT_STEP_BUCKETS = [
   'refine the draft',

@@ -46,12 +46,14 @@ export type PillarStatus = z.infer<typeof PillarStatusSchema>;
 
 /**
  * Breakdown for a single pillar evaluation.
+ * Note: tip is required but nullable to satisfy OpenAI's JSON schema requirements.
+ * All properties must be in the required array for OpenAI's response_format.
  */
 export const PillarBreakdownSchema = z
   .object({
     status: PillarStatusSchema,
     rationale: z.string().min(1, 'Rationale is required'),
-    tip: z.string().nullable().optional(),
+    tip: z.string().nullable(),
   })
   .strict();
 
@@ -72,6 +74,8 @@ export type AdherenceBreakdown = z.infer<typeof AdherenceBreakdownSchema>;
 
 /**
  * Next step suggestion with bucket category and tip.
+ * The bucket is a free-form category name chosen by the AI model to best describe the suggestion.
+ * It may match examples from NEXT_STEP_BUCKETS or be a custom category name.
  */
 export const NextStepSuggestionSchema = z
   .object({
