@@ -52,6 +52,27 @@ export const fetchSessionForUser = async ({
   return session;
 };
 
+export const fetchLastSessionForStory = async ({
+  storySparkHistoryId,
+  userId,
+}: {
+  readonly storySparkHistoryId: string;
+  readonly userId: string;
+}): Promise<WritingSessionWithCurrentEvaluation | undefined> => {
+  const session = await prisma.writingSession.findFirst({
+    where: {
+      storySparkHistoryId,
+      clerkUserId: userId,
+    },
+    include: sessionInclude,
+    orderBy: {
+      updatedAt: 'desc',
+    },
+  });
+
+  return session ?? undefined;
+};
+
 export const saveWritingSession = async ({
   sessionId,
   userId,
