@@ -51,7 +51,7 @@ export const PillarBreakdownSchema = z
   .object({
     status: PillarStatusSchema,
     rationale: z.string().min(1, 'Rationale is required'),
-    tip: z.string().optional(),
+    tip: z.string().nullable().optional(),
   })
   .strict();
 
