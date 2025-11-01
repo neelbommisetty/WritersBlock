@@ -31,6 +31,7 @@ export const useAutosave = ({
   readonly state: AutosaveState;
   readonly scheduleAutosave: (snapshot: StoryForgeEditorSnapshot) => void;
   readonly retrySave: () => void;
+  readonly forceSave: (snapshot: StoryForgeEditorSnapshot) => Promise<void>;
 } => {
   const [savedAt, setSavedAt] = useState<Date | null>(initialSavedAt ?? null);
   const [isSaving, setIsSaving] = useState(false);
@@ -288,9 +289,40 @@ export const useAutosave = ({
     };
   }, []);
 
+  const forceSave = useCallback(
+    async (snapshot: StoryForgeEditorSnapshot): Promise<void> => {
+      if (!sessionId) {
+        return;
+      }
+
+      // Clear any pending autosave timeout
+      if (autosaveTimeoutRef.current) {
+        clearTimeout(autosaveTimeoutRef.current);
+        autosaveTimeoutRef.current = null;
+      }
+
+      // Update pending save ref to current snapshot
+      pendingSaveRef.current = snapshot;
+
+      // Wait for any in-progress save to complete before proceeding
+      // Poll every 50ms until save is no longer in progress
+      while (saveInProgressRef.current) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+
+      // Now save immediately if content has changed
+      if (hasContentChanged(snapshot, lastSavedSnapshotRef.current)) {
+        setIsSaving(true);
+        await performAutosave(snapshot, 0);
+      }
+    },
+    [sessionId, performAutosave, hasContentChanged],
+  );
+
   return {
     state: { savedAt, isSaving, saveError },
     scheduleAutosave,
     retrySave,
+    forceSave,
   };
 };
