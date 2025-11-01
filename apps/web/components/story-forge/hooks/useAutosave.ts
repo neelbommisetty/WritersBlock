@@ -56,11 +56,13 @@ export const useAutosave = ({
       lastSavedSnapshotRef.current = initialSnapshot;
       // Mark as processed only if initialContent is actually empty
       // Otherwise, wait until we see actual content in the editor
-      if (!initialContent || 
-          (typeof initialContent === 'object' && 
-           'content' in initialContent && 
-           Array.isArray(initialContent.content) && 
-           initialContent.content.length === 0)) {
+      if (
+        !initialContent ||
+        (typeof initialContent === 'object' &&
+          'content' in initialContent &&
+          Array.isArray(initialContent.content) &&
+          initialContent.content.length === 0)
+      ) {
         initialContentProcessedRef.current = true;
       }
     }
@@ -248,9 +250,10 @@ export const useAutosave = ({
           // Double-check content has changed before saving
           // Also check that we're not saving empty content over existing content
           const isEmpty = pending.characterCount === 0;
-          const hasSavedContent = lastSavedSnapshotRef.current?.characterCount !== undefined && 
+          const hasSavedContent =
+            lastSavedSnapshotRef.current?.characterCount !== undefined &&
             lastSavedSnapshotRef.current.characterCount > 0;
-          
+
           // Don't save empty content if we previously had content (unless user explicitly cleared it)
           // This prevents accidental overwrites during initialization
           if (isEmpty && hasSavedContent && initialContent && !initialContentProcessedRef.current) {

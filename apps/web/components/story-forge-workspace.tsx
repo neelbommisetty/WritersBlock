@@ -275,8 +275,7 @@ const StoryForgeWorkspaceBody = ({
   }, [editorSnapshot?.characterCount, session?.plainText?.length]);
 
   const remainingCharacters = Math.max(0, MIN_DRAFT_LENGTH - characterCount);
-  const evaluationButtonDisabled =
-    isEvaluating || isUpdatingAdherence || !sessionId || characterCount < MIN_DRAFT_LENGTH;
+  const evaluationButtonDisabled = characterCount < MIN_DRAFT_LENGTH;
 
   const handleIncludePromptAdherenceChange = useCallback(
     async (nextValue: boolean) => {
