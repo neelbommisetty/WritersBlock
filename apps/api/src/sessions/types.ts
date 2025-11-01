@@ -16,6 +16,7 @@ export interface WritingSessionResponse {
   content: unknown;
   plainText: string | null;
   currentEvaluationId: string | null;
+  currentEvaluation: WritingSessionEvaluationResponse | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -43,6 +44,9 @@ export const mapSessionToResponse = (
   content: session.content ?? null,
   plainText: session.contentText ?? null,
   currentEvaluationId: session.currentEvaluationId ?? null,
+  currentEvaluation: session.currentEvaluation
+    ? mapEvaluationToResponse(session.currentEvaluation)
+    : null,
   createdAt: session.createdAt.toISOString(),
   updatedAt: session.updatedAt.toISOString(),
 });

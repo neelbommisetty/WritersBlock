@@ -1,5 +1,9 @@
 import type { StorySparkHistoryEntry } from '@writers-block/api/src/storySparkHistory/types';
-import type { WritingSessionResponse } from '@writers-block/api/src/sessions/types';
+import type { EvaluateWritingSessionPayload } from '@writers-block/api/src/sessions/contract';
+import type {
+  WritingSessionEvaluationResponse,
+  WritingSessionResponse,
+} from '@writers-block/api/src/sessions/types';
 
 export const generateSessionId = (): string => {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -144,6 +148,88 @@ export const fetchSession = async (sessionId: string): Promise<SessionLoadResult
       : null;
 
   return { session, error: null };
+};
+
+export interface EvaluateSessionOptions {
+  readonly includePromptAdherence?: boolean;
+}
+
+export type EvaluateSessionResult = {
+  readonly evaluation: WritingSessionEvaluationResponse;
+  readonly session: WritingSessionResponse | null;
+};
+
+export const evaluateSession = async (
+  sessionId: string,
+  options?: EvaluateSessionOptions,
+): Promise<EvaluateSessionResult> => {
+  if (typeof window === 'undefined') {
+    throw new Error('evaluateSession must be called in a browser environment.');
+  }
+
+  console.info('[story-forge] Requesting brain dump evaluation', {
+    sessionId,
+    includePromptAdherence: options?.includePromptAdherence,
+  });
+
+  const payload: EvaluateWritingSessionPayload =
+    typeof options?.includePromptAdherence === 'boolean'
+      ? { includePromptAdherence: options.includePromptAdherence }
+      : {};
+
+  const response = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/evaluations`, {
+    method: 'POST',
+    credentials: 'include',
+    cache: 'no-store',
+    headers: {
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  let body: unknown = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+
+  if (!response.ok) {
+    const message =
+      typeof body === 'object' && body !== null && 'error' in body
+        ? String((body as { error?: { message?: string } }).error?.message ?? 'Evaluation failed.')
+        : `Evaluation failed (${response.status})`;
+
+    console.error('[story-forge] Evaluation request failed', {
+      sessionId,
+      status: response.status,
+      message,
+      payload: body,
+    });
+    throw Object.assign(new Error(message), {
+      status: response.status,
+      payload: body,
+    });
+  }
+
+  if (!body || typeof body !== 'object' || !('evaluation' in body)) {
+    console.error('[story-forge] Evaluation response missing evaluation payload', {
+      sessionId,
+      body,
+    });
+    throw new Error('Evaluation response missing evaluation payload.');
+  }
+
+  const evaluation = (body as { evaluation: WritingSessionEvaluationResponse }).evaluation;
+  const session =
+    'session' in body && body.session
+      ? (body as { session: WritingSessionResponse }).session
+      : null;
+
+  return {
+    evaluation,
+    session: session ?? null,
+  };
 };
 
 export const fetchLastSessionForStory = async (
