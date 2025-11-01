@@ -25,11 +25,17 @@ These rules are derived from the AGENTS.md guidelines and apply to all code chan
 
 - Keep all source files in TypeScript, respect ESM configuration (`"type": "module"`)
 - Use named exports for helpers; reserve default export for the configured Hono app
-- Mount new HTTP routes on the shared `app` instance in `src/server.ts`
+- **Service Pattern**: Organize route handlers in `src/services/` by domain:
+  - `services/utils.ts` - shared utility functions (cloning, parsing, formatting)
+  - `services/auth.ts` - authentication helpers (`ensureAuthenticated`, etc.)
+  - `services/{domain}/routes.ts` - route handlers for each domain (catalog, storySpark, storySparkHistory, sessions)
+- Mount route handlers in `src/server.ts` by importing from service modules
+- Keep `server.ts` lean (~100-150 lines) with only app setup and route mounting
 - Return JSON payloads via `c.json(...)`
 - Validate request bodies with Zod schemas
 - Use `createLogger` from `@writers-block/logger` for structured logging
 - Gate mutation/generation endpoints with Clerk middleware; catalog endpoints remain public
+- **Testing**: Split tests by service in `__tests__/{service}.test.ts` for maintainability
 
 ### Web App (`apps/web/`)
 
@@ -72,6 +78,8 @@ These rules are derived from the AGENTS.md guidelines and apply to all code chan
 ## Testing & Quality
 
 - **API**: Cover new behavior with Vitest tests in `src/__tests/`
+  - Split tests by service: `catalog.test.ts`, `storySpark.test.ts`, `storySparkHistory.test.ts`, `sessions.test.ts`
+  - Use `__tests__/helpers.ts` for shared test utilities and mocks
   - Exercise handlers through `app.request(...)` to test middleware/analytics
   - Use `vi.mock` to isolate external modules (Clerk, PostHog, story spark generator)
 - **Web**: Run `pnpm --filter @writers-block/web lint` and `pnpm --filter @writers-block/web typecheck` after changes
