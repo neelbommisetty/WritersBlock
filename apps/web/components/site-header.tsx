@@ -29,8 +29,8 @@ export const SiteHeader = () => {
               </Link>
             </Button>
             <Button asChild variant="ghost">
-              <Link href="/prompt-history" prefetch>
-                Story spark history
+              <Link href={"/history" as Route} prefetch>
+                History
               </Link>
             </Button>
           </nav>

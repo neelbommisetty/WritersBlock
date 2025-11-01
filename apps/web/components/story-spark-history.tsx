@@ -96,7 +96,7 @@ export const StorySparkHistory = () => {
   const handleOpenInStoryForge = useCallback(
     (entry: StorySparkHistoryEntry) => {
       persistStoryForgeSeed(entry);
-      const targetUrl = `/story-forge?historyId=${encodeURIComponent(entry.id)}` as Route;
+      const targetUrl = `/story-forge/spark/${encodeURIComponent(entry.id)}` as Route;
       router.push(targetUrl);
       track('story_spark_history.opened_story_forge', {
         history_id: entry.id,

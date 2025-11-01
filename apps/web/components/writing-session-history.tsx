@@ -116,12 +116,12 @@ export const WritingSessionHistory = () => {
 
   const handleOpenSession = useCallback(
     (session: WritingSession) => {
-      const params = new URLSearchParams();
-      params.set('sessionId', session.id);
+      let targetUrl: Route;
       if (session.storySparkHistoryId) {
-        params.set('historyId', session.storySparkHistoryId);
+        targetUrl = `/story-forge/spark/${encodeURIComponent(session.storySparkHistoryId)}/${encodeURIComponent(session.id)}` as Route;
+      } else {
+        targetUrl = `/story-forge/session/${encodeURIComponent(session.id)}` as Route;
       }
-      const targetUrl = `/story-forge?${params.toString()}` as Route;
       router.push(targetUrl);
       track('writing_session_history.opened_session', {
         session_id: session.id,
