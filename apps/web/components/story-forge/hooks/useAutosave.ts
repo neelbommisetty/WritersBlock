@@ -35,12 +35,19 @@ export const useAutosave = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   const autosaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const pendingSaveRef = useRef<StoryForgeEditorSnapshot | null>(null);
+  const saveInProgressRef = useRef<boolean>(false);
+  const currentSaveSnapshotRef = useRef<StoryForgeEditorSnapshot | null>(null);
 
   const performAutosave = useCallback(
     async (snapshot: StoryForgeEditorSnapshot, attemptNumber: number): Promise<void> => {
       if (!sessionId) {
+        saveInProgressRef.current = false;
         return;
       }
+
+      // Mark that a save is in progress and store the snapshot being saved
+      saveInProgressRef.current = true;
+      currentSaveSnapshotRef.current = snapshot;
 
       const start = Date.now();
 
@@ -88,13 +95,22 @@ export const useAutosave = ({
           }
 
           setSaveError(message);
-          setIsSaving(false);
+          saveInProgressRef.current = false;
+          currentSaveSnapshotRef.current = null;
+
+          // Check if there's a newer pending snapshot and save it
+          const latestPending = pendingSaveRef.current;
+          if (latestPending && latestPending !== snapshot) {
+            setIsSaving(true);
+            void performAutosave(latestPending, 0);
+          } else {
+            setIsSaving(false);
+          }
           return;
         }
 
         setSaveError(null);
         setSavedAt(new Date());
-        setIsSaving(false);
 
         onTrack?.('story_forge.autosave.success', {
           sessionId,
@@ -102,6 +118,19 @@ export const useAutosave = ({
           durationMs,
           characterCount: snapshot.characterCount,
         });
+
+        saveInProgressRef.current = false;
+        currentSaveSnapshotRef.current = null;
+
+        // Check if there's a newer pending snapshot queued while this save was in flight
+        const latestPending = pendingSaveRef.current;
+        if (latestPending && latestPending !== snapshot) {
+          // There's newer content, save it immediately
+          setIsSaving(true);
+          void performAutosave(latestPending, 0);
+        } else {
+          setIsSaving(false);
+        }
       } catch (error) {
         const durationMs = Date.now() - start;
         const message = error instanceof Error ? error.message : 'Unknown save error';
@@ -116,7 +145,17 @@ export const useAutosave = ({
 
         if (attemptNumber >= maxRetries) {
           setSaveError(message);
-          setIsSaving(false);
+          saveInProgressRef.current = false;
+          currentSaveSnapshotRef.current = null;
+
+          // Check if there's a newer pending snapshot and save it
+          const latestPending = pendingSaveRef.current;
+          if (latestPending && latestPending !== snapshot) {
+            setIsSaving(true);
+            void performAutosave(latestPending, 0);
+          } else {
+            setIsSaving(false);
+          }
         } else {
           // Retry with exponential backoff
           const delayMs = Math.min(1000 * Math.pow(2, attemptNumber), 10000);
@@ -131,6 +170,7 @@ export const useAutosave = ({
 
   const scheduleAutosave = useCallback(
     (snapshot: StoryForgeEditorSnapshot) => {
+      // Always update to the latest snapshot
       pendingSaveRef.current = snapshot;
 
       if (autosaveTimeoutRef.current) {
@@ -139,7 +179,8 @@ export const useAutosave = ({
 
       autosaveTimeoutRef.current = setTimeout(() => {
         const pending = pendingSaveRef.current;
-        if (pending && sessionId) {
+        if (pending && sessionId && !saveInProgressRef.current) {
+          // Only start a new save if no save is currently in progress
           setIsSaving(true);
           void performAutosave(pending, 0);
         }
@@ -150,7 +191,7 @@ export const useAutosave = ({
   );
 
   const retrySave = useCallback(() => {
-    if (pendingSaveRef.current) {
+    if (pendingSaveRef.current && !saveInProgressRef.current) {
       setIsSaving(true);
       setSaveError(null);
       void performAutosave(pendingSaveRef.current, 0);
