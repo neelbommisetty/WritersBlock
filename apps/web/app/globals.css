@@ -372,6 +372,21 @@
     transform: translateY(0);
   }
 
+  /* Override for Clerk elements to prevent global style leakage */
+  .cl-userButtonTrigger,
+  .cl-signInButton,
+  .cl-signUpButton,
+  [class*="cl-internal"] {
+    border-width: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+
+  /* Force Clerk avatar to not have a border even if theme tries to apply it to images/elements */
+  .cl-avatarImage {
+    border: none !important;
+  }
+
   /* Input & Textarea Component Styles */
 
   /* Typewriter: Thick bottom border */

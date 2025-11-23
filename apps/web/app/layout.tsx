@@ -9,7 +9,6 @@ import { ClerkProvider } from '@clerk/nextjs';
 import { LayoutShell } from '@/components/layout-shell';
 import { PosthogProvider } from '@/components/posthog-provider';
 import { ThemeProvider } from '@/components/theme-provider';
-import { themeConfig } from '@/theme.config';
 
 const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
 
@@ -17,13 +16,38 @@ if (!publishableKey) {
   throw new Error('Missing NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY environment variable.');
 }
 
+// Use CSS variables for Clerk so it adapts to the theme (dark/light/typewriter/etc)
 const clerkAppearance = {
   variables: {
-    colorPrimary: `hsl(${themeConfig.styles.modern.colors.light.accent})`,
-    colorBackground: `hsl(${themeConfig.styles.modern.colors.light.background})`,
-    colorText: `hsl(${themeConfig.styles.modern.colors.light.foreground})`,
-    colorTextSecondary: `hsl(${themeConfig.styles.modern.colors.light.foreground})`,
-    colorTextOnPrimary: `hsl(${themeConfig.styles.modern.colors.light.foreground})`,
+    // Use static colors for primary/avatar to avoid server-side generation issues with CSS vars
+    colorPrimary: 'hsl(var(--primary))',
+    colorTextOnPrimary: 'hsl(var(--primary-foreground))',
+
+    colorBackground: 'hsl(var(--card))',
+    colorText: 'hsl(var(--foreground))',
+    colorMutedForeground: 'hsl(var(--muted-foreground))',
+    colorInput: 'hsl(var(--input))',
+    colorInputForeground: 'hsl(var(--foreground))',
+  },
+  elements: {
+    // Remove default button styling from the user button trigger to avoid conflicts
+    userButtonTrigger: 'border-none shadow-none ring-0 focus:ring-0',
+    userButtonBox: 'border-none shadow-none',
+
+    // Popover/Dropdown styling
+    userButtonPopoverCard: 'bg-card text-card-foreground border border-border shadow-md rounded-md',
+    userButtonPopoverActionButton: 'text-foreground hover:bg-muted hover:text-foreground',
+    userButtonPopoverActionButtonText: 'text-foreground',
+    userButtonPopoverActionButtonIcon: 'text-muted-foreground',
+    userButtonPopoverFooter: 'hidden', // Optional: hide branding if desired, or style it
+
+    card: 'bg-card text-card-foreground border-border shadow-sm',
+    headerTitle: 'text-foreground font-display',
+    headerSubtitle: 'text-muted-foreground',
+    socialButtonsBlockButton: 'border-border text-foreground hover:bg-muted',
+    formFieldLabel: 'text-foreground',
+    formFieldInput: 'bg-input text-foreground border-border',
+    footerActionLink: 'text-accent hover:text-accent/90',
   },
 };
 
