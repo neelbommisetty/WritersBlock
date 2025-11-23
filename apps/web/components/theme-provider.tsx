@@ -2,30 +2,23 @@
 
 import type { ComponentProps } from 'react';
 import { ThemeProvider as NextThemesProvider } from 'next-themes';
-
-import { themeConfig, type ThemeName } from '@/theme.config';
+import { StyleProvider } from '@/components/style-provider';
 
 type ThemeProviderProps = ComponentProps<typeof NextThemesProvider>;
-type ProviderProps = Omit<ThemeProviderProps, 'attribute' | 'defaultTheme' | 'themes' | 'value'>;
-
-const themeValueMap: Record<ThemeName, string> = {
-  parchment: 'parchment',
-  ink: 'ink',
-};
-
-const themeNames = Object.keys(themeConfig.palettes) satisfies ThemeName[];
+type ProviderProps = Omit<ThemeProviderProps, 'attribute' | 'defaultTheme'>;
 
 export const ThemeProvider = ({ children, ...props }: ProviderProps) => {
   return (
     <NextThemesProvider
       attribute="class"
-      defaultTheme="parchment"
+      defaultTheme="system"
       enableSystem
-      value={themeValueMap}
-      themes={[...themeNames, 'system']}
+      disableTransitionOnChange
       {...props}
     >
-      {children}
+      <StyleProvider>
+        {children}
+      </StyleProvider>
     </NextThemesProvider>
   );
 };
