@@ -27,7 +27,8 @@ export const SparkHistoryCard = ({
   const [isExpanded, setIsExpanded] = useState(false);
   const bodyText = entry.storySpark.body ?? 'No spark body stored for this entry.';
   const shouldTruncate = bodyText.length > MAX_PREVIEW_LENGTH;
-  const displayText = isExpanded || !shouldTruncate ? bodyText : `${bodyText.slice(0, MAX_PREVIEW_LENGTH)}...`;
+  const displayText =
+    isExpanded || !shouldTruncate ? bodyText : `${bodyText.slice(0, MAX_PREVIEW_LENGTH)}...`;
 
   const handleOpenInStoryForge = useCallback(() => {
     if (typeof window === 'undefined') {
@@ -56,7 +57,10 @@ export const SparkHistoryCard = ({
           <Badge variant="outline">{entry.plotPoint.name}</Badge>
           <Badge variant="outline">{entry.worldSetting.name}</Badge>
           {entry.hasActiveSession ? (
-            <Badge variant="default" className="bg-green-600 hover:bg-green-700 border border-green-600">
+            <Badge
+              variant="default"
+              className="bg-green-600 hover:bg-green-700 border border-green-600"
+            >
               In Progress
             </Badge>
           ) : null}
@@ -78,12 +82,7 @@ export const SparkHistoryCard = ({
               <StarOff className="h-4 w-4" aria-hidden />
             )}
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleOpenInStoryForge}
-            className="gap-2"
-          >
+          <Button variant="outline" size="sm" onClick={handleOpenInStoryForge} className="gap-2">
             <ExternalLink className="h-4 w-4" aria-hidden />
             Open
           </Button>
@@ -125,4 +124,3 @@ export const SparkHistoryCard = ({
     </Card>
   );
 };
-

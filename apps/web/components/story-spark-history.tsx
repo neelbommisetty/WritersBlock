@@ -189,7 +189,7 @@ export const StorySparkHistory = () => {
   }, [loadHistory]);
 
   const loadMore = useCallback(() => {
-    void loadHistory(entries.length, true);
+    return loadHistory(entries.length, true);
   }, [loadHistory, entries.length]);
 
   useEffect(() => {
