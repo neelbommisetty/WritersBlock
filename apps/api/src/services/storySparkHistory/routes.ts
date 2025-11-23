@@ -49,8 +49,10 @@ export const listStorySparks = async (c: Context) => {
   const limitParam = url.searchParams.get('limit');
   const offsetParam = url.searchParams.get('offset');
 
-  const limit = limitParam ? Math.max(1, Math.min(100, Number.parseInt(limitParam, 10) || 50)) : 50;
-  const offset = offsetParam ? Math.max(0, Number.parseInt(offsetParam, 10) || 0) : 0;
+  const parsedLimit = limitParam !== null ? Number.parseInt(limitParam, 10) : NaN;
+  const limit = Number.isNaN(parsedLimit) ? 50 : Math.max(1, Math.min(100, parsedLimit));
+  const parsedOffset = offsetParam !== null ? Number.parseInt(offsetParam, 10) : NaN;
+  const offset = Number.isNaN(parsedOffset) ? 0 : Math.max(0, parsedOffset);
 
   let entries: StorySparkHistoryListResponse['storySparks'] = [];
   let total = 0;

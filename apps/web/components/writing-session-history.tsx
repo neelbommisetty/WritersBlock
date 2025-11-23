@@ -133,7 +133,7 @@ export const WritingSessionHistory = () => {
   }, [loadSessions]);
 
   const loadMore = useCallback(() => {
-    void loadSessions(sessions.length, true);
+    return loadSessions(sessions.length, true);
   }, [loadSessions, sessions.length]);
 
   useEffect(() => {
@@ -272,7 +272,7 @@ export const WritingSessionHistory = () => {
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="space-y-4 md:space-y-6">
             {sessions.map((session) => (
               <WritingSessionHistoryCard
                 key={session.id}
