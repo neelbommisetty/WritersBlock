@@ -4,6 +4,7 @@ import {
   findStorySparkHistoryForUser,
   listStorySparkHistory,
   updateStorySparkHistory,
+  countStorySparkHistory,
 } from '../../storySparkHistory/service.js';
 import type { StorySparkHistoryListResponse } from '../../storySparkHistory/types.js';
 import { UpdateStorySparkHistorySchema } from '../../storySparkHistory/contract.js';
@@ -45,13 +46,28 @@ export const listStorySparks = async (c: Context) => {
     return c.json(formatErrorResponse('INVALID_QUERY', parsed.message), 400);
   }
 
+  const limitParam = url.searchParams.get('limit');
+  const offsetParam = url.searchParams.get('offset');
+
+  const limit = limitParam ? Math.max(1, Math.min(100, Number.parseInt(limitParam, 10) || 50)) : 50;
+  const offset = offsetParam ? Math.max(0, Number.parseInt(offsetParam, 10) || 0) : 0;
+
   let entries: StorySparkHistoryListResponse['storySparks'] = [];
+  let total = 0;
 
   try {
-    entries = await listStorySparkHistory({
-      userId: authCheck.userId,
-      filters: parsed.filters,
-    });
+    [entries, total] = await Promise.all([
+      listStorySparkHistory({
+        userId: authCheck.userId,
+        filters: parsed.filters,
+        limit,
+        offset,
+      }),
+      countStorySparkHistory({
+        userId: authCheck.userId,
+        filters: parsed.filters,
+      }),
+    ]);
   } catch (error) {
     const message =
       error instanceof Error
@@ -74,14 +90,17 @@ export const listStorySparks = async (c: Context) => {
   }
 
   const response: StorySparkHistoryListResponse = {
-    total: entries.length,
+    total,
     storySparks: entries,
   };
 
   const durationMs = Date.now() - start;
   logger.info('GET /story-sparks - Request succeeded', {
     durationMs,
-    total: entries.length,
+    total,
+    count: entries.length,
+    limit,
+    offset,
     filters: parsed.filters,
   });
 
@@ -92,7 +111,10 @@ export const listStorySparks = async (c: Context) => {
       route,
       method,
       durationMs,
-      total: entries.length,
+      total,
+      count: entries.length,
+      limit,
+      offset,
       filters: parsed.filters,
     },
   });

@@ -93,6 +93,8 @@ export interface StorySparkHistoryQueryOptions {
   readonly genreId?: string;
   readonly plotPointId?: string;
   readonly worldSettingId?: string;
+  readonly limit?: number;
+  readonly offset?: number;
 }
 
 const buildUrl = (path: string) => `${API_PREFIX}${path.startsWith('/') ? path : `/${path}`}`;
@@ -143,6 +145,14 @@ const buildHistoryQuery = (options: StorySparkHistoryQueryOptions | undefined) =
 
   if (options?.worldSettingId) {
     params.set('worldSettingId', options.worldSettingId);
+  }
+
+  if (options?.limit !== undefined) {
+    params.set('limit', String(options.limit));
+  }
+
+  if (options?.offset !== undefined) {
+    params.set('offset', String(options.offset));
   }
 
   const query = params.toString();

@@ -3,17 +3,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { Loader2, RefreshCcw, FileText } from 'lucide-react';
+import { Loader2, RefreshCcw, FileText, PenTool } from 'lucide-react';
+import Link from 'next/link';
 
 import type { CaptureOptions, Properties } from 'posthog-js';
 import { usePostHog } from 'posthog-js/react';
 
-import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
-import { LoadingScene } from './loading-scene';
 import { Skeleton } from './ui/skeleton';
-import { cn } from '@/lib/utils';
+import { WritingSessionHistoryCard } from './writing-session-history-card';
+import { useInfiniteScroll } from '@/lib/hooks/use-infinite-scroll';
 
 interface WritingSession {
   id: string;
@@ -34,16 +34,11 @@ interface WritingSessionsListResponse {
   total: number;
 }
 
-const STATUS_BADGE_VARIANTS: Record<string, 'default' | 'secondary' | 'outline'> = {
-  IN_PROGRESS: 'default',
-  COMPLETED: 'secondary',
-  ARCHIVED: 'outline',
-} as const;
-
 export const WritingSessionHistory = () => {
   const [sessions, setSessions] = useState<WritingSession[]>([]);
   const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const posthog = usePostHog();
@@ -71,49 +66,86 @@ export const WritingSessionHistory = () => {
     [posthog],
   );
 
-  const loadSessions = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const response = await fetch('/api/sessions', {
-        credentials: 'include',
-        cache: 'no-store',
-      });
-
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as {
-          error?: { message?: string };
-        } | null;
-        const message =
-          typeof body === 'object' && body !== null && 'error' in body
-            ? String(body.error?.message ?? 'Failed to load writing sessions.')
-            : `Failed to load writing sessions (${response.status})`;
-        setError(message);
-        track('writing_session_history.load_failure', {
-          status: response.status,
-        });
-        return;
+  const loadSessions = useCallback(
+    async (offset: number = 0, append: boolean = false) => {
+      if (append) {
+        setIsLoadingMore(true);
+      } else {
+        setIsLoading(true);
       }
+      setError(null);
 
-      const data = (await response.json()) as WritingSessionsListResponse;
-      setSessions(data.sessions);
-      setTotal(data.total);
-      track('writing_session_history.load_success', {
-        count: data.sessions.length,
-      });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to load writing sessions.';
-      setError(message);
-      captureException(err, { source: 'writing_session_history.load' });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [track, captureException]);
+      try {
+        const url = new URL('/api/sessions', window.location.origin);
+        url.searchParams.set('limit', '20');
+        url.searchParams.set('offset', String(offset));
+
+        const response = await fetch(url.toString(), {
+          credentials: 'include',
+          cache: 'no-store',
+        });
+
+        if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as {
+            error?: { message?: string };
+          } | null;
+          const message =
+            typeof body === 'object' && body !== null && 'error' in body
+              ? String(body.error?.message ?? 'Failed to load writing sessions.')
+              : `Failed to load writing sessions (${response.status})`;
+          setError(message);
+          track('writing_session_history.load_failure', {
+            status: response.status,
+            offset,
+          });
+          return;
+        }
+
+        const data = (await response.json()) as WritingSessionsListResponse;
+        if (append) {
+          setSessions((prev) => [...prev, ...data.sessions]);
+        } else {
+          setSessions(data.sessions);
+        }
+        setTotal(data.total);
+        track('writing_session_history.load_success', {
+          count: data.sessions.length,
+          total: data.total,
+          offset,
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Failed to load writing sessions.';
+        setError(message);
+        captureException(err, { source: 'writing_session_history.load', offset });
+      } finally {
+        if (append) {
+          setIsLoadingMore(false);
+        } else {
+          setIsLoading(false);
+        }
+      }
+    },
+    [track, captureException],
+  );
+
+  const refreshSessions = useCallback(() => {
+    void loadSessions(0, false);
+  }, [loadSessions]);
+
+  const loadMore = useCallback(() => {
+    void loadSessions(sessions.length, true);
+  }, [loadSessions, sessions.length]);
 
   useEffect(() => {
-    void loadSessions();
+    void loadSessions(0, false);
   }, [loadSessions]);
+
+  // Infinite scroll hook
+  const { sentinelRef } = useInfiniteScroll({
+    hasMore: sessions.length < total,
+    isLoading: isLoadingMore || isLoading,
+    onLoadMore: loadMore,
+  });
 
   const handleOpenSession = useCallback(
     (session: WritingSession) => {
@@ -131,20 +163,6 @@ export const WritingSessionHistory = () => {
     },
     [router, track],
   );
-
-  const getDisplayTitle = useCallback((session: WritingSession): string => {
-    if (session.title) {
-      return session.title;
-    }
-    if (session.storySparkHistoryId) {
-      return 'Untitled Session';
-    }
-    return 'Free Writing';
-  }, []);
-
-  const getCharacterCount = useCallback((session: WritingSession): number => {
-    return session.plainText?.length ?? 0;
-  }, []);
 
   if (isLoading && sessions.length === 0) {
     return (
@@ -216,7 +234,7 @@ export const WritingSessionHistory = () => {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => void loadSessions()}
+          onClick={refreshSessions}
           disabled={isLoading}
         >
           {isLoading ? (
@@ -241,79 +259,36 @@ export const WritingSessionHistory = () => {
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
             <FileText className="mb-4 h-12 w-12 text-muted-foreground" />
             <CardTitle className="mb-2">No writing sessions</CardTitle>
-            <CardDescription className="max-w-sm">
+            <CardDescription className="max-w-sm mb-4">
               Start a new writing session from the Story Forge to see it here.
             </CardDescription>
+            <Button asChild>
+              <Link href={'/story-forge' as Route}>
+                <PenTool className="mr-2 h-4 w-4" />
+                Start New Session
+              </Link>
+            </Button>
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {isLoading && sessions.length > 0 ? (
-            <>
-              {sessions.map((session) => (
-                <Card key={session.id} className="opacity-60">
-                  <CardHeader>
-                    <Skeleton className="h-6 w-3/4 mb-2" />
-                    <Skeleton className="h-4 w-1/2" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-2">
-                      <Skeleton className="h-4 w-full" />
-                      <Skeleton className="h-4 w-5/6" />
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </>
-          ) : (
-            <>
-              {sessions.map((session) => (
-            <Card
-              key={session.id}
-              className="cursor-pointer transition-colors hover:bg-accent/50"
-              onClick={() => handleOpenSession(session)}
-            >
-              <CardHeader>
-                <div className="flex items-start justify-between gap-2">
-                  <CardTitle className="line-clamp-2 text-lg">
-                    {getDisplayTitle(session)}
-                  </CardTitle>
-                  <Badge
-                    variant={STATUS_BADGE_VARIANTS[session.status] ?? 'outline'}
-                    className="shrink-0"
-                  >
-                    {session.status.replace('_', ' ')}
-                  </Badge>
-                </div>
-                <CardDescription className="text-xs">
-                  Updated {new Date(session.updatedAt).toLocaleString()}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2 text-sm">
-                  {getCharacterCount(session) > 0 ? (
-                    <p className="text-muted-foreground">
-                      {getCharacterCount(session).toLocaleString()} characters
-                    </p>
-                  ) : (
-                    <p className="text-muted-foreground italic">Empty session</p>
-                  )}
-                  {session.storySparkHistoryId ? (
-                    <Badge variant="outline" className="text-xs">
-                      With Spark
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline" className="text-xs">
-                      Standalone
-                    </Badge>
-                  )}
-                </div>
-              </CardContent>
-              </Card>
-              ))}
-            </>
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {sessions.map((session) => (
+              <WritingSessionHistoryCard
+                key={session.id}
+                session={session}
+                onOpenSession={handleOpenSession}
+              />
+            ))}
+          </div>
+          {sessions.length < total && (
+            <div ref={sentinelRef} className="flex justify-center py-4">
+              {isLoadingMore && (
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
     </div>
   );

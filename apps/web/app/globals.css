@@ -493,7 +493,14 @@
 
   /* Typewriter: Segmented/boxed look */
   [data-style='typewriter'] [role='tablist'] [role='tab'] {
-    border-width: 2px;
+    border: 2px solid transparent;
+    border-radius: var(--radius);
+  }
+
+  [data-style='typewriter'] [role='tablist'] [role='tab'][data-state='active'] {
+    border-color: hsl(var(--foreground));
+    background-color: transparent;
+    box-shadow: none;
   }
 
   /* Parchment: Underline with serif */
