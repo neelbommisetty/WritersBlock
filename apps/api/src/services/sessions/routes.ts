@@ -12,6 +12,7 @@ import {
   fetchSessionForUser,
   fetchLastSessionForStory,
   listWritingSessions,
+  countWritingSessions,
 } from '../../sessions/service.js';
 import {
   mapEvaluationToResponse,
@@ -52,15 +53,20 @@ export const listSessions = async (c: Context) => {
   const offset = offsetParam ? Math.max(0, Number.parseInt(offsetParam, 10) || 0) : 0;
 
   try {
-    const sessions = await listWritingSessions({
-      userId: authCheck.userId,
-      limit,
-      offset,
-    });
+    const [sessions, total] = await Promise.all([
+      listWritingSessions({
+        userId: authCheck.userId,
+        limit,
+        offset,
+      }),
+      countWritingSessions({
+        userId: authCheck.userId,
+      }),
+    ]);
 
     const response = {
       sessions: sessions.map(mapSessionToResponse),
-      total: sessions.length,
+      total,
     };
 
     capturePromptEvent({
