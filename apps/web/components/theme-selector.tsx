@@ -50,19 +50,25 @@ export const ThemeSelector = () => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-8 w-auto gap-2 px-2 text-xs font-normal text-muted-foreground hover:text-foreground sm:px-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 w-auto gap-2 px-2 text-xs font-normal text-muted-foreground hover:text-foreground sm:px-3"
+        >
           <div className="flex items-center gap-2">
             <StyleIcon className="h-4 w-4" />
             <span className="hidden sm:inline-block capitalize">{style}</span>
           </div>
           <div className="h-3 w-[1px] bg-border" />
-           <div className="flex items-center gap-2">
-              {theme === 'light' && <Sun className="h-4 w-4" />}
-              {theme === 'dark' && <Moon className="h-4 w-4" />}
-              {theme === 'system' && <Monitor className="h-4 w-4" />}
-              <span className="hidden sm:inline-block capitalize">{theme === 'system' ? 'System' : theme}</span>
-           </div>
-           <span className="sr-only">Toggle theme</span>
+          <div className="flex items-center gap-2">
+            {theme === 'light' && <Sun className="h-4 w-4" />}
+            {theme === 'dark' && <Moon className="h-4 w-4" />}
+            {theme === 'system' && <Monitor className="h-4 w-4" />}
+            <span className="hidden sm:inline-block capitalize">
+              {theme === 'system' ? 'System' : theme}
+            </span>
+          </div>
+          <span className="sr-only">Toggle theme</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">

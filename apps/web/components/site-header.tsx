@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -24,7 +24,7 @@ export const SiteHeader = () => {
               </Link>
             </Button>
             <Button asChild variant="ghost" className="text-muted-foreground hover:text-foreground">
-              <Link href={"/history" as Route} prefetch>
+              <Link href={'/history' as Route} prefetch>
                 History
               </Link>
             </Button>
@@ -35,20 +35,20 @@ export const SiteHeader = () => {
           <SignedOut>
             <div className="hidden items-center gap-2 sm:flex">
               <Button asChild size="sm" variant="ghost">
-                <Link href={"/sign-in" as Route} prefetch>
+                <Link href={'/sign-in' as Route} prefetch>
                   Sign in
                 </Link>
               </Button>
               <Button asChild size="sm">
-                <Link href={"/sign-up" as Route} prefetch>
+                <Link href={'/sign-up' as Route} prefetch>
                   Sign up
                 </Link>
               </Button>
             </div>
             {/* Mobile Auth Buttons (simplified) */}
             <div className="flex items-center gap-2 sm:hidden">
-               <Button asChild size="sm">
-                <Link href={"/sign-in" as Route} prefetch>
+              <Button asChild size="sm">
+                <Link href={'/sign-in' as Route} prefetch>
                   Sign in
                 </Link>
               </Button>
