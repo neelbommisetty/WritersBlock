@@ -74,7 +74,7 @@ export const WritingSessionHistoryCard = ({
             variant={STATUS_BADGE_VARIANTS[session.status] ?? 'outline'}
             className={cn(
               "shrink-0",
-              session.status === 'IN_PROGRESS' && "bg-green-600 hover:bg-green-700 border-green-600"
+              session.status === 'IN_PROGRESS' && "bg-green-600 hover:bg-green-700 border border-green-600"
             )}
           >
             {session.status.replace('_', ' ')}

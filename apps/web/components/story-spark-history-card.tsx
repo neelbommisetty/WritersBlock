@@ -56,7 +56,7 @@ export const SparkHistoryCard = ({
           <Badge variant="outline">{entry.plotPoint.name}</Badge>
           <Badge variant="outline">{entry.worldSetting.name}</Badge>
           {entry.hasActiveSession ? (
-            <Badge variant="default" className="bg-green-600 hover:bg-green-700 border-green-600">
+            <Badge variant="default" className="bg-green-600 hover:bg-green-700 border border-green-600">
               In Progress
             </Badge>
           ) : null}
