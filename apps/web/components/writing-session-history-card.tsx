@@ -84,16 +84,23 @@ export const WritingSessionHistoryCard = ({
           Updated {new Date(session.updatedAt).toLocaleString()}
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex-1 flex flex-col justify-between">
+      <CardContent className="flex-1 flex flex-col justify-between space-y-4">
+        {session.plainText && session.plainText.length > 0 ? (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground line-clamp-3 md:line-clamp-4 leading-relaxed">
+              {session.plainText}
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground italic">Empty session</p>
+        )}
         <div className="space-y-2 text-sm">
           {getCharacterCount() > 0 ? (
             <p className="text-muted-foreground flex items-center gap-2">
               <FileText className="h-4 w-4" aria-hidden />
               {getCharacterCount().toLocaleString()} characters
             </p>
-          ) : (
-            <p className="text-muted-foreground italic">Empty session</p>
-          )}
+          ) : null}
           {session.storySparkHistoryId ? (
             <Badge variant="outline" className="text-xs w-fit">
               With Spark
