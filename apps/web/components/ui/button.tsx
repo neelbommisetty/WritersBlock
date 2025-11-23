@@ -5,20 +5,20 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 ring-offset-background no-underline',
+  'inline-flex items-center justify-center whitespace-nowrap rounded-md text-label font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 ring-offset-background no-underline',
   {
     variants: {
       variant: {
         default:
-          'border border-transparent bg-primary text-primary-foreground shadow hover:bg-primary/90 hover:text-primary-foreground data-[state=open]:bg-primary/90',
+          'border bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground data-[state=open]:bg-primary/90',
         destructive:
-          'border border-transparent bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90 data-[state=open]:bg-destructive/90',
+          'border bg-destructive text-destructive-foreground hover:bg-destructive/90 data-[state=open]:bg-destructive/90',
         outline:
-          'border border-input bg-background text-foreground shadow-sm hover:bg-accent/20 hover:text-foreground data-[state=open]:bg-accent/20',
+          'border border-input bg-background text-foreground hover:bg-accent/20 hover:text-foreground data-[state=open]:bg-accent/20',
         secondary:
-          'border border-transparent bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80 data-[state=open]:bg-secondary/80',
+          'border bg-secondary text-secondary-foreground hover:bg-secondary/80 data-[state=open]:bg-secondary/80',
         ghost:
-          'border border-transparent text-foreground hover:bg-accent/20 hover:text-accent-foreground data-[state=open]:bg-accent/20 data-[state=open]:text-accent-foreground',
+          'ghost border border-transparent text-foreground hover:bg-accent/20 hover:text-accent-foreground data-[state=open]:bg-accent/20 data-[state=open]:text-accent-foreground',
         link: 'text-primary underline-offset-4 hover:underline focus-visible:ring-0 focus-visible:ring-offset-0',
       },
       size: {

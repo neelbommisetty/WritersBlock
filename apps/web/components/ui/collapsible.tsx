@@ -11,7 +11,7 @@ const CollapsibleTrigger = React.forwardRef<
   <CollapsiblePrimitive.CollapsibleTrigger
     ref={ref}
     className={cn(
-      'flex w-full items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/40 px-3 py-2 text-sm font-medium text-foreground transition hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[state=open]:bg-muted/60',
+      'flex w-full items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/40 px-3 py-2 text-label font-medium text-foreground transition-all duration-200 hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[state=open]:bg-muted/60',
       className,
     )}
     {...props}
@@ -25,7 +25,7 @@ const CollapsibleContent = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <CollapsiblePrimitive.CollapsibleContent
     ref={ref}
-    className={cn('mt-2 space-y-3 rounded-md border border-border/60 bg-muted/30 p-3 text-sm', className)}
+    className={cn('mt-2 space-y-3 rounded-md border border-border/60 bg-muted/30 p-3 text-body', className)}
     {...props}
   />
 ));
