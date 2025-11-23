@@ -223,15 +223,23 @@ export const createStorySparkHistory = async (
 export const listStorySparkHistory = async ({
   userId,
   filters,
+  limit,
+  offset,
 }: {
   readonly userId: string;
   readonly filters?: StorySparkHistoryFilterOptions;
+  readonly limit?: number;
+  readonly offset?: number;
 }): Promise<StorySparkHistoryEntry[]> => {
   const resolver = createReferenceResolver();
+  const where = createWhereClause(userId, filters);
+
   const records = await prisma.storySparkHistory.findMany({
-    where: createWhereClause(userId, filters),
+    where,
     include: { components: true },
     orderBy: { updatedAt: 'desc' },
+    ...(limit !== undefined ? { take: limit } : {}),
+    ...(offset !== undefined ? { skip: offset } : {}),
   });
 
   // Check for active sessions for each spark
@@ -261,6 +269,18 @@ export const listStorySparkHistory = async ({
       };
     }),
   );
+};
+
+export const countStorySparkHistory = async ({
+  userId,
+  filters,
+}: {
+  readonly userId: string;
+  readonly filters?: StorySparkHistoryFilterOptions;
+}): Promise<number> => {
+  return prisma.storySparkHistory.count({
+    where: createWhereClause(userId, filters),
+  });
 };
 
 export const findStorySparkHistoryForUser = async ({

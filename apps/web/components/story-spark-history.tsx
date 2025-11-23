@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { Loader2, RefreshCcw, Star, StarOff } from 'lucide-react';
+import { Loader2, RefreshCcw, Star, StarOff, Sparkles } from 'lucide-react';
+import Link from 'next/link';
 
 import {
   ApiError,
@@ -22,11 +23,12 @@ import {
   buildWorldSettingOptions,
 } from './catalog/catalog-utils';
 import { PromptCatalogSelect } from './catalog/prompt-catalog-select';
-import { Badge } from './ui/badge';
+import { CollapsibleFilters } from './catalog/collapsible-filters';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
-import { LoadingScene } from './loading-scene';
 import { Skeleton } from './ui/skeleton';
+import { SparkHistoryCard } from './story-spark-history-card';
+import { useInfiniteScroll } from '@/lib/hooks/use-infinite-scroll';
 
 import type { CaptureOptions, Properties } from 'posthog-js';
 import { usePostHog } from 'posthog-js/react';
@@ -54,6 +56,7 @@ export const StorySparkHistory = () => {
   const [entries, setEntries] = useState<StorySparkHistoryEntry[]>([]);
   const [total, setTotal] = useState(0);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [pendingUpdates, setPendingUpdates] = useState<Set<string>>(new Set());
 
@@ -82,29 +85,6 @@ export const StorySparkHistory = () => {
     [posthog],
   );
 
-  const persistStoryForgeSeed = useCallback((entry: StorySparkHistoryEntry) => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-
-    try {
-      sessionStorage.setItem(`writersblock:story-forge:spark:${entry.id}`, JSON.stringify(entry));
-    } catch (error) {
-      console.warn('Failed to persist Story Forge seed from history', error);
-    }
-  }, []);
-
-  const handleOpenInStoryForge = useCallback(
-    (entry: StorySparkHistoryEntry) => {
-      persistStoryForgeSeed(entry);
-      const targetUrl = `/story-forge/spark/${encodeURIComponent(entry.id)}` as Route;
-      router.push(targetUrl);
-      track('story_spark_history.opened_story_forge', {
-        history_id: entry.id,
-      });
-    },
-    [persistStoryForgeSeed, router, track],
-  );
 
   const genreOptions = useMemo(() => {
     if (!catalogs) {
@@ -144,44 +124,73 @@ export const StorySparkHistory = () => {
 
   const isUpdatePending = useCallback((id: string) => pendingUpdates.has(id), [pendingUpdates]);
 
-  const refreshHistory = useCallback(async () => {
-    setIsLoadingHistory(true);
-    setHistoryError(null);
+  const loadHistory = useCallback(
+    async (offset: number = 0, append: boolean = false) => {
+      if (append) {
+        setIsLoadingMore(true);
+      } else {
+        setIsLoadingHistory(true);
+      }
+      setHistoryError(null);
 
-    try {
-      const response = await getStorySparkHistory({
-        favorite: favoritesOnly ? true : undefined,
-        genreId: genreFilter === ALL_GENRES_VALUE ? undefined : genreFilter,
-        plotPointId: plotFilter === ALL_PLOT_POINTS_VALUE ? undefined : plotFilter,
-        worldSettingId: worldFilter === ALL_WORLD_SETTINGS_VALUE ? undefined : worldFilter,
-      });
+      try {
+        const response = await getStorySparkHistory({
+          favorite: favoritesOnly ? true : undefined,
+          genreId: genreFilter === ALL_GENRES_VALUE ? undefined : genreFilter,
+          plotPointId: plotFilter === ALL_PLOT_POINTS_VALUE ? undefined : plotFilter,
+          worldSettingId: worldFilter === ALL_WORLD_SETTINGS_VALUE ? undefined : worldFilter,
+          limit: 20,
+          offset,
+        });
 
-      setEntries(response.storySparks);
-      setTotal(response.total);
-      track('story_spark_history.refresh.succeeded', {
-        total: response.total,
-        favorite_only: favoritesOnly,
-        genre_id: genreFilter === ALL_GENRES_VALUE ? null : genreFilter,
-        plot_point_id: plotFilter === ALL_PLOT_POINTS_VALUE ? null : plotFilter,
-        world_setting_id: worldFilter === ALL_WORLD_SETTINGS_VALUE ? null : worldFilter,
-      });
-    } catch (error) {
-      const message =
-        error instanceof ApiError
-          ? error.message
-          : 'We could not load your story spark history. Please try again soon.';
-      setHistoryError(message);
-      track('story_spark_history.refresh.failed', {
-        is_api_error: error instanceof ApiError,
-      });
-      captureException(error, {
-        source: 'story_spark_history.refresh',
-        message,
-      });
-    } finally {
-      setIsLoadingHistory(false);
-    }
-  }, [captureException, favoritesOnly, genreFilter, plotFilter, track, worldFilter]);
+        if (append) {
+          setEntries((prev) => [...prev, ...response.storySparks]);
+        } else {
+          setEntries(response.storySparks);
+        }
+        setTotal(response.total);
+        track('story_spark_history.load.succeeded', {
+          total: response.total,
+          count: response.storySparks.length,
+          offset,
+          favorite_only: favoritesOnly,
+          genre_id: genreFilter === ALL_GENRES_VALUE ? null : genreFilter,
+          plot_point_id: plotFilter === ALL_PLOT_POINTS_VALUE ? null : plotFilter,
+          world_setting_id: worldFilter === ALL_WORLD_SETTINGS_VALUE ? null : worldFilter,
+        });
+      } catch (error) {
+        const message =
+          error instanceof ApiError
+            ? error.message
+            : 'We could not load your story spark history. Please try again soon.';
+        setHistoryError(message);
+        track('story_spark_history.load.failed', {
+          is_api_error: error instanceof ApiError,
+          offset,
+        });
+        captureException(error, {
+          source: 'story_spark_history.load',
+          message,
+          offset,
+        });
+      } finally {
+        if (append) {
+          setIsLoadingMore(false);
+        } else {
+          setIsLoadingHistory(false);
+        }
+      }
+    },
+    [captureException, favoritesOnly, genreFilter, plotFilter, track, worldFilter],
+  );
+
+  const refreshHistory = useCallback(() => {
+    void loadHistory(0, false);
+  }, [loadHistory]);
+
+  const loadMore = useCallback(() => {
+    void loadHistory(entries.length, true);
+  }, [loadHistory, entries.length]);
 
   useEffect(() => {
     let cancelled = false;
@@ -233,9 +242,18 @@ export const StorySparkHistory = () => {
     };
   }, [captureException, track]);
 
+  // Reset and reload when filters change
   useEffect(() => {
-    void refreshHistory();
-  }, [refreshHistory]);
+    setEntries([]);
+    void loadHistory(0, false);
+  }, [favoritesOnly, genreFilter, plotFilter, worldFilter, loadHistory]);
+
+  // Infinite scroll hook
+  const { sentinelRef } = useInfiniteScroll({
+    hasMore: entries.length < total,
+    isLoading: isLoadingMore || isLoadingHistory,
+    onLoadMore: loadMore,
+  });
 
   const toggleFavorites = useCallback(() => {
     setFavoritesOnly((previous) => {
@@ -286,14 +304,22 @@ export const StorySparkHistory = () => {
       setPendingUpdate(entry.id, true);
       setHistoryError(null);
 
+      // Optimistically update local state
+      setEntries((prev) =>
+        prev.map((e) => (e.id === entry.id ? { ...e, isFavorite: nextFavorite } : e)),
+      );
+
       try {
         await updateStorySparkHistory(entry.id, { isFavorite: nextFavorite });
         track('story_spark_history.favorite_updated', {
           history_id: entry.id,
           next_favorite: nextFavorite,
         });
-        await refreshHistory();
       } catch (error) {
+        // Revert optimistic update on error
+        setEntries((prev) =>
+          prev.map((e) => (e.id === entry.id ? { ...e, isFavorite: entry.isFavorite } : e)),
+        );
         const message =
           error instanceof ApiError
             ? error.message
@@ -313,7 +339,7 @@ export const StorySparkHistory = () => {
         setPendingUpdate(entry.id, false);
       }
     },
-    [captureException, refreshHistory, setPendingUpdate, track],
+    [captureException, setPendingUpdate, track],
   );
 
   if (isCatalogLoading) {
@@ -421,35 +447,37 @@ export const StorySparkHistory = () => {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <PromptCatalogSelect
-              id="genre-filter"
-              label="Genre"
-              placeholder="All genres"
-              value={genreFilter === ALL_GENRES_VALUE ? undefined : genreFilter}
-              onValueChange={updateGenreFilter}
-              options={genreOptions}
-              includeAllOption={{ id: ALL_GENRES_VALUE, label: 'All genres' }}
-            />
-            <PromptCatalogSelect
-              id="plot-filter"
-              label="Plot point"
-              placeholder="All plot points"
-              value={plotFilter === ALL_PLOT_POINTS_VALUE ? undefined : plotFilter}
-              onValueChange={updatePlotFilter}
-              options={plotPointOptions}
-              includeAllOption={{ id: ALL_PLOT_POINTS_VALUE, label: 'All plot points' }}
-            />
-            <PromptCatalogSelect
-              id="world-filter"
-              label="World setting"
-              placeholder="All settings"
-              value={worldFilter === ALL_WORLD_SETTINGS_VALUE ? undefined : worldFilter}
-              onValueChange={updateWorldFilter}
-              options={worldSettingOptions}
-              includeAllOption={{ id: ALL_WORLD_SETTINGS_VALUE, label: 'All settings' }}
-            />
-          </div>
+          <CollapsibleFilters>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <PromptCatalogSelect
+                id="genre-filter"
+                label="Genre"
+                placeholder="All genres"
+                value={genreFilter === ALL_GENRES_VALUE ? undefined : genreFilter}
+                onValueChange={updateGenreFilter}
+                options={genreOptions}
+                includeAllOption={{ id: ALL_GENRES_VALUE, label: 'All genres' }}
+              />
+              <PromptCatalogSelect
+                id="plot-filter"
+                label="Plot point"
+                placeholder="All plot points"
+                value={plotFilter === ALL_PLOT_POINTS_VALUE ? undefined : plotFilter}
+                onValueChange={updatePlotFilter}
+                options={plotPointOptions}
+                includeAllOption={{ id: ALL_PLOT_POINTS_VALUE, label: 'All plot points' }}
+              />
+              <PromptCatalogSelect
+                id="world-filter"
+                label="World setting"
+                placeholder="All settings"
+                value={worldFilter === ALL_WORLD_SETTINGS_VALUE ? undefined : worldFilter}
+                onValueChange={updateWorldFilter}
+                options={worldSettingOptions}
+                includeAllOption={{ id: ALL_WORLD_SETTINGS_VALUE, label: 'All settings' }}
+              />
+            </div>
+          </CollapsibleFilters>
           {historyError ? <p className="text-sm text-red-600">{historyError}</p> : null}
           <p className="text-sm text-foreground/70">Total sparks: {total}</p>
         </CardContent>
@@ -476,73 +504,38 @@ export const StorySparkHistory = () => {
           </div>
         ) : entries.length === 0 ? (
           <Card>
-            <CardContent className="py-8 text-center text-sm text-foreground/70">
-              You haven’t forged any sparks yet. Generate one to see it appear here.
+            <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+              <Sparkles className="mb-4 h-12 w-12 text-muted-foreground" />
+              <CardTitle className="mb-2">No story sparks yet</CardTitle>
+              <CardDescription className="max-w-sm mb-4">
+                Generate your first story spark to see it appear here.
+              </CardDescription>
+              <Button asChild>
+                <Link href={'/story-spark' as Route}>
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  Generate New Spark
+                </Link>
+              </Button>
             </CardContent>
           </Card>
         ) : (
-          entries.map((entry) => (
-            <Card key={entry.id}>
-              <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex flex-wrap gap-2">
-                  <Badge>{entry.genre.name}</Badge>
-                  <Badge variant="outline">{entry.plotPoint.name}</Badge>
-                  <Badge variant="outline">{entry.worldSetting.name}</Badge>
-                  {entry.hasActiveSession ? (
-                    <Badge variant="default" className="bg-green-600 hover:bg-green-700">
-                      In Progress
-                    </Badge>
-                  ) : null}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant={entry.isFavorite ? 'default' : 'outline'}
-                    size="sm"
-                    disabled={isUpdatePending(entry.id)}
-                    onClick={() => {
-                      void handleFavoriteToggle(entry);
-                    }}
-                  >
-                    {isUpdatePending(entry.id) ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
-                    ) : entry.isFavorite ? (
-                      <Star className="mr-2 h-4 w-4" aria-hidden />
-                    ) : (
-                      <StarOff className="mr-2 h-4 w-4" aria-hidden />
-                    )}
-                    {entry.isFavorite ? 'Favourited' : 'Mark favourite'}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      handleOpenInStoryForge(entry);
-                    }}
-                  >
-                    Open in Story Forge
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <h3 className="font-display text-lg text-foreground">
-                    {entry.storySpark.title ?? 'Untitled spark'}
-                  </h3>
-                  <p className="mt-2 rounded-lg border border-border/60 bg-muted/40 p-4 text-sm leading-relaxed text-foreground/90">
-                    {entry.storySpark.body ?? 'No spark body stored for this entry.'}
-                  </p>
-                  {entry.storySpark.hint ? (
-                    <p className="mt-2 rounded-lg border border-border/40 bg-muted/20 p-4 text-sm italic text-foreground/75">
-                      {entry.storySpark.hint}
-                    </p>
-                  ) : null}
-                </div>
-                <p className="text-xs text-foreground/60">
-                  Saved {new Date(entry.createdAt).toLocaleString()}
-                </p>
-              </CardContent>
-            </Card>
-          ))
+          <>
+            {entries.map((entry) => (
+              <SparkHistoryCard
+                key={entry.id}
+                entry={entry}
+                isUpdatePending={isUpdatePending(entry.id)}
+                onFavoriteToggle={handleFavoriteToggle}
+              />
+            ))}
+            {entries.length < total && (
+              <div ref={sentinelRef} className="flex justify-center py-4">
+                {isLoadingMore && (
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
