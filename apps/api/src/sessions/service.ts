@@ -100,6 +100,18 @@ export const listWritingSessions = async ({
   return sessions;
 };
 
+export const countWritingSessions = async ({
+  userId,
+}: {
+  readonly userId: string;
+}): Promise<number> => {
+  return prisma.writingSession.count({
+    where: {
+      clerkUserId: userId,
+    },
+  });
+};
+
 export const saveWritingSession = async ({
   sessionId,
   userId,
