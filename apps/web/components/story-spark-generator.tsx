@@ -1,9 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { RefreshCcw, Shuffle, Sparkles } from 'lucide-react';
+import { Lightbulb, RefreshCcw, Shuffle, Sparkles } from 'lucide-react';
 import type { CaptureOptions, Properties } from 'posthog-js';
 import { usePostHog } from 'posthog-js/react';
 
@@ -90,6 +90,7 @@ export const StorySparkGenerator = () => {
   const [result, setResult] = useState<StorySparkViewModel | null>(null);
   const [lastRequest, setLastRequest] = useState<StorySparkRequestBody | null>(null);
   const [areControlsOpen, setAreControlsOpen] = useState(false);
+  const resultRef = useRef<HTMLDivElement>(null);
 
   const router = useRouter();
   const posthog = usePostHog();
@@ -100,10 +101,7 @@ export const StorySparkGenerator = () => {
     }
 
     try {
-      sessionStorage.setItem(
-        `writersblock:story-forge:spark:${entry.id}`,
-        JSON.stringify(entry),
-      );
+      sessionStorage.setItem(`writersblock:story-forge:spark:${entry.id}`, JSON.stringify(entry));
     } catch (error) {
       console.warn('Failed to persist Story Forge seed', error);
     }
@@ -192,6 +190,15 @@ export const StorySparkGenerator = () => {
       media.removeEventListener('change', syncControlsVisibility);
     };
   }, []);
+
+  useEffect(() => {
+    if (result && window.innerWidth < 1024 && resultRef.current) {
+      // Small delay to ensure render is complete and layout has adjusted
+      setTimeout(() => {
+        resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    }
+  }, [result]);
 
   const genreGroups = useMemo(() => {
     if (!catalogs) {
@@ -446,12 +453,12 @@ export const StorySparkGenerator = () => {
         <div className="space-y-4">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-base">
+              <div className="text-base font-semibold leading-none">
                 <Skeleton className="h-5 w-32" />
-              </CardTitle>
-              <CardDescription>
+              </div>
+              <div className="text-sm text-muted-foreground">
                 <Skeleton className="h-4 w-48 mt-2" />
-              </CardDescription>
+              </div>
             </CardHeader>
             <CardContent className="space-y-3">
               <Skeleton className="h-10 w-full" />
@@ -459,12 +466,12 @@ export const StorySparkGenerator = () => {
           </Card>
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-base">
+              <div className="text-base font-semibold leading-none">
                 <Skeleton className="h-5 w-32" />
-              </CardTitle>
-              <CardDescription>
+              </div>
+              <div className="text-sm text-muted-foreground">
                 <Skeleton className="h-4 w-56 mt-2" />
-              </CardDescription>
+              </div>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="space-y-3">
@@ -491,12 +498,12 @@ export const StorySparkGenerator = () => {
         </div>
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
+            <div className="text-base font-semibold leading-none">
               <Skeleton className="h-5 w-32" />
-            </CardTitle>
-            <CardDescription>
+            </div>
+            <div className="text-sm text-muted-foreground">
               <Skeleton className="h-4 w-48 mt-2" />
-            </CardDescription>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <Skeleton className="h-6 w-3/4" />
@@ -545,38 +552,35 @@ export const StorySparkGenerator = () => {
     (setting) => setting.id === selectedWorldSettingId,
   );
 
-  const isGenerateDisabled =
-    !selectedGenreId || !selectedPlotPointId || !selectedWorldSettingId || isActionLoading;
-
   return (
     <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:space-y-0">
       <div className="space-y-4">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Quick spark</CardTitle>
+            <CardDescription>Jump straight to a surprise spark.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Button
+              className="w-full"
+              disabled={isActionLoading}
+              onClick={() => {
+                void handleRandomStorySpark();
+              }}
+              variant="default"
+            >
+              <Sparkles className="mr-2 h-4 w-4" aria-hidden /> Generate random spark
+            </Button>
+          </CardContent>
+        </Card>
+
         <div className="lg:hidden">
           <Button className="w-full" variant="outline" onClick={toggleControls}>
-            {areControlsOpen ? 'Hide idea builder' : 'Show idea builder'}
+            {areControlsOpen ? 'Hide custom options' : 'Customize ingredients'}
           </Button>
         </div>
 
         <section className={`space-y-4 ${areControlsOpen ? 'block' : 'hidden'} lg:block`}>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base">Quick spark</CardTitle>
-              <CardDescription>Jump straight to a surprise spark.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Button
-                className="w-full"
-                disabled={isActionLoading}
-                onClick={() => {
-                  void handleRandomStorySpark();
-                }}
-                variant="default"
-              >
-                <Sparkles className="mr-2 h-4 w-4" aria-hidden /> Generate random spark
-              </Button>
-            </CardContent>
-          </Card>
-
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base">Custom spark</CardTitle>
@@ -631,7 +635,7 @@ export const StorySparkGenerator = () => {
                 <Button
                   type="button"
                   className="w-full sm:w-auto"
-                  disabled={isGenerateDisabled}
+                  disabled={isActionLoading}
                   onClick={() => {
                     void handleCreateStorySpark();
                   }}
@@ -645,7 +649,7 @@ export const StorySparkGenerator = () => {
         </section>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-4" ref={resultRef}>
         <Card>
           <CardHeader className="space-y-1">
             <CardTitle className="text-base">Spark preview</CardTitle>
@@ -655,26 +659,9 @@ export const StorySparkGenerator = () => {
           </CardHeader>
           <CardContent className="space-y-5">
             {isActionLoading ? (
-              <Card>
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Skeleton className="h-5 w-32 mb-2" />
-                      <Skeleton className="h-4 w-full max-w-md" />
-                    </div>
-                    <Skeleton className="h-6 w-16" />
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <Skeleton className="h-6 w-3/4" />
-                  <Skeleton className="h-24 w-full" />
-                  <div className="flex gap-2">
-                    <Skeleton className="h-5 w-16" />
-                    <Skeleton className="h-5 w-20" />
-                    <Skeleton className="h-5 w-24" />
-                  </div>
-                </CardContent>
-              </Card>
+              <div className="flex min-h-[300px] w-full items-center justify-center rounded-lg border border-dashed border-muted bg-muted/10 p-8">
+                <LoadingScene label="Forging your story spark..." />
+              </div>
             ) : null}
             {actionError ? (
               <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -703,13 +690,15 @@ export const StorySparkGenerator = () => {
                 </div>
               </div>
             ) : (
-              <div className="space-y-3 text-sm text-muted-foreground">
-                <p>
-                  Generate a story spark to see its title, description, and hint. You can keep
-                  regenerating until the idea feels right.
+              <div className="flex flex-col items-center justify-center space-y-3 rounded-lg border-2 border-dashed border-muted bg-muted/20 p-8 text-center text-muted-foreground">
+                <Lightbulb className="h-10 w-10 opacity-20" aria-hidden />
+                <p className="text-sm">
+                  Select your ingredients or let fate decide.
+                  <br />
+                  Your next story begins with a spark.
                 </p>
                 {(currentGenre || currentPlot || currentWorld) && (
-                  <div className="space-y-2 rounded-lg border border-border/60 bg-muted/30 p-3">
+                  <div className="mt-2 space-y-2 rounded-lg border border-border/60 bg-background/50 p-3 text-left w-full">
                     <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                       Planned ingredients
                     </p>
