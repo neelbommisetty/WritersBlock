@@ -11,6 +11,7 @@ const ensureCatalogsSeededMock = vi.fn();
 const listStorySparkHistoryMock = vi.fn();
 const updateStorySparkHistoryMock = vi.fn();
 const findStorySparkHistoryForUserMock = vi.fn();
+const countStorySparkHistoryMock = vi.fn();
 
 vi.mock('../catalog/service.js', () => ({
   ensureCatalogsSeeded: ensureCatalogsSeededMock,
@@ -27,6 +28,7 @@ vi.mock('../storySparkHistory/service.js', () => ({
   findStorySparkHistoryForUser: findStorySparkHistoryForUserMock,
   listStorySparkHistory: listStorySparkHistoryMock,
   updateStorySparkHistory: updateStorySparkHistoryMock,
+  countStorySparkHistory: countStorySparkHistoryMock,
 }));
 
 const { baseHistoryEntry } = await import('./helpers.js');
@@ -44,6 +46,7 @@ beforeEach(async () => {
   listStorySparkHistoryMock.mockResolvedValue([baseHistoryEntry]);
   updateStorySparkHistoryMock.mockResolvedValue(baseHistoryEntry);
   findStorySparkHistoryForUserMock.mockResolvedValue(baseHistoryEntry);
+  countStorySparkHistoryMock.mockResolvedValue(1);
 
   const serverModule = await import('../server.js');
   app = serverModule.default;
@@ -66,6 +69,12 @@ describe('story spark history routes', () => {
     expect(listStorySparkHistoryMock).toHaveBeenCalledWith({
       userId: 'user_123',
       filters: {},
+      limit: 50,
+      offset: 0,
+    });
+    expect(countStorySparkHistoryMock).toHaveBeenCalledWith({
+      userId: 'user_123',
+      filters: {},
     });
   });
 
@@ -75,6 +84,12 @@ describe('story spark history routes', () => {
     expect(listStorySparkHistoryMock).toHaveBeenCalledWith({
       userId: 'user_123',
       filters: { favorite: true },
+      limit: 50,
+      offset: 0,
+    });
+    expect(countStorySparkHistoryMock).toHaveBeenCalledWith({
+      userId: 'user_123',
+      filters: { favorite: true },
     });
   });
 
@@ -82,6 +97,12 @@ describe('story spark history routes', () => {
     const response = await perform(app, '/story-sparks?genreId=fantasy.epic');
     expect(response.status).toBe(200);
     expect(listStorySparkHistoryMock).toHaveBeenCalledWith({
+      userId: 'user_123',
+      filters: { genreId: 'fantasy.epic' },
+      limit: 50,
+      offset: 0,
+    });
+    expect(countStorySparkHistoryMock).toHaveBeenCalledWith({
       userId: 'user_123',
       filters: { genreId: 'fantasy.epic' },
     });
@@ -139,6 +160,114 @@ describe('story spark history routes', () => {
     });
 
     expect(response.status).toBe(400);
+  });
+
+  describe('pagination', () => {
+    it('applies default pagination when no params provided', async () => {
+      const response = await perform(app, '/story-sparks');
+      expect(response.status).toBe(200);
+      expect(listStorySparkHistoryMock).toHaveBeenCalledWith({
+        userId: 'user_123',
+        filters: {},
+        limit: 50,
+        offset: 0,
+      });
+    });
+
+    it('applies custom limit and offset', async () => {
+      const response = await perform(app, '/story-sparks?limit=20&offset=10');
+      expect(response.status).toBe(200);
+      expect(listStorySparkHistoryMock).toHaveBeenCalledWith({
+        userId: 'user_123',
+        filters: {},
+        limit: 20,
+        offset: 10,
+      });
+    });
+
+    it('clamps limit to minimum of 1', async () => {
+      const response = await perform(app, '/story-sparks?limit=0');
+      expect(response.status).toBe(200);
+      expect(listStorySparkHistoryMock).toHaveBeenCalledWith({
+        userId: 'user_123',
+        filters: {},
+        limit: 1,
+        offset: 0,
+      });
+    });
+
+    it('clamps limit to maximum of 100', async () => {
+      const response = await perform(app, '/story-sparks?limit=200');
+      expect(response.status).toBe(200);
+      expect(listStorySparkHistoryMock).toHaveBeenCalledWith({
+        userId: 'user_123',
+        filters: {},
+        limit: 100,
+        offset: 0,
+      });
+    });
+
+    it('clamps offset to minimum of 0', async () => {
+      const response = await perform(app, '/story-sparks?offset=-5');
+      expect(response.status).toBe(200);
+      expect(listStorySparkHistoryMock).toHaveBeenCalledWith({
+        userId: 'user_123',
+        filters: {},
+        limit: 50,
+        offset: 0,
+      });
+    });
+
+    it('handles invalid limit by defaulting to 50', async () => {
+      const response = await perform(app, '/story-sparks?limit=invalid');
+      expect(response.status).toBe(200);
+      expect(listStorySparkHistoryMock).toHaveBeenCalledWith({
+        userId: 'user_123',
+        filters: {},
+        limit: 50,
+        offset: 0,
+      });
+    });
+
+    it('handles invalid offset by defaulting to 0', async () => {
+      const response = await perform(app, '/story-sparks?offset=invalid');
+      expect(response.status).toBe(200);
+      expect(listStorySparkHistoryMock).toHaveBeenCalledWith({
+        userId: 'user_123',
+        filters: {},
+        limit: 50,
+        offset: 0,
+      });
+    });
+
+    it('combines pagination with filters', async () => {
+      const response = await perform(app, '/story-sparks?favorite=true&limit=25&offset=5');
+      expect(response.status).toBe(200);
+      expect(listStorySparkHistoryMock).toHaveBeenCalledWith({
+        userId: 'user_123',
+        filters: { favorite: true },
+        limit: 25,
+        offset: 5,
+      });
+      expect(countStorySparkHistoryMock).toHaveBeenCalledWith({
+        userId: 'user_123',
+        filters: { favorite: true },
+      });
+    });
+
+    it('returns total count from countStorySparkHistory', async () => {
+      countStorySparkHistoryMock.mockResolvedValue(42);
+      listStorySparkHistoryMock.mockResolvedValue([baseHistoryEntry]);
+      
+      const response = await perform(app, '/story-sparks');
+      expect(response.status).toBe(200);
+      const payload = (await response.json()) as {
+        total: number;
+        storySparks: typeof baseHistoryEntry[];
+      };
+      expect(payload.total).toBe(42);
+      expect(payload.storySparks).toEqual([baseHistoryEntry]);
+    });
   });
 });
 
