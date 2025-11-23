@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import type { Route } from 'next';
 import { Menu, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -51,7 +52,7 @@ export function MobileNav() {
                 Story spark generator
               </Link>
               <Link
-                href="/history"
+                href={'/history' as Route}
                 className="flex w-full items-center rounded-md p-2 hover:bg-accent/10 hover:text-accent transition-colors"
                 onClick={() => setIsOpen(false)}
               >
