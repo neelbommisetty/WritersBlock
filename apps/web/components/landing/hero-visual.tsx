@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import { Sparkles, Globe, BookOpen } from 'lucide-react';
 
@@ -26,7 +26,9 @@ export function HeroVisual() {
 
           <div className="space-y-1">
             <span className="text-xs font-medium uppercase text-muted-foreground">Plot Point</span>
-            <p className="text-base">A retired detective discovers their memories have been tampered with.</p>
+            <p className="text-base">
+              A retired detective discovers their memories have been tampered with.
+            </p>
           </div>
 
           <div className="space-y-1">
@@ -47,4 +49,3 @@ export function HeroVisual() {
     </div>
   );
 }
-
