@@ -22,11 +22,30 @@ for the desktop scaffold are recorded in the
 
 ## Tooling
 
-Use Node.js `>=22.12.0 <23` and pnpm 10.19.0. NEE-31 will pin the exact Node 22
-patch used by local development and CI.
+Use Node.js 22.23.1 and pnpm 10.34.5. The supported development range remains
+Node.js `>=22.12.0 <23`, but local development and CI use the exact `.nvmrc`
+patch. Node type definitions stay on major 22; Electron's separately bundled
+runtime is documented in the desktop stack decision.
+
+Install and activate the pinned tools through nvm and Corepack:
 
 ```bash
-pnpm install
+nvm install
+nvm use
+corepack enable
+corepack install
+node --version
+pnpm --version
+```
+
+Node 22's official distributions include Corepack. If a platform-specific Node
+package omitted it, install the compatible userland release with
+`npm install --global corepack@0.35.0`, then repeat `corepack enable` and
+`corepack install`. The root `packageManager` field makes Corepack select the
+repository's exact pnpm version.
+
+```bash
+pnpm install --frozen-lockfile
 pnpm build
 pnpm test
 pnpm lint
