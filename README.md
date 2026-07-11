@@ -16,9 +16,14 @@ low-level shared libraries.
 
 The binding behavior for the first vertical slice is in the [revision-first MVP product contract](./docs/revision-first-mvp-contract.md).
 
+The reviewed Electron, build, packaging, IPC, renderer-state, and test choices
+for the desktop scaffold are recorded in the
+[desktop library stack decision](./docs/architecture/desktop-library-stack.md).
+
 ## Tooling
 
-Use Node.js 22 and pnpm 10.19.0.
+Use Node.js `>=22.12.0 <23` and pnpm 10.19.0. NEE-31 will pin the exact Node 22
+patch used by local development and CI.
 
 ```bash
 pnpm install

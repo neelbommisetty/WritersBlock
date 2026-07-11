@@ -35,8 +35,9 @@ Selecting an end-of-life Electron merely to embed Node 22 would trade away
 Chromium and Electron security updates, so the scaffold must instead prove that
 shared code works in both the Node 22 toolchain and Electron's bundled runtime.
 
-For the macOS-first MVP, electron-builder owns an unpacked `.app` used by launch
-smoke tests plus a DMG distributable. ZIP output is deferred until an update
+For the macOS-first MVP, electron-builder owns an instrumented unpacked `.app`
+used by bridge smoke tests, a separate release-hardened `.app` used by native
+launch checks, and a DMG distributable. ZIP output is deferred until an update
 channel needs it. Signing, notarization, publishing, and auto-update credentials
 are deployment work and are not added to the scaffold. Native modules are also
 deferred until a concrete storage decision requires one.
@@ -87,13 +88,13 @@ set remains visible in source control rather than relying on packager defaults.
 
 Use the following compatible lines for the initial desktop application:
 
-| Concern                       | Choice                  | Compatible line | Responsibility                                                             | Support and license signal                                              |
-| ----------------------------- | ----------------------- | --------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| UI runtime                    | `react` and `react-dom` | 19.x            | Render the three desktop product spaces                                    | React project; maintained 19.x line; MIT                                |
-| React transform               | `@vitejs/plugin-react`  | 5.x             | Official React integration for Vite                                        | Vite project; compatible with Vite 7; MIT                               |
-| IPC runtime validation        | `zod`                   | 4.x             | Strict request, response, event, and error DTO validation                  | TypeScript-first, zero-dependency project with active 4.x releases; MIT |
-| Unit and contract tests       | `vitest`                | 4.1.x           | Schemas, handlers, preload wrappers, reducers, and components              | Vitest's supported 4.x security-fix line; MIT                           |
-| Packaged Electron smoke tests | `@playwright/test`      | 1.61.x          | Launch a real app and exercise the narrow bridge across process boundaries | Microsoft-maintained; Electron API is experimental; Apache-2.0          |
+| Concern                           | Choice                  | Compatible line | Responsibility                                                              | Support and license signal                                              |
+| --------------------------------- | ----------------------- | --------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| UI runtime                        | `react` and `react-dom` | 19.x            | Render the three desktop product spaces                                     | React project; maintained 19.x line; MIT                                |
+| React transform                   | `@vitejs/plugin-react`  | 5.x             | Official React integration for Vite                                         | Vite project; compatible with Vite 7; MIT                               |
+| IPC runtime validation            | `zod`                   | 4.x             | Strict request, response, event, and error DTO validation                   | TypeScript-first, zero-dependency project with active 4.x releases; MIT |
+| Unit and contract tests           | `vitest`                | 4.1.x           | Schemas, handlers, preload wrappers, reducers, and components               | Vitest's supported 4.x security-fix line; MIT                           |
+| Instrumented Electron smoke tests | `playwright`            | 1.61.x          | Launch an unpacked test app and exercise the narrow bridge across processes | Microsoft-maintained; Electron API is experimental; Apache-2.0          |
 
 NEE-31 pins exact patches after verifying them together. Keep Playwright on one
 reviewed minor because its Electron API remains experimental. Its scope is a
@@ -104,6 +105,43 @@ injectable main-process adapter because Playwright cannot directly intercept
 Electron's native dialog API. If this experimental integration proves flaky,
 replace it through a new decision; do not carry a second Electron driver as a
 fallback dependency.
+
+Playwright's Electron transport requires the Node CLI inspect fuse. Its smoke
+suite therefore runs only against an explicitly instrumented unpacked artifact
+with `EnableNodeCliInspectArguments` enabled. The release packaging step creates
+a separate artifact with that fuse disabled. The final hardened `.app` is
+verified without Playwright: inspect its fuse state, spawn its native executable,
+wait for the structured startup-ready signal, terminate it, and assert a clean
+shutdown. Test and release artifacts use the same compiled application code;
+only their reviewed fuse profiles differ.
+
+Use Vitest as the smoke-suite runner and import Playwright's `_electron` API
+from the direct `playwright` dependency. Do not add `@playwright/test`: its
+public test entry point does not directly expose `_electron`, and relying on
+its transitive `playwright` package would break pnpm's direct-dependency
+discipline.
+
+The version snapshot evaluated on 2026-07-11 was:
+
+| Package                 | Evaluated version | Allowed range for NEE-31    |
+| ----------------------- | ----------------- | --------------------------- |
+| `electron`              | 43.1.0            | Exact 43.x patch            |
+| `electron-vite`         | 5.0.0             | Compatible 5.x              |
+| `vite`                  | 7.3.6             | Compatible 7.x only         |
+| `electron-builder`      | 26.15.3           | Compatible stable 26.x      |
+| `@electron/fuses`       | 2.1.3             | Compatible 2.x              |
+| `react` and `react-dom` | 19.2.7            | Matching compatible 19.x    |
+| `@vitejs/plugin-react`  | 5.2.0             | Compatible 5.x only         |
+| `zod`                   | 4.4.3             | Compatible 4.x              |
+| `vitest`                | 4.1.10            | Compatible 4.1.x            |
+| `playwright`            | 1.61.1            | Exact reviewed 1.61.x patch |
+
+`@vitejs/plugin-react` 6 requires Vite 8, so it is excluded with Vite 8.
+Electron and Playwright are pinned more narrowly because they ship or drive the
+application runtime. NEE-31 may select a newer patch inside an allowed range
+only after repeating the compatibility, license, clean-install, build, and test
+checks. Moving outside a range is an architecture decision, not routine package
+maintenance.
 
 ### IPC contract shape
 
@@ -137,8 +175,46 @@ Vitest owns fast tests of pure contracts, sender authorization, handler
 orchestration, preload wrappers, reducers, and components. Tests mock the
 application-service boundary, not Electron's security behavior. Playwright owns
 the few checks that require a real Electron main process, preload, renderer, and
-packaged output. This keeps most failures deterministic while still proving the
-health command and malformed-payload path across the actual bridge.
+instrumented unpacked output. A plain process harness owns the final hardened
+application launch check. This keeps most failures deterministic while still
+proving the health command and malformed-payload path across the actual bridge
+without weakening the release fuse profile.
+
+## Direct-dependency rule for NEE-8
+
+NEE-8 may add only the direct dependencies accepted in this record and pinned
+by NEE-31. Normal transitive dependencies selected by those packages are not
+separate architecture choices. Any additional direct runtime, build, state,
+IPC, test, packaging, logging, or native dependency requires this record to be
+updated with its responsibility, compatibility range, support signal, license,
+security-boundary effect, and rejected alternatives before it is installed.
+
+This rule does not force every accepted package into the first scaffold. If a
+package's responsibility is not exercised by NEE-8, omit it. In particular,
+external state stores, query caches, auto-updaters, native modules, publishing
+plugins, signing credential helpers, and secondary test drivers remain
+deferred.
+
+## Workspace and tooling integration
+
+`apps/desktop` owns these dependencies and exposes workspace-local `dev`,
+`build`, `typecheck`, `test`, `test:smoke`, and `package` scripts. Root commands
+delegate to those scripts through Turbo. Keep pnpm's normal isolated linking;
+internal domain or storage dependencies use `workspace:*`, and no tool may
+require a repo-wide hoisted linker.
+
+The `dev` task is persistent and non-cacheable. `build` emits the main, bundled
+CommonJS preload, and renderer outputs. `package` depends on `build`, emits to a
+declared release directory, and is non-cacheable because its application bundle
+is platform-, architecture-, fuse-, and signing-environment-specific. Tests and
+typechecking depend on the builds they consume and declare their normal Turbo
+inputs and outputs.
+
+Vite transpilation is not typechecking. Main, preload/contracts, and renderer
+each use strict TypeScript configurations with the correct Node or DOM library
+surface, and a separate `tsc --noEmit` or project-reference task must pass under
+`pnpm typecheck`. Renderer TypeScript configuration must not include Node or
+Electron ambient types.
 
 ## Primary evidence
 
@@ -152,6 +228,7 @@ health command and malformed-payload path across the actual bridge.
 - [Electron Forge pnpm installation constraint](https://www.electronforge.io/)
 - [Electron packaging recommendation and alternatives](https://www.electronjs.org/docs/latest/tutorial/forge-overview)
 - [electron-builder documentation](https://www.electron.build/docs/)
+- [electron-builder monorepo and app-directory layout](https://www.electron.build/docs/contents/)
 - [electron-builder macOS targets](https://www.electron.build/mac/)
 - [Electron fuses](https://www.electronjs.org/docs/latest/tutorial/fuses)
 - [Zod requirements](https://zod.dev/)
@@ -161,7 +238,24 @@ health command and malformed-payload path across the actual bridge.
 - [Playwright Electron API and limitations](https://playwright.dev/docs/api/class-electron)
 - [Playwright system requirements](https://playwright.dev/docs/intro)
 
-## Pending decisions in this record
+License files were checked directly for
+[Electron](https://github.com/electron/electron/blob/main/LICENSE),
+[electron-vite](https://github.com/alex8088/electron-vite/blob/master/LICENSE),
+[Vite](https://github.com/vitejs/vite/blob/main/LICENSE),
+[its React plugin](https://github.com/vitejs/vite-plugin-react/blob/main/LICENSE),
+[electron-builder](https://github.com/electron-userland/electron-builder/blob/master/LICENSE),
+[@electron/fuses](https://github.com/electron/fuses/blob/main/LICENSE),
+[React](https://github.com/facebook/react/blob/main/LICENSE),
+[Zod](https://github.com/colinhacks/zod/blob/main/LICENSE),
+[Vitest](https://github.com/vitest-dev/vitest/blob/main/LICENSE), and
+[Playwright](https://github.com/microsoft/playwright/blob/main/LICENSE).
 
-NEE-34 reviews the complete matrix, rejected alternatives, and boundary before
-NEE-30 is closed.
+## Review outcome
+
+The selected stack covers every concern required to scaffold NEE-8 without
+making renderer code privileged or introducing speculative application
+infrastructure. The build and packaging responsibilities do not overlap, the
+declared peer ranges intersect on Node 22.12+ and Vite 7, every selected package
+has a permissive license, and each non-Electron dependency can be replaced
+without changing the durable Writing Project model. NEE-31 must turn this
+compatible set into an exact, reproducible baseline before NEE-8 begins.
