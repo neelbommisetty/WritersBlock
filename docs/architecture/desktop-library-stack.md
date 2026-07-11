@@ -225,6 +225,12 @@ surface, and a separate `tsc --noEmit` or project-reference task must pass under
 `pnpm typecheck`. Renderer TypeScript configuration must not include Node or
 Electron ambient types.
 
+CI configuration is not part of the current foundation and no GitHub Actions
+workflow is checked in. Any future CI ticket must inherit Node 22.23.1, pnpm
+10.34.5, frozen-lockfile installation, `pnpm verify:toolchain`, and the root
+quality gates unless it first updates this decision and the machine-readable
+baseline.
+
 ## Primary evidence
 
 - [Electron security checklist](https://www.electronjs.org/docs/latest/tutorial/security)
