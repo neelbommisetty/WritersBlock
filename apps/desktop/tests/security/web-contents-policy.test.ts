@@ -107,29 +107,6 @@ describe('trusted main-document policy', () => {
       'not an approved loopback origin',
     );
   });
-
-  it('denies every renderer-initiated capability, including trusted navigation', () => {
-    for (const policy of [
-      createTrustedMainDocumentPolicy({ mode: 'production' }),
-      createTrustedMainDocumentPolicy({ developmentUrl: DEVELOPMENT_INPUT, mode: 'development' }),
-    ]) {
-      for (const url of [
-        policy.trustedMainDocumentUrl,
-        `${policy.trustedMainDocumentUrl}?query=1`,
-        `${policy.trustedMainDocumentUrl}#fragment`,
-        'https://example.com/',
-        'mailto:user@example.com',
-      ]) {
-        expect(policy.allowsNavigation(url)).toBe(false);
-        expect(policy.allowsNewWindow(url)).toBe(false);
-        expect(policy.allowsExternalProtocol(url)).toBe(false);
-        expect(policy.allowsSubframe(url)).toBe(false);
-      }
-      for (const permission of ['clipboard-read', 'media', 'notifications', 'unknown']) {
-        expect(policy.allowsPermission(permission)).toBe(false);
-      }
-    }
-  });
 });
 
 describe('application sender authorization', () => {

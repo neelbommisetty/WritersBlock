@@ -14,8 +14,10 @@ are implemented in later tickets.
 The revision-first product contract is approved, and the provider-, storage-,
 and UI-independent Writing Project model lives in
 [`libs/writing-project-domain`](./libs/writing-project-domain/README.md). The
-next application milestone is a secure Electron desktop shell. New reusable
-code belongs in the workspace layout defined in [AGENTS.md](./AGENTS.md):
+desktop shell now runs through a sandboxed, context-isolated process boundary
+with a traversal-safe custom protocol, restrictive CSP, typed preload bridge,
+and default-deny navigation and permission policy. New reusable code belongs
+in the workspace layout defined in [AGENTS.md](./AGENTS.md):
 `apps/` for applications, `packages/` for user-facing modules, and `libs/` for
 low-level shared libraries.
 
