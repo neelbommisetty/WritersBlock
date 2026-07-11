@@ -4,81 +4,18 @@
     "package.json",
     "pnpm-lock.yaml",
     "tsconfig.base.json",
-    "eslint.config.js",
-    "vitest.config.ts"
+    "eslint.config.js"
   ],
-  "globalEnv": [
-    "ANTHROPIC_API_KEY",
-    "CLERK_JWT_TEMPLATE_NAME",
-    "CLERK_PUBLISHABLE_KEY",
-    "CLERK_SECRET_KEY",
-    "DATABASE_URL",
-    "GOOGLE_GEMINI_API_KEY",
-    "LOG_LEVEL",
-    "NODE_ENV",
-    "NEXT_PUBLIC_API_BASE_URL",
-    "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
-    "NEXT_PUBLIC_POSTHOG_HOST",
-    "NEXT_PUBLIC_POSTHOG_KEY",
-    "OPENAI_API_KEY",
-    "PORT",
-    "POSTHOG_API_KEY",
-    "POSTHOG_HOST",
-    "VERCEL",
-    "VERCEL_BRANCH_URL",
-    "VERCEL_DEPLOYMENT_ID",
-    "VERCEL_ENV",
-    "VERCEL_GIT_COMMIT_REF",
-    "VERCEL_GIT_COMMIT_SHA",
-    "VERCEL_ORG_ID",
-    "VERCEL_PROJECT_ID",
-    "VERCEL_PROJECT_PRODUCTION_URL",
-    "VERCEL_REGION",
-    "VERCEL_URL"
-  ],
+  "globalEnv": ["NODE_ENV"],
   "tasks": {
-    "workspace:prisma": {
-      "cache": false,
-      "inputs": [
-        "apps/api/prisma/schema.prisma",
-        "apps/api/prisma/**"
-      ],
-      "outputs": [
-        "node_modules/.pnpm/@prisma+client@*/node_modules/.prisma/client/**"
-      ]
-    },
     "build": {
-      "dependsOn": ["workspace:prisma", "typecheck", "^build", "^typecheck"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "src/**",
-        "app/**",
-        "components/**",
-        "lib/**",
-        "public/**",
-        "index.html",
-        "next.config.*",
-        "vite.config.*",
-        "rollup.config.*",
-        "tsconfig*.json"
-      ],
-      "outputs": ["dist/**", ".next/**"]
+      "dependsOn": ["typecheck", "^build", "^typecheck"],
+      "inputs": ["$TURBO_DEFAULT$", "src/**", "tsconfig*.json"],
+      "outputs": ["dist/**"]
     },
     "dev": {
-      "dependsOn": ["workspace:prisma", "^build"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "src/**",
-        "app/**",
-        "components/**",
-        "lib/**",
-        "public/**",
-        "index.html",
-        "next.config.*",
-        "vite.config.*",
-        "rollup.config.*",
-        "tsconfig*.json"
-      ],
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "src/**", "tsconfig*.json"],
       "outputs": [],
       "cache": false,
       "persistent": true
@@ -98,7 +35,7 @@
       "outputs": []
     },
     "test": {
-      "dependsOn": ["workspace:prisma", "typecheck", "^build", "^typecheck"],
+      "dependsOn": ["typecheck", "^build", "^typecheck"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "src/**",
@@ -112,7 +49,7 @@
       "outputs": []
     },
     "typecheck": {
-      "dependsOn": ["workspace:prisma", "^build", "^typecheck"],
+      "dependsOn": ["^build", "^typecheck"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "src/**",
