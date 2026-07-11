@@ -1,0 +1,105 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  createJsonLinesSink,
+  DesktopOperationalEventSchema,
+  type DesktopOperationalEvent,
+} from '../../../src/main/instrumentation/index.js';
+
+const BASE_EVENT = {
+  appVersion: '0.1.0',
+  durationMs: 12.5,
+  method: 'BOOT',
+  occurredAt: 1_750_000_000_000,
+  process: 'main',
+  route: 'desktop:startup',
+  schemaVersion: 1,
+} as const;
+
+const EVENTS = [
+  {
+    ...BASE_EVENT,
+    event: 'desktop.startup.succeeded',
+    outcome: 'success',
+  },
+  {
+    ...BASE_EVENT,
+    errorCode: 'STARTUP_FAILED',
+    event: 'desktop.startup.failed',
+    outcome: 'failure',
+  },
+  {
+    ...BASE_EVENT,
+    event: 'desktop.health.succeeded',
+    method: 'INVOKE',
+    outcome: 'success',
+    route: 'app:health',
+  },
+  {
+    ...BASE_EVENT,
+    errorCode: 'INTERNAL_ERROR',
+    event: 'desktop.health.failed',
+    method: 'INVOKE',
+    outcome: 'failure',
+    route: 'app:health',
+  },
+] as const satisfies readonly DesktopOperationalEvent[];
+
+describe('desktop operational events', () => {
+  it.each(EVENTS)('accepts the exact $event schema', (event) => {
+    expect(DesktopOperationalEventSchema.parse(event)).toEqual(event);
+  });
+
+  it.each(['metadata', 'content', 'prompt', 'path', 'message', 'manuscript'])(
+    'rejects the content-like or arbitrary key %s',
+    (key) => {
+      expect(
+        DesktopOperationalEventSchema.safeParse({ ...EVENTS[0], [key]: 'private prose' }).success,
+      ).toBe(false);
+    },
+  );
+
+  it('rejects raw errors and mismatched route, method, outcome, or error codes', () => {
+    for (const event of [
+      { ...EVENTS[0], error: new Error('private') },
+      { ...EVENTS[0], route: 'https://private.example' },
+      { ...EVENTS[0], method: 'GET' },
+      { ...EVENTS[0], outcome: 'failure' },
+      { ...EVENTS[3], errorCode: 'RAW_PROVIDER_ERROR' },
+    ]) {
+      expect(DesktopOperationalEventSchema.safeParse(event).success).toBe(false);
+    }
+  });
+});
+
+describe('JSON-lines sink', () => {
+  it('writes exactly one validated JSON object per line', () => {
+    const writeLine = vi.fn<(line: string) => void>();
+    const sink = createJsonLinesSink({ writeLine });
+
+    expect(sink.write(EVENTS[2])).toBe(true);
+    expect(writeLine).toHaveBeenCalledOnce();
+    const line = writeLine.mock.calls[0]?.[0];
+    expect(line?.endsWith('\n')).toBe(true);
+    expect(JSON.parse(line ?? '')).toEqual(EVENTS[2]);
+  });
+
+  it('does not stringify or write rejected input', () => {
+    const writeLine = vi.fn<(line: string) => void>();
+    const sink = createJsonLinesSink({ writeLine });
+    const rejected = { ...EVENTS[0], prompt: 'private manuscript prose' };
+
+    expect(sink.write(rejected)).toBe(false);
+    expect(writeLine).not.toHaveBeenCalled();
+  });
+
+  it('contains writer failure without changing application control flow', () => {
+    const sink = createJsonLinesSink({
+      writeLine() {
+        throw new Error('output unavailable');
+      },
+    });
+
+    expect(sink.write(EVENTS[0])).toBe(false);
+  });
+});
