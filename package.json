@@ -14,12 +14,12 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "tsc --noEmit --project tsconfig.json",
+    "build": "turbo run build",
     "dev": "turbo run dev --parallel",
-    "test": "vitest run --passWithNoTests",
-    "test:watch": "vitest",
-    "lint": "eslint .",
-    "typecheck": "tsc --noEmit --project tsconfig.json",
+    "test": "turbo run test",
+    "test:watch": "turbo run test:watch --parallel",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "changeset": "changeset"

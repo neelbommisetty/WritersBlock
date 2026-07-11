@@ -6,7 +6,13 @@ WritersBlock is being rebuilt as a local-first, revision-first desktop workspace
 
 This repository intentionally contains no runnable product surface yet. The deprecated hosted web app, API, database schema, AI routing, Story Spark, and Story Forge code were removed from `main` in preparation for the desktop MVP.
 
-The next implementation work will establish the MVP product contract, the writing-project domain model, and a secure Electron application. New reusable code belongs in the workspace layout defined in [AGENTS.md](./AGENTS.md): `apps/` for applications, `packages/` for user-facing modules, and `libs/` for low-level shared libraries.
+The revision-first product contract is approved, and the provider-, storage-,
+and UI-independent Writing Project model lives in
+[`libs/writing-project-domain`](./libs/writing-project-domain/README.md). The
+next application milestone is a secure Electron desktop shell. New reusable
+code belongs in the workspace layout defined in [AGENTS.md](./AGENTS.md):
+`apps/` for applications, `packages/` for user-facing modules, and `libs/` for
+low-level shared libraries.
 
 The binding behavior for the first vertical slice is in the [revision-first MVP product contract](./docs/revision-first-mvp-contract.md).
 
@@ -23,7 +29,9 @@ pnpm typecheck
 pnpm format:check
 ```
 
-The foundation has no application packages or tests by design. Turborepo remains configured for the workspace packages introduced by the MVP tickets.
+The foundation has no application package yet. Turborepo builds and verifies
+the shared domain library and will orchestrate the desktop and storage packages
+introduced by later MVP tickets.
 
 ## Legacy web-product archive
 

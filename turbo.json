@@ -48,6 +48,11 @@
       ],
       "outputs": []
     },
+    "test:watch": {
+      "dependsOn": ["^build", "^typecheck"],
+      "cache": false,
+      "persistent": true
+    },
     "typecheck": {
       "dependsOn": ["^build", "^typecheck"],
       "inputs": [
