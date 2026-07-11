@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { readdir, stat } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
@@ -16,6 +16,7 @@ import { z } from 'zod';
 
 import { JsonLinesEventCollector } from '../smoke/support/json-lines.js';
 import { sanitizedLaunchEnvironment } from '../support/launch-environment.js';
+import { findPackagedApplication } from '../support/packaged-application.js';
 
 const execFileAsync = promisify(execFile);
 const HARDENED_ROOT = fileURLToPath(new URL('../../release/hardened/', import.meta.url));
@@ -27,30 +28,12 @@ const AsarIntegritySchema = z.record(
   }),
 );
 
-async function findApplications(directory: string): Promise<string[]> {
-  const applications: string[] = [];
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name);
-    if (!entry.isDirectory()) continue;
-    if (entry.name.endsWith('.app')) applications.push(path);
-    else applications.push(...(await findApplications(path)));
-  }
-  return applications;
-}
-
 async function findHardenedApplication(): Promise<{ application: string; executable: string }> {
-  if (process.platform !== 'darwin') {
-    throw new Error('The WritersBlock hardened release verifier is currently macOS-only.');
-  }
-  const applications = await findApplications(HARDENED_ROOT);
-  if (applications.length !== 1) {
-    throw new Error(`Expected one hardened WritersBlock.app, found ${applications.length}.`);
-  }
-  const application = applications[0];
-  if (application === undefined || !application.endsWith('/WritersBlock.app')) {
-    throw new Error('The hardened package is not the expected WritersBlock.app.');
-  }
-  return { application, executable: resolve(application, 'Contents/MacOS/WritersBlock') };
+  return await findPackagedApplication({
+    missingHelp: 'Hardened app not found. Run pnpm package:release first.',
+    profileName: 'hardened release',
+    root: HARDENED_ROOT,
+  });
 }
 
 async function pathExists(path: string): Promise<boolean> {
