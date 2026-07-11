@@ -73,7 +73,7 @@ refresh generated types ahead of other tasks.
 Prompt rows store the Clerk `userId` string in the `clerkUserId` column. There is no local `User`
 table—add one later only if you need to persist metadata that Clerk does not provide.
 
-The Prisma schema lives in [`prisma/schema.prisma`](./prisma/schema.prisma) and migrations are tracked in [`prisma/migrations`](./prisma/migrations). Preview deployments can point to a temporary Neon branch, run `pnpm --filter @writers-block/api prisma:migrate`, and be ready to serve traffic without manual SQL.
+The Prisma schema lives in [`prisma/schema.prisma`](./prisma/schema.prisma) and migrations are tracked in [`prisma/migrations`](./prisma/migrations). The former hosted preview environment has been retired; run `pnpm --filter @writers-block/api prisma:migrate` only against a database you explicitly configure for local development.
 
 Writing sessions and their AI evaluations persist to the `WritingSession` and `WritingSessionEvaluation`
 tables respectively. Sessions store the TipTap JSON payload, plain-text snapshot, prompt linkage, and evaluation

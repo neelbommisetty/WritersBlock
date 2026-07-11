@@ -1,5 +1,7 @@
 # WritersBlock
 
+> **Hosted service retired:** WritersBlock has no production web app or API endpoint. This public repository is retained as a source archive and for local experimentation only.
+
 ## Overview
 
 WritersBlock is a TypeScript monorepo for an AI-assisted writing workspace. It helps writers generate story sparks from curated catalogs, draft against those sparks in a dedicated editor, save their progress, and run AI-powered draft evaluations. The project is technically interesting because the product experience is separated cleanly from the shared AI infrastructure: the web app, API, model routing, schema validation, and evaluation logic all live in distinct workspace packages.
