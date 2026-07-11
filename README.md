@@ -8,6 +8,8 @@ This repository intentionally contains no runnable product surface yet. The depr
 
 The next implementation work will establish the MVP product contract, the writing-project domain model, and a secure Electron application. New reusable code belongs in the workspace layout defined in [AGENTS.md](./AGENTS.md): `apps/` for applications, `packages/` for user-facing modules, and `libs/` for low-level shared libraries.
 
+The binding behavior for the first vertical slice is in the [revision-first MVP product contract](./docs/revision-first-mvp-contract.md).
+
 ## Tooling
 
 Use Node.js 22 and pnpm 10.19.0.
