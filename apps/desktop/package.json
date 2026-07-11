@@ -14,6 +14,7 @@
     "package:release": "pnpm build && pnpm run package",
     "test": "vitest run",
     "test:smoke": "pnpm package:instrumented && vitest run tests/smoke/desktop-application.smoke.test.ts --testTimeout=60000 --hookTimeout=60000",
+    "verify:release": "pnpm package:release && vitest run tests/release/hardened-release.test.ts --testTimeout=60000 --hookTimeout=60000",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit --project tsconfig.main.json && tsc --noEmit --project tsconfig.preload.json && tsc --noEmit --project tsconfig.renderer.json && tsc --noEmit --project tsconfig.test.json"
   },

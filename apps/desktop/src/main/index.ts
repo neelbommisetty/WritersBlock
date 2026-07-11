@@ -29,6 +29,8 @@ const operationalEvents = createDesktopOperationalRecorder({
   }),
 });
 
+process.once('SIGTERM', () => app.quit());
+
 async function createMainWindow(
   environment: ActiveRendererEnvironment,
   rendererSession: Electron.Session,

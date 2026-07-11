@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import {
   findInstrumentedExecutable,
   findPlaywrightElectronLoader,
-  sanitizedLaunchEnvironment,
 } from './support/instrumented-application.js';
 import { JsonLinesEventCollector } from './support/json-lines.js';
+import { sanitizedLaunchEnvironment } from '../support/launch-environment.js';
 
 interface Diagnostics {
   readonly main: string[];

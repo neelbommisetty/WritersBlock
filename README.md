@@ -79,10 +79,52 @@ workspace. Run the desktop shell during development with:
 pnpm --filter @writers-block/desktop dev
 ```
 
-`pnpm test:smoke` is wired through Turbo for the packaged-app checks added by a
-later ticket. `pnpm package` is also reserved for that ticket's hardened
-electron-builder configuration; the desktop workspace already exposes the
-command so the eventual packaging workflow has one stable entry point.
+### Desktop packaging and verification
+
+The current desktop packaging workflow is macOS-first and local-only. It does
+not sign, notarize, publish, auto-update, or run in CI. Install and prime the
+workspace with the pinned toolchain before packaging:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build
+```
+
+Two ASAR profiles are available:
+
+```bash
+# Playwright-capable unpacked app; main-process CLI inspection is enabled.
+pnpm --filter @writers-block/desktop package:instrumented
+
+# Unsigned hardened unpacked app; main-process CLI inspection is disabled.
+pnpm --filter @writers-block/desktop package:release
+```
+
+Both profiles apply the same reviewed Electron fuses apart from that inspection
+switch. Outputs live under `apps/desktop/release/instrumented/` and
+`apps/desktop/release/hardened/` and are ignored by Git.
+
+Run the packaged end-to-end smoke against only the instrumented profile:
+
+```bash
+pnpm test:smoke
+```
+
+The smoke rebuilds the app, launches it through Playwright, and verifies the
+typed health bridge, renderer isolation, all three workspace spaces,
+navigation/window denial, console and CSP cleanliness, and clean close.
+
+Verify the hardened profile separately without Playwright:
+
+```bash
+pnpm --filter @writers-block/desktop verify:release
+```
+
+That command rebuilds the hardened app, inspects its ASAR integrity metadata and
+fuses, launches the native executable, waits for the privacy-safe
+`desktop.startup.succeeded` JSON line, and verifies graceful termination. This
+unsigned/ad-hoc artifact is suitable for local MVP verification only; signed,
+notarized distribution remains a later release task.
 
 ## Legacy web-product archive
 
