@@ -8,8 +8,8 @@ The deprecated hosted web app, API, database schema, AI routing, Story Spark,
 and Story Forge code were removed from `main` in preparation for the desktop
 MVP. `apps/desktop` now contains the runnable Electron scaffold: an isolated
 main process, a bundled CommonJS preload, and a browser-only React renderer.
-It deliberately renders only an honest loading state while the product spaces
-are implemented in later tickets.
+It renders the semantic Project, Work, and Collaboration shell with typed
+desktop health, honest empty states, and generic recovery UI.
 
 The revision-first product contract is approved, and the provider-, storage-,
 and UI-independent Writing Project model lives in

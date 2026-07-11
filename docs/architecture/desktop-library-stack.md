@@ -4,10 +4,10 @@
 - Decision owner: NEE-30
 - Last verified: 2026-07-11
 
-This record defines the small, reviewed dependency set that may be used to
-scaffold `apps/desktop/`. Exact patch versions and the reproducible runtime
-baseline are pinned and exercised by NEE-31. A dependency outside this record
-needs an architecture review before it enters NEE-8.
+This record defines the small, reviewed dependency set used by
+`apps/desktop/`. Exact patch versions and the reproducible runtime baseline are
+pinned in `config/desktop-toolchain-baseline.json`. A dependency outside this
+record needs an architecture review before it enters the desktop app.
 
 ## Development, build, and packaging
 
@@ -24,9 +24,10 @@ Use the following compatible major lines:
 The minimum shared development runtime is Node 22.12.0. Electron 43,
 electron-vite 5, and Vite 7 all support that baseline. electron-vite 5 declares
 Vite 5, 6, or 7 as peers, so Vite 8 is intentionally excluded until an
-electron-vite release explicitly supports it. NEE-31 must pin exact versions
-from these lines and prove them together from a clean install; compatible major
-ranges here are not permission to accept an unreviewed upgrade.
+electron-vite release explicitly supports it. The machine-readable baseline
+pins exact versions from these lines and the frozen-install gates prove them
+together; compatible major ranges here are not permission to accept an
+unreviewed upgrade.
 
 Node 22 is the development, tooling, and source-compatibility runtime. The
 current supported Electron 43 binary embeds its own newer Node runtime; a
@@ -36,11 +37,11 @@ Chromium and Electron security updates, so the scaffold must instead prove that
 shared code works in both the Node 22 toolchain and Electron's bundled runtime.
 
 For the macOS-first MVP, electron-builder owns an instrumented unpacked `.app`
-used by bridge smoke tests, a separate release-hardened `.app` used by native
-launch checks, and a DMG distributable. ZIP output is deferred until an update
-channel needs it. Signing, notarization, publishing, and auto-update credentials
-are deployment work and are not added to the scaffold. Native modules are also
-deferred until a concrete storage decision requires one.
+used by bridge smoke tests and a separate release-hardened `.app` used by native
+launch checks. Distributable disk images and ZIP output are deferred. Signing,
+notarization, publishing, and auto-update credentials are deployment work and
+are not part of the scaffold. Native modules are also deferred until a concrete
+storage decision requires one.
 
 ### Why this split
 
@@ -62,7 +63,7 @@ own integration behavior that these maintained tools already provide.
 
 ## Security boundary the tools must preserve
 
-The build stack does not grant capabilities. NEE-8 must enforce this data flow:
+The build stack does not grant capabilities. The scaffold enforces this data flow:
 
 1. The React renderer imports browser-safe application code only. It has no
    Electron, Node, filesystem, process, or raw IPC imports.
@@ -80,9 +81,9 @@ guidance; they apply regardless of the bundler or packager.
 The preload must be emitted as one bundled CommonJS file. electron-vite notes
 that sandboxed preloads cannot load arbitrary Node modules, while Electron ESM
 preloads require an unsandboxed renderer. The scaffold must not disable the
-sandbox for module-format convenience. After packaging, NEE-8 must apply and
-test fuses that disable unused Node-mode and CLI capabilities; the exact fuse
-set remains visible in source control rather than relying on packager defaults.
+sandbox for module-format convenience. Packaging applies and tests fuses that
+disable unused Node-mode and CLI capabilities; the exact fuse set remains
+visible in source control rather than relying on packager defaults.
 
 ## IPC validation, renderer state, and tests
 
@@ -97,7 +98,7 @@ Use the following compatible lines for the initial desktop application:
 | Unit and contract tests           | `vitest`                              | 4.1.x           | Schemas, handlers, preload wrappers, reducers, and components               | Vitest's supported 4.x security-fix line; MIT                           |
 | Instrumented Electron smoke tests | `playwright`                          | 1.61.x          | Launch an unpacked test app and exercise the narrow bridge across processes | Microsoft-maintained; Electron API is experimental; Apache-2.0          |
 
-NEE-37 pins the exact patches in
+The machine-readable baseline pins the exact patches in
 [`config/desktop-toolchain-baseline.json`](../../config/desktop-toolchain-baseline.json)
 and verifies their engines, peer ranges, licenses, and repository declarations
 offline through `pnpm verify:toolchain`. Keep Playwright on one reviewed minor
@@ -127,7 +128,7 @@ discipline.
 
 The version snapshot evaluated on 2026-07-11 was:
 
-| Package                 | Evaluated version | Allowed range for NEE-31    |
+| Package                 | Evaluated version | Reviewed compatible range   |
 | ----------------------- | ----------------- | --------------------------- |
 | `electron`              | 43.1.0            | Exact 43.x patch            |
 | `electron-vite`         | 5.0.0             | Compatible 5.x              |
@@ -192,17 +193,18 @@ application launch check. This keeps most failures deterministic while still
 proving the health command and malformed-payload path across the actual bridge
 without weakening the release fuse profile.
 
-## Direct-dependency rule for NEE-8
+## Direct-dependency rule for the desktop app
 
-NEE-8 may add only the direct dependencies accepted in this record and pinned
-by NEE-31. Normal transitive dependencies selected by those packages are not
-separate architecture choices. Any additional direct runtime, build, state,
+The desktop app may use only the direct dependencies accepted in this record
+and pinned by the machine-readable baseline. Normal transitive dependencies
+selected by those packages are not separate architecture choices. Any
+additional direct runtime, build, state,
 IPC, test, packaging, logging, or native dependency requires this record to be
 updated with its responsibility, compatibility range, support signal, license,
 security-boundary effect, and rejected alternatives before it is installed.
 
-This rule does not force every accepted package into the first scaffold. If a
-package's responsibility is not exercised by NEE-8, omit it. In particular,
+This rule does not force every accepted package into the application. If a
+package's responsibility is not exercised by checked-in behavior, omit it. In particular,
 external state stores, query caches, auto-updaters, native modules, publishing
 plugins, signing credential helpers, and secondary test drivers remain
 deferred.
@@ -275,10 +277,10 @@ and
 
 ## Review outcome
 
-The selected stack covers every concern required to scaffold NEE-8 without
+The selected stack covers every concern required by the checked-in scaffold without
 making renderer code privileged or introducing speculative application
 infrastructure. The build and packaging responsibilities do not overlap, the
 declared peer ranges intersect on Node 22.12+ and Vite 7, every selected package
 has a permissive license, and each non-Electron dependency can be replaced
-without changing the durable Writing Project model. NEE-31 must turn this
-compatible set into an exact, reproducible baseline before NEE-8 begins.
+without changing the durable Writing Project model. The exact reproducible
+baseline and its verifier are checked in and exercised by the root quality gates.

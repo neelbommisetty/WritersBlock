@@ -1,49 +1,99 @@
 # WritersBlock Agent Guidelines
 
-## Scope
-- This repository is rebuilding the "story spark generation" experience from scratch.
-- Use a Node.js 22 + TypeScript stack for all runtime code—avoid JavaScript-only modules.
-- Preserve a clear separation between the unified story spark generator package, any future API surface, and user interfaces.
+## Product scope
 
-## Project layout conventions
-- Place shared story spark logic in `packages/story-spark-generator/`.
-- House low-level or shared core libraries under `libs/` (e.g., `libs/ai-core/`).
-- Reserve `packages/` for user-facing modules (APIs, CLIs, UI packages).
-- Any future HTTP API should import the story spark generator package rather than duplicating rendering logic.
-- The front-end UI should live in `apps/web/` and consume the API.
-- Store story spark seed data inside `packages/story-spark-generator/src/presets/` with one JSON file per catalog (e.g., `genres.json`, `plot-points.json`, `world-settings.json`).
+- WritersBlock is a local-first, revision-first desktop workspace for long-form writers.
+- The current product surface is the Electron application in `apps/desktop/`; do not recreate the archived web/story-spark architecture.
+- Use TypeScript for runtime code. Node.js 22 is the development and tooling baseline; packaged Electron uses its own reviewed embedded Node runtime.
+- Start product decisions with `docs/revision-first-mvp-contract.md` and `docs/north-star-vision.md`. Treat checked-in behavior and accepted architecture records as authoritative over legacy assumptions.
 
-## Data expectations
-- Keep story spark components grouped by catalog in their respective JSON files with consistent keys.
-- Avoid hardcoding strings inside code; consume them through the preset accessors exported by the story spark generator.
-- Story spark seed entries should expose plain `name` and `description` strings without locale maps.
-- Document any schema updates in the README with usage notes.
+## Checked-in architecture and ownership
 
-## Tooling & quality
-- Use `pnpm` workspace scripts backed by Turborepo to orchestrate dependency builds and tests across the workspace.
-- After installing dependencies, run a full `pnpm turbo run build` (or the aliased `pnpm build`) from the repository root so Turbo can prime caches and ensure every package has emitted its artefacts before working within a sub-package.
-- Configure ESLint + Prettier with default TypeScript presets once tooling is added.
-- Add Vitest or Jest coverage for the core story spark generator before expanding features.
-- Record user-facing changes with a changeset entry in `.changeset/`.
-- Ensure every commit that modifies a package or library includes an accompanying changeset scoped to the affected workspace (e.g. `@writers-block/story-spark-generator` or `libs/*`).
-- **Include changesets in the same commit as the code changes**—do not create separate commits for changesets.
-- When common utility behaviour already exists in a well-supported package (e.g. casing, pluralisation, randomisation), depend on that library instead of introducing bespoke helpers.
-- Reference internal packages with `workspace:*` specifiers so pnpm always links the local sources, and surface any shared ambient
-  types through the `/types` directory.
-- When modifying Prisma schemas, generate migrations via the Prisma CLI (`prisma migrate ...`)—do **not** hand-edit files in `prisma/migrations/`; tracked migration SQL must always be tool-generated.
+- `apps/desktop/src/main/` owns Electron lifecycle, windows, protocols, sessions, privileged Node capabilities, IPC handlers, operational instrumentation, and application-service composition.
+- `apps/desktop/src/preload/` is the narrow sandbox-compatible bridge. It must remain a single bundled CommonJS preload and expose only frozen, typed, allowlisted methods or event subscriptions.
+- `apps/desktop/src/renderer/` is an unprivileged React browser application. It owns presentation and ephemeral reducer/context state, never canonical project state or privileged I/O. Its product spaces are Project, Work, and Collaboration; keep unavailable functionality honest instead of inventing projects, chapters, collaborators, or AI output.
+- `apps/desktop/src/contracts/` contains app-specific strict Zod IPC DTOs shared by the three Electron contexts. Keep these contracts browser-safe.
+- `libs/writing-project-domain/` owns provider-, storage-, UI-, Electron-, and filesystem-independent durable Writing Project contracts and invariants.
+- Put reusable low-level domain or platform-neutral logic in `libs/`. Reserve `packages/` for concrete user-facing modules such as an API or CLI when one is actually introduced.
+- Reference internal workspaces with `workspace:*`. Do not duplicate domain, rendering, validation, or persistence logic across apps.
+- The accepted stack and dependency rationale live in `docs/architecture/desktop-library-stack.md`; exact versions live in `config/desktop-toolchain-baseline.json`.
 
-## Analytics
-- Treat PostHog instrumentation as non-optional. Every feature should emit success and failure events that include `route`, `method`, `durationMs`, and relevant identifiers.
-- Reuse `capturePromptEvent` on the API and the PostHog provider helpers on the web app; avoid wiring analytics directly to third-party clients in feature code.
-- When introducing reusable UI primitives, expose props that let callers forward metadata into existing tracking events rather than creating ad-hoc analytics logic.
-- Document any newly introduced event families or naming conventions so downstream dashboards stay coherent.
+## Electron security and data flow
 
-## API & UI expectations
-- The API should provide endpoints for both deterministic and randomized prompt creation.
-- The UI must support selecting genre, plot point, and setting, with fallbacks to random values.
-- Plan for future personalization factors (user history, difficulty, etc.) when designing data contracts.
-- Adopt the shadcn/ui component library across `apps/web/`. Replace custom elements inside `apps/web/components/ui/` with the shadcn equivalents instead of maintaining bespoke implementations, and ensure the shadcn theming configuration aligns with the existing design tokens/theme.
+- Preserve the flow `renderer -> typed preload bridge -> validated main IPC handler -> application service`. Do not bypass a layer.
+- Renderer code and renderer-safe contracts must not import Node, Electron, filesystem, process, main, or preload modules. Do not add ambient Node/Electron types to the renderer TypeScript project.
+- Never expose `ipcRenderer`, a generic `send`/`invoke` API, raw Electron events, or arbitrary channels to the renderer.
+- Validate the sender before parsing a privileged request. Validate requests again in main, and validate responses and events at the receiving boundary.
+- Keep context isolation, renderer sandboxing, no Node integration, no webviews, the dedicated in-memory renderer session, restrictive CSP, trusted custom production protocol, and default-deny navigation/window/permission/download policies.
+- Do not weaken production security to make tests work. Playwright runs only against the explicitly instrumented package profile; the hardened profile keeps CLI inspection disabled.
+- Cross-process errors are bounded serializable DTOs. UI recovery copy stays generic; never render or log raw errors, stacks, local paths, prompts, provider payloads, credentials, or manuscript content.
+- Native dialogs, filesystem access, persistence, provider SDKs, and other privileged integrations belong behind injectable main-process application-service adapters.
 
-## Documentation
-- Update `README.md` whenever you introduce new scripts, directories, or workflows.
-- Include setup steps for both API and UI when they are created.
+## Domain and persistence rules
+
+- Durable Writing Project records use the schemas, branded IDs, transitions, hashes, provenance, and aggregate invariants exported by `@writers-block/writing-project-domain`.
+- Validate serialized data at process and persistence boundaries. Preserve forward-compatible unknown fields only where the durable domain schemas intentionally allow them; privileged IPC schemas remain strict.
+- Manuscript changes become canonical only through explicit writer decisions and immutable artifact versions. Generated conversation, proposal, review, and tool output remain evidence until accepted.
+- React reducer/context state is ephemeral. Persisted project state must remain authoritative outside the renderer.
+- When common behavior is already provided by a well-supported reviewed package, depend on it rather than adding a bespoke helper. Any new cross-cutting runtime, storage, state, IPC, analytics, provider, native, build, or test dependency requires an architecture review first.
+
+## Toolchain and workspace workflow
+
+- Use Node `22.23.1` and pnpm `10.34.5`; repository engines permit compatible Node 22 versions no older than 22.12.0.
+- Use pnpm workspaces and Turborepo from the repository root. Keep pnpm's isolated linker; do not switch the repository to a hoisted layout for one tool.
+- After dependency installation, run the full root build before working only inside a subpackage so dependent artifacts and Turbo state are valid.
+- Required root setup and quality commands are:
+
+  ```bash
+  pnpm install --frozen-lockfile
+  pnpm verify:toolchain
+  pnpm build
+  pnpm test
+  pnpm lint
+  pnpm typecheck
+  pnpm format:check
+  ```
+
+- Useful desktop-only commands are:
+
+  ```bash
+  pnpm --filter @writers-block/desktop dev
+  pnpm --filter @writers-block/desktop build
+  pnpm --filter @writers-block/desktop test
+  pnpm --filter @writers-block/desktop package:instrumented
+  pnpm --filter @writers-block/desktop package:release
+  pnpm test:smoke
+  pnpm --filter @writers-block/desktop verify:release
+  ```
+
+- Use Vitest for fast contract, reducer, security-policy, and component tests. Mock the application-service boundary rather than pretending Electron security behavior is a unit test.
+- Use the packaged Playwright smoke only for cross-process behavior that requires real Electron. Use the native hardened-release verifier for final ASAR, fuse, startup-ready, and shutdown checks.
+- Keep ESLint and Prettier passing. Vite transpilation is not typechecking; all four desktop TypeScript projects must pass.
+- Record every package or library change with a changeset scoped to the affected workspace, in the same commit as the code. Documentation-only repository guidance does not need a package changeset.
+- Remove generated `dist/`, `release/`, coverage, trace, screenshot, Turbo, and TypeScript build-cache artifacts before handoff unless the task explicitly requires retaining an ignored diagnostic artifact.
+
+## Operational events and privacy
+
+- Every instrumented feature emits explicit success and failure events with `route`, `method`, `durationMs`, outcome, and only relevant allowlisted identifiers or safe error codes.
+- Use the validated main-process operational event schemas and sink. Do not add generic metadata/property bags, free-form log messages, raw `Error` parameters, or renderer-controlled telemetry channels.
+- Manuscripts, prompts, instructions, model output, tool payloads, provider details, credentials, and local paths never enter logs, analytics, crash reports, or error telemetry.
+- PostHog transport remains owned by the dedicated telemetry foundation work. When it lands, reuse its approved provider helpers and map the already-sanitized event union; feature code must not instantiate third-party analytics clients directly.
+- Document new event families or naming conventions so downstream dashboards remain coherent.
+
+## Packaging and release boundaries
+
+- `electron-builder.base.json` defines the common unsigned macOS-first ASAR package. Instrumented and hardened overrides live beside it.
+- Instrumented and hardened artifacts use the same compiled application code and reviewed fuses. Main-process CLI inspection is the sole Playwright-specific fuse difference.
+- Current artifacts are local MVP verification builds only. Do not add signing credentials, hardened-runtime distribution claims, notarization, publishing, auto-update, update metadata, or release providers without an explicit deployment ticket and architecture update.
+- No GitHub Actions workflows are currently permitted. Keep verification local until a CI ticket explicitly authorizes and designs CI.
+
+## Documentation and architecture maintenance
+
+- Update `README.md` whenever scripts, directories, setup steps, packaging commands, or contributor workflows change.
+- Update the relevant architecture record and machine-readable toolchain baseline when dependency responsibility, compatibility, licensing, or security impact changes.
+- **Whenever an architecture-level change lands, update `AGENTS.md` in the same change.** This includes:
+  - adding, removing, or materially changing an app, package, library boundary, or ownership;
+  - changing main/preload/renderer security, IPC, persistence, or data flow;
+  - changing runtime, build, test, packaging, deployment, or workspace-toolchain architecture; or
+  - introducing or replacing a cross-cutting platform dependency.
+- Keep this file descriptive of reviewed, checked-in behavior. Do not document speculative future architecture as if it already exists.
