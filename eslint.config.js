@@ -9,7 +9,12 @@ export default [
   },
   js.configs.recommended,
   {
-    files: ['apps/**/*.{ts,tsx}', 'libs/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
+    files: [
+      'apps/**/*.{ts,tsx}',
+      'libs/**/*.{ts,tsx}',
+      'packages/**/*.{ts,tsx}',
+      'scripts/**/*.ts',
+    ],
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {

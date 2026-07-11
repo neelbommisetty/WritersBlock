@@ -96,8 +96,11 @@ Use the following compatible lines for the initial desktop application:
 | Unit and contract tests           | `vitest`                | 4.1.x           | Schemas, handlers, preload wrappers, reducers, and components               | Vitest's supported 4.x security-fix line; MIT                           |
 | Instrumented Electron smoke tests | `playwright`            | 1.61.x          | Launch an unpacked test app and exercise the narrow bridge across processes | Microsoft-maintained; Electron API is experimental; Apache-2.0          |
 
-NEE-31 pins exact patches after verifying them together. Keep Playwright on one
-reviewed minor because its Electron API remains experimental. Its scope is a
+NEE-37 pins the exact patches in
+[`config/desktop-toolchain-baseline.json`](../../config/desktop-toolchain-baseline.json)
+and verifies their engines, peer ranges, licenses, and repository declarations
+offline through `pnpm verify:toolchain`. Keep Playwright on one reviewed minor
+because its Electron API remains experimental. Its scope is a
 small launch and bridge smoke suite, not broad UI automation: start the app,
 verify the expected bridge surface, exercise one valid command and malformed or
 unauthorized calls, and close cleanly. Native dialogs must sit behind an
@@ -138,10 +141,16 @@ The version snapshot evaluated on 2026-07-11 was:
 
 `@vitejs/plugin-react` 6 requires Vite 8, so it is excluded with Vite 8.
 Electron and Playwright are pinned more narrowly because they ship or drive the
-application runtime. NEE-31 may select a newer patch inside an allowed range
-only after repeating the compatibility, license, clean-install, build, and test
-checks. Moving outside a range is an architecture decision, not routine package
-maintenance.
+application runtime. The baseline may select a newer patch inside an allowed
+range only after repeating the compatibility, license, clean-install, build,
+and test checks. Moving outside a range is an architecture decision, not routine
+package maintenance.
+
+The compatibility verifier itself uses `semver` 7.8.5 (ISC) and
+`@types/semver` 7.7.1 (MIT). They are repository-only development dependencies:
+`semver` prevents bespoke or incorrect range parsing, while its official
+DefinitelyTyped declarations keep the strict TypeScript verifier typed. Neither
+is an application dependency or packaged into WritersBlock.
 
 ### IPC contract shape
 
@@ -249,6 +258,10 @@ License files were checked directly for
 [Zod](https://github.com/colinhacks/zod/blob/main/LICENSE),
 [Vitest](https://github.com/vitest-dev/vitest/blob/main/LICENSE), and
 [Playwright](https://github.com/microsoft/playwright/blob/main/LICENSE).
+The verifier-only dependencies use the
+[node-semver ISC license](https://github.com/npm/node-semver/blob/main/LICENSE)
+and
+[@types/semver MIT license](https://github.com/DefinitelyTyped/DefinitelyTyped/blob/master/LICENSE).
 
 ## Review outcome
 

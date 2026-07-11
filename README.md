@@ -46,12 +46,19 @@ repository's exact pnpm version.
 
 ```bash
 pnpm install --frozen-lockfile
+pnpm verify:toolchain
 pnpm build
 pnpm test
 pnpm lint
 pnpm typecheck
 pnpm format:check
 ```
+
+The exact, machine-checked desktop dependency snapshot is in
+[`config/desktop-toolchain-baseline.json`](./config/desktop-toolchain-baseline.json).
+`pnpm verify:toolchain` validates its Node engines, package policy ranges, peer
+intersections, licenses, Electron bundled-runtime exception, and checked-in
+workspace declarations without relying on live registry state.
 
 The foundation has no application package yet. Turborepo builds and verifies
 the shared domain library and will orchestrate the desktop and storage packages

@@ -14,15 +14,18 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "turbo run build",
+    "build": "pnpm verify:toolchain && pnpm typecheck:toolchain && turbo run build",
     "dev": "turbo run dev --parallel",
-    "test": "turbo run test",
+    "test": "pnpm test:toolchain && turbo run test",
     "test:watch": "turbo run test:watch --parallel",
-    "lint": "turbo run lint",
-    "typecheck": "turbo run typecheck",
+    "lint": "eslint scripts && turbo run lint",
+    "typecheck": "pnpm typecheck:toolchain && turbo run typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "changeset": "changeset"
+    "changeset": "changeset",
+    "verify:toolchain": "node --experimental-strip-types scripts/verify-desktop-toolchain.ts",
+    "test:toolchain": "vitest run scripts/verify-desktop-toolchain.test.ts",
+    "typecheck:toolchain": "tsc --noEmit --project tsconfig.json"
   },
   "keywords": [],
   "author": "",
@@ -31,15 +34,16 @@
     "@changesets/cli": "^2.29.7",
     "@eslint/js": "^9.38.0",
     "@types/node": "22.20.1",
+    "@types/semver": "7.7.1",
     "@typescript-eslint/eslint-plugin": "^8.45.0",
     "@typescript-eslint/parser": "^8.45.0",
     "eslint": "^9.38.0",
     "prettier": "^3.6.2",
-    "ts-node": "^10.9.2",
+    "semver": "7.8.5",
     "tslib": "^2.8.1",
     "turbo": "^2.5.8",
-    "typescript": "^5.9.2",
+    "typescript": "5.9.3",
     "typescript-eslint": "^8.45.0",
-    "vitest": "^3.2.4"
+    "vitest": "4.1.10"
   }
 }
