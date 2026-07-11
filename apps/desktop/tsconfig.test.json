@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "declaration": false,
+    "noEmit": true,
+    "typeRoots": ["./node_modules/@types"],
+    "types": ["node"]
+  },
+  "include": ["src/contracts/**/*.ts", "src/main/**/*.ts", "src/preload/**/*.ts", "tests/**/*.ts"]
+}

@@ -1,3 +1,5 @@
-import { contextBridge } from 'electron';
+import { contextBridge, ipcRenderer } from 'electron';
 
-contextBridge.exposeInMainWorld('writersBlock', Object.freeze({}));
+import { createDesktopBridge } from './desktop-bridge.js';
+
+contextBridge.exposeInMainWorld('writersBlock', createDesktopBridge(ipcRenderer));

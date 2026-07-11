@@ -10,10 +10,10 @@
     "dev": "electron-vite dev",
     "lint": "eslint .",
     "package": "electron-builder --publish never",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "test:smoke": "vitest run --passWithNoTests tests/smoke",
-    "test:watch": "vitest --passWithNoTests",
-    "typecheck": "tsc --noEmit --project tsconfig.main.json && tsc --noEmit --project tsconfig.preload.json && tsc --noEmit --project tsconfig.renderer.json"
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit --project tsconfig.main.json && tsc --noEmit --project tsconfig.preload.json && tsc --noEmit --project tsconfig.renderer.json && tsc --noEmit --project tsconfig.test.json"
   },
   "engines": {
     "node": ">=22.12.0 <23"

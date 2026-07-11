@@ -1,6 +1,14 @@
 import { join } from 'node:path';
 
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, ipcMain } from 'electron';
+
+import { DESKTOP_PROTOCOL_VERSION } from '../contracts/desktop-api.js';
+import { createApplicationService } from './application-service.js';
+import {
+  isAuthorizedApplicationSender,
+  publishLifecycleStatus,
+  registerApplicationIpc,
+} from './application-ipc.js';
 
 function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
@@ -16,6 +24,20 @@ function createMainWindow(): BrowserWindow {
   });
 
   window.once('ready-to-show', () => window.show());
+
+  const unregisterIpc = registerApplicationIpc({
+    ipcMain,
+    isAuthorizedSender: (event) => isAuthorizedApplicationSender(event, window.webContents),
+    service: createApplicationService({ getAppVersion: () => app.getVersion() }),
+  });
+  window.once('closed', unregisterIpc);
+  window.webContents.once('did-finish-load', () => {
+    publishLifecycleStatus(window.webContents, {
+      occurredAt: Date.now(),
+      protocolVersion: DESKTOP_PROTOCOL_VERSION,
+      status: 'ready',
+    });
+  });
 
   const rendererUrl = process.env.ELECTRON_RENDERER_URL;
   if (rendererUrl === undefined) {
