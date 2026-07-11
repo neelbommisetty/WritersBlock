@@ -158,6 +158,40 @@ describe('desktop toolchain compatibility baseline', () => {
     expectCode(validateToolchainBaseline(baseline, candidate), 'workspace-exact-version-drift');
   });
 
+  it('requires every approved package in the canonical desktop manifest', () => {
+    const candidate = cloneRepository();
+    const desktopManifest = candidate.manifests.find(
+      (entry) => entry.path === 'apps/desktop/package.json',
+    );
+    const rootManifest = candidate.manifests.find((entry) => entry.path === 'package.json');
+    if (
+      desktopManifest?.manifest.devDependencies === undefined ||
+      rootManifest?.manifest.devDependencies === undefined
+    ) {
+      throw new Error('Expected desktop and root devDependencies fixtures');
+    }
+    rootManifest.manifest.devDependencies['@types/react-dom'] =
+      desktopManifest.manifest.devDependencies['@types/react-dom'];
+    delete desktopManifest.manifest.devDependencies['@types/react-dom'];
+    expectCode(validateToolchainBaseline(baseline, candidate), 'workspace-package-missing');
+  });
+
+  it('requires the desktop workspace at its canonical path and package name', () => {
+    const missing = cloneRepository();
+    missing.manifests = missing.manifests.filter(
+      (entry) => entry.path !== 'apps/desktop/package.json',
+    );
+    expectCode(validateToolchainBaseline(baseline, missing), 'required-workspace-missing');
+
+    const renamed = cloneRepository();
+    const desktopManifest = renamed.manifests.find(
+      (entry) => entry.path === 'apps/desktop/package.json',
+    );
+    if (desktopManifest === undefined) throw new Error('Expected desktop manifest fixture');
+    desktopManifest.manifest.name = '@writers-block/renamed-desktop';
+    expectCode(validateToolchainBaseline(baseline, renamed), 'workspace-name-drift');
+  });
+
   it('rejects a missing exact verifier dependency declaration', () => {
     const candidate = cloneRepository();
     const rootManifest = candidate.manifests.find((entry) => entry.path === 'package.json');

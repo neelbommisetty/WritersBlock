@@ -4,7 +4,12 @@ WritersBlock is being rebuilt as a local-first, revision-first desktop workspace
 
 ## Current foundation
 
-This repository intentionally contains no runnable product surface yet. The deprecated hosted web app, API, database schema, AI routing, Story Spark, and Story Forge code were removed from `main` in preparation for the desktop MVP.
+The deprecated hosted web app, API, database schema, AI routing, Story Spark,
+and Story Forge code were removed from `main` in preparation for the desktop
+MVP. `apps/desktop` now contains the runnable Electron scaffold: an isolated
+main process, a bundled CommonJS preload, and a browser-only React renderer.
+It deliberately renders only an honest loading state while the product spaces
+are implemented in later tickets.
 
 The revision-first product contract is approved, and the provider-, storage-,
 and UI-independent Writing Project model lives in
@@ -65,9 +70,17 @@ introduced later, it must use this same pinned Node and pnpm baseline and run
 the documented frozen install and quality gates unless a newer architecture
 decision replaces them.
 
-The foundation has no application package yet. Turborepo builds and verifies
-the shared domain library and will orchestrate the desktop and storage packages
-introduced by later MVP tickets.
+Turborepo builds and verifies both the shared domain library and desktop
+workspace. Run the desktop shell during development with:
+
+```bash
+pnpm --filter @writers-block/desktop dev
+```
+
+`pnpm test:smoke` is wired through Turbo for the packaged-app checks added by a
+later ticket. `pnpm package` is also reserved for that ticket's hardened
+electron-builder configuration; the desktop workspace already exposes the
+command so the eventual packaging workflow has one stable entry point.
 
 ## Legacy web-product archive
 

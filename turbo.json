@@ -34,6 +34,12 @@
       ],
       "outputs": []
     },
+    "package": {
+      "dependsOn": ["build"],
+      "inputs": ["$TURBO_DEFAULT$", "src/**", "electron.vite.config.*", "package.json"],
+      "outputs": ["release/**"],
+      "cache": false
+    },
     "test": {
       "dependsOn": ["typecheck", "^build", "^typecheck"],
       "inputs": [
@@ -52,6 +58,12 @@
       "dependsOn": ["^build", "^typecheck"],
       "cache": false,
       "persistent": true
+    },
+    "test:smoke": {
+      "dependsOn": ["build"],
+      "inputs": ["$TURBO_DEFAULT$", "src/**", "tests/**", "vitest.config.*"],
+      "outputs": [],
+      "cache": false
     },
     "typecheck": {
       "dependsOn": ["^build", "^typecheck"],

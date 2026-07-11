@@ -16,7 +16,9 @@
   "scripts": {
     "build": "pnpm verify:toolchain && pnpm typecheck:toolchain && turbo run build",
     "dev": "turbo run dev --parallel",
+    "package": "turbo run package",
     "test": "pnpm test:toolchain && turbo run test",
+    "test:smoke": "turbo run test:smoke",
     "test:watch": "turbo run test:watch --parallel",
     "lint": "eslint scripts && turbo run lint",
     "typecheck": "pnpm typecheck:toolchain && turbo run typecheck",

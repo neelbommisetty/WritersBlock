@@ -74,13 +74,44 @@ const REQUIRED_PACKAGES = [
 ] as const;
 
 const REQUIRED_REPOSITORY_PACKAGES = [
+  '@electron/fuses',
   '@types/node',
+  '@types/react',
+  '@types/react-dom',
   '@types/semver',
+  '@vitejs/plugin-react',
+  'electron',
+  'electron-builder',
+  'electron-vite',
+  'playwright',
+  'react',
+  'react-dom',
   'semver',
   'typescript',
+  'vite',
   'vitest',
   'zod',
 ] as const;
+
+const REQUIRED_WORKSPACES = new Map([['apps/desktop/package.json', '@writers-block/desktop']]);
+
+const REQUIRED_DESKTOP_DEPENDENCIES = {
+  dependencies: ['react', 'react-dom', 'zod'],
+  devDependencies: [
+    '@electron/fuses',
+    '@types/node',
+    '@types/react',
+    '@types/react-dom',
+    '@vitejs/plugin-react',
+    'electron',
+    'electron-builder',
+    'electron-vite',
+    'playwright',
+    'typescript',
+    'vite',
+    'vitest',
+  ],
+} as const;
 
 const ELECTRON_EMBEDDED_NODE_BY_VERSION: Readonly<Record<string, string>> = {
   '43.1.0': '24.18.0',
@@ -291,6 +322,33 @@ export function validateToolchainBaseline(
 
   const exactPackages = new Set<string>(REQUIRED_REPOSITORY_PACKAGES);
   const seenExactPackages = new Set<string>();
+  for (const [manifestPath, expectedName] of REQUIRED_WORKSPACES) {
+    const workspace = repository.manifests.find((entry) => entry.path === manifestPath);
+    if (workspace === undefined) {
+      add('required-workspace-missing', manifestPath, 'Required workspace manifest is missing');
+    } else if (workspace.manifest.name !== expectedName) {
+      add(
+        'workspace-name-drift',
+        `${manifestPath}.name`,
+        `Expected workspace name ${expectedName}`,
+      );
+    }
+    if (manifestPath === 'apps/desktop/package.json' && workspace !== undefined) {
+      for (const [section, packageNames] of Object.entries(REQUIRED_DESKTOP_DEPENDENCIES)) {
+        const dependencies =
+          workspace.manifest[section as keyof typeof REQUIRED_DESKTOP_DEPENDENCIES];
+        for (const packageName of packageNames) {
+          if (dependencies?.[packageName] === undefined) {
+            add(
+              'workspace-package-missing',
+              `${manifestPath}.${section}.${packageName}`,
+              'Required package is missing from the desktop workspace',
+            );
+          }
+        }
+      }
+    }
+  }
   for (const repositoryManifest of repository.manifests) {
     if (repositoryManifest.manifest.engines?.node !== baseline.development.nodeRange) {
       add(
