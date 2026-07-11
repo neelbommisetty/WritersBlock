@@ -13,7 +13,7 @@
     "package:instrumented": "pnpm build && electron-builder --config electron-builder.instrumented.json --publish never",
     "package:release": "pnpm build && pnpm run package",
     "test": "vitest run",
-    "test:smoke": "vitest run --passWithNoTests tests/smoke",
+    "test:smoke": "pnpm package:instrumented && vitest run tests/smoke/desktop-application.smoke.test.ts --testTimeout=60000 --hookTimeout=60000",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit --project tsconfig.main.json && tsc --noEmit --project tsconfig.preload.json && tsc --noEmit --project tsconfig.renderer.json && tsc --noEmit --project tsconfig.test.json"
   },

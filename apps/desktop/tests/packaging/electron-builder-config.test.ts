@@ -69,7 +69,7 @@ describe('electron-builder package profiles', () => {
       enableEmbeddedAsarIntegrityValidation: true,
       enableNodeOptionsEnvironmentVariable: false,
       grantFileProtocolExtraPrivileges: false,
-      loadBrowserProcessSpecificV8Snapshot: true,
+      loadBrowserProcessSpecificV8Snapshot: false,
       onlyLoadAppFromAsar: true,
       resetAdHocDarwinSignature: true,
       runAsNode: false,
