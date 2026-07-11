@@ -15,6 +15,10 @@ import {
   type IpcInvokeEventLike,
   type IpcMainLike,
 } from '../../src/main/application-ipc.js';
+import {
+  createDesktopOperationalRecorder,
+  DesktopOperationalEventSchema,
+} from '../../src/main/instrumentation/index.js';
 
 class FakeIpcMain implements IpcMainLike {
   handler?: (event: IpcInvokeEventLike, input: unknown) => unknown;
@@ -140,6 +144,79 @@ describe('main application IPC', () => {
     expect(failed).toMatchObject({ ok: false, error: { code: 'INTERNAL_ERROR' } });
     expect(JSON.stringify(failed)).not.toContain('database-password');
     expect(JSON.stringify(failed)).not.toContain('stack');
+  });
+
+  it('emits one exact operational event for every authoritative health outcome', async () => {
+    const ipcMain = new FakeIpcMain();
+    const request = validRequest();
+    const events: unknown[] = [];
+    let monotonicTime = 0;
+    let authorized = false;
+    const health = vi
+      .fn<ApplicationService['health']>()
+      .mockResolvedValueOnce({
+        appVersion: '0.1.0',
+        protocolVersion: DESKTOP_PROTOCOL_VERSION,
+        requestId: request.requestId,
+        status: 'ok',
+      })
+      .mockResolvedValueOnce({
+        appVersion: '0.1.0',
+        protocolVersion: DESKTOP_PROTOCOL_VERSION,
+        requestId: randomUUID(),
+        status: 'ok',
+      })
+      .mockRejectedValueOnce(new Error('/private/manuscript.md provider-token'));
+    const operationalEvents = createDesktopOperationalRecorder({
+      getAppVersion: () => '0.1.0',
+      now: () => {
+        const current = monotonicTime;
+        monotonicTime += 5;
+        return current;
+      },
+      occurredAt: () => 1_750_000_000_000,
+      sink: {
+        write(event) {
+          events.push(event);
+          return true;
+        },
+      },
+    });
+    registerApplicationIpc({
+      ipcMain,
+      isAuthorizedSender: () => authorized,
+      operationalEvents,
+      service: { health },
+    });
+
+    await invoke(ipcMain, { sender: {}, senderFrame: {} }, request);
+    authorized = true;
+    await invoke(ipcMain, { sender: {}, senderFrame: {} }, { ...request, unexpected: true });
+    await invoke(ipcMain, { sender: {}, senderFrame: {} }, request);
+    await invoke(ipcMain, { sender: {}, senderFrame: {} }, request);
+    await invoke(ipcMain, { sender: {}, senderFrame: {} }, request);
+
+    const parsedEvents = DesktopOperationalEventSchema.array().parse(events);
+    expect(
+      parsedEvents.map(({ durationMs, event, outcome }) => ({ durationMs, event, outcome })),
+    ).toEqual([
+      { durationMs: 5, event: 'desktop.health.failed', outcome: 'failure' },
+      { durationMs: 5, event: 'desktop.health.failed', outcome: 'failure' },
+      { durationMs: 5, event: 'desktop.health.succeeded', outcome: 'success' },
+      { durationMs: 5, event: 'desktop.health.failed', outcome: 'failure' },
+      { durationMs: 5, event: 'desktop.health.failed', outcome: 'failure' },
+    ]);
+    expect(
+      parsedEvents.map((event) => ('errorCode' in event ? event.errorCode : undefined)),
+    ).toEqual([
+      'UNAUTHORIZED_SENDER',
+      'INVALID_REQUEST',
+      undefined,
+      'INVALID_RESPONSE',
+      'INTERNAL_ERROR',
+    ]);
+    expect(JSON.stringify(parsedEvents)).not.toContain('/private/manuscript.md');
+    expect(JSON.stringify(parsedEvents)).not.toContain('provider-token');
   });
 
   it('removes the exact health handler and validates status events before send', () => {

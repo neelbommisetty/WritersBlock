@@ -9,6 +9,7 @@ import {
   type LifecycleStatusEvent,
 } from '../contracts/desktop-api.js';
 import type { ApplicationService } from './application-service.js';
+import type { DesktopOperationalRecorder } from './instrumentation/index.js';
 
 export interface IpcInvokeEventLike {
   sender: unknown;
@@ -27,8 +28,14 @@ export interface StatusTarget {
 export interface RegisterApplicationIpcOptions {
   ipcMain: IpcMainLike;
   isAuthorizedSender(event: IpcInvokeEventLike): boolean;
+  operationalEvents?: DesktopOperationalRecorder;
   service: ApplicationService;
 }
+
+const NOOP_OPERATIONAL_EVENTS: DesktopOperationalRecorder = Object.freeze({
+  beginHealth: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
+  beginStartup: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
+});
 
 function failure(error: DesktopError): HealthResult {
   return { error: DesktopErrorSchema.parse(error), ok: false };
@@ -36,6 +43,13 @@ function failure(error: DesktopError): HealthResult {
 
 export function registerApplicationIpc(options: RegisterApplicationIpcOptions): () => void {
   options.ipcMain.handle(DESKTOP_CHANNELS.health, async (event, input): Promise<HealthResult> => {
+    const attempt = (options.operationalEvents ?? NOOP_OPERATIONAL_EVENTS).beginHealth();
+    const complete = (result: HealthResult): HealthResult => {
+      if (result.ok) attempt.succeeded();
+      else attempt.failed(result.error.code);
+      return result;
+    };
+
     let isAuthorized = false;
     try {
       isAuthorized = options.isAuthorizedSender(event);
@@ -43,33 +57,41 @@ export function registerApplicationIpc(options: RegisterApplicationIpcOptions): 
       isAuthorized = false;
     }
     if (!isAuthorized) {
-      return failure({
-        code: 'UNAUTHORIZED_SENDER',
-        message: 'The request did not originate from the application window.',
-      });
+      return complete(
+        failure({
+          code: 'UNAUTHORIZED_SENDER',
+          message: 'The request did not originate from the application window.',
+        }),
+      );
     }
 
     const request = HealthRequestSchema.safeParse(input);
     if (!request.success) {
-      return failure({ code: 'INVALID_REQUEST', message: 'The health request is invalid.' });
+      return complete(
+        failure({ code: 'INVALID_REQUEST', message: 'The health request is invalid.' }),
+      );
     }
 
     try {
       const response = HealthResponseSchema.safeParse(await options.service.health(request.data));
       if (!response.success || response.data.requestId !== request.data.requestId) {
-        return failure({
-          code: 'INVALID_RESPONSE',
-          message: 'The application returned an invalid health response.',
-          requestId: request.data.requestId,
-        });
+        return complete(
+          failure({
+            code: 'INVALID_RESPONSE',
+            message: 'The application returned an invalid health response.',
+            requestId: request.data.requestId,
+          }),
+        );
       }
-      return { ok: true, value: response.data };
+      return complete({ ok: true, value: response.data });
     } catch {
-      return failure({
-        code: 'INTERNAL_ERROR',
-        message: 'The application could not complete the health request.',
-        requestId: request.data.requestId,
-      });
+      return complete(
+        failure({
+          code: 'INTERNAL_ERROR',
+          message: 'The application could not complete the health request.',
+          requestId: request.data.requestId,
+        }),
+      );
     }
   });
 

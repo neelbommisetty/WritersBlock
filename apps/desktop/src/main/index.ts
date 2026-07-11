@@ -5,6 +5,8 @@ import { app, BrowserWindow, ipcMain, net, protocol, session } from 'electron';
 import { DESKTOP_PROTOCOL_VERSION } from '../contracts/desktop-api.js';
 import { createApplicationService } from './application-service.js';
 import { publishLifecycleStatus, registerApplicationIpc } from './application-ipc.js';
+import { runApplicationStartup } from './application-startup.js';
+import { createDesktopOperationalRecorder, createJsonLinesSink } from './instrumentation/index.js';
 import {
   createActiveRendererEnvironment,
   createHardenedWebPreferences,
@@ -18,8 +20,14 @@ import {
 } from './security/electron-security.js';
 import { isAuthorizedApplicationSender } from './security/web-contents-policy.js';
 
-registerWritersBlockSchemePrivileges(protocol);
-app.enableSandbox();
+const operationalEvents = createDesktopOperationalRecorder({
+  getAppVersion: () => app.getVersion(),
+  sink: createJsonLinesSink({
+    writeLine: (line) => {
+      process.stdout.write(line);
+    },
+  }),
+});
 
 async function createMainWindow(
   environment: ActiveRendererEnvironment,
@@ -45,23 +53,32 @@ async function createMainWindow(
     ipcMain,
     isAuthorizedSender: (event) =>
       isAuthorizedApplicationSender(event, window.webContents, environment.policy),
+    operationalEvents,
     service: createApplicationService({ getAppVersion: () => app.getVersion() }),
   });
   window.once('closed', unregisterIpc);
-  window.webContents.once('did-finish-load', () => {
-    if (!environment.policy.isTrustedMainDocument(window.webContents.getURL())) {
-      window.close();
-      return;
-    }
-    publishLifecycleStatus(window.webContents, {
-      occurredAt: Date.now(),
-      protocolVersion: DESKTOP_PROTOCOL_VERSION,
-      status: 'ready',
+  const trustedRendererReady = new Promise<void>((resolve, reject) => {
+    window.webContents.once('did-finish-load', () => {
+      if (!environment.policy.isTrustedMainDocument(window.webContents.getURL())) {
+        window.close();
+        reject(new Error('Renderer did not reach a trusted ready state.'));
+        return;
+      }
+      try {
+        publishLifecycleStatus(window.webContents, {
+          occurredAt: Date.now(),
+          protocolVersion: DESKTOP_PROTOCOL_VERSION,
+          status: 'ready',
+        });
+        resolve();
+      } catch {
+        reject(new Error('Lifecycle ready publication failed.'));
+      }
     });
   });
 
   try {
-    await window.loadURL(environment.entryUrl);
+    await Promise.all([window.loadURL(environment.entryUrl), trustedRendererReady]);
     return window;
   } catch (error) {
     if (!window.isDestroyed()) window.destroy();
@@ -71,9 +88,13 @@ async function createMainWindow(
 
 const applicationSecurityDisposers: Array<() => void> = [];
 
-void app
-  .whenReady()
-  .then(async () => {
+const startupAttempt = operationalEvents.beginStartup();
+void runApplicationStartup({
+  attempt: startupAttempt,
+  start: async () => {
+    registerWritersBlockSchemePrivileges(protocol);
+    app.enableSandbox();
+    await app.whenReady();
     const environment = createActiveRendererEnvironment({
       developmentUrl: process.env.ELECTRON_RENDERER_URL,
       isPackaged: app.isPackaged,
@@ -110,10 +131,12 @@ void app
         void createMainWindow(environment, rendererSession).catch(() => undefined);
       }
     });
-  })
-  .catch(() => {
+  },
+}).then((started) => {
+  if (!started) {
     app.quit();
-  });
+  }
+});
 
 app.once('will-quit', () => {
   for (const dispose of applicationSecurityDisposers.reverse()) dispose();
