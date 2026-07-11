@@ -22,6 +22,55 @@ button {
   font: inherit;
 }
 
+.recovery-view {
+  display: grid;
+  align-content: center;
+  min-height: 100vh;
+  padding: clamp(2rem, 8vw, 8rem);
+  color: #201e19;
+  background:
+    repeating-linear-gradient(0deg, rgb(32 30 25 / 2%) 0 1px, transparent 1px 5px), #f3ecdf;
+}
+
+.recovery-view__kicker {
+  margin: 0 0 0.75rem;
+  color: #ad3e31;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.recovery-view h1 {
+  max-width: 14ch;
+  margin: 0;
+  font-family: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, serif;
+  font-size: clamp(2.6rem, 7vw, 6rem);
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+}
+
+.recovery-view > p:not(.recovery-view__kicker) {
+  max-width: 36rem;
+  margin: 2rem 0;
+  color: #6d675c;
+  line-height: 1.6;
+}
+
+.recovery-view button {
+  justify-self: start;
+  padding: 0.75rem 1rem;
+  border: 1px solid #201e19;
+  background: transparent;
+  cursor: pointer;
+}
+
+.recovery-view button:focus-visible {
+  outline: 3px solid #ad3e31;
+  outline-offset: 3px;
+}
+
 .manuscript-shell {
   --ink: #201e19;
   --muted-ink: #6d675c;

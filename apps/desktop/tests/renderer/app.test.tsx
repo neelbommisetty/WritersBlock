@@ -1,0 +1,76 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+
+import { createHealthPresentation, WorkspaceView } from '../../src/renderer/app.js';
+import {
+  GenericRecoveryView,
+  RendererErrorBoundary,
+} from '../../src/renderer/recovery-boundary.js';
+import type { WorkspaceState } from '../../src/renderer/state/index.js';
+
+function renderWorkspace(state: WorkspaceState): string {
+  return renderToStaticMarkup(
+    <WorkspaceView checkHealth={vi.fn()} selectSpace={vi.fn()} state={state} />,
+  );
+}
+
+describe('renderer app integration', () => {
+  it.each(['project', 'work', 'collaboration'] as const)(
+    'renders %s selection through the connected view contract',
+    (selectedSpace) => {
+      const markup = renderWorkspace({
+        health: { appVersion: '0.1.0', requestToken: 1, status: 'healthy' },
+        selectedSpace,
+      });
+
+      expect(markup).toContain(
+        `aria-controls="workspace-space-${selectedSpace}" aria-pressed="true"`,
+      );
+      expect(markup).toContain('Desktop connected');
+    },
+  );
+
+  it('maps health states to fixed, non-sensitive presentation copy', () => {
+    const checkHealth = vi.fn(() => Promise.resolve());
+
+    expect(createHealthPresentation({ requestToken: 0, status: 'idle' }, checkHealth)).toEqual({
+      label: 'Checking desktop connection…',
+      tone: 'checking',
+    });
+    expect(
+      createHealthPresentation(
+        { reason: 'LIFECYCLE_CLOSING', requestToken: 2, status: 'unavailable' },
+        checkHealth,
+      ),
+    ).toEqual({ label: 'Desktop is closing', tone: 'closing' });
+
+    const unavailable = createHealthPresentation(
+      { reason: 'INTERNAL_ERROR', requestToken: 3, status: 'unavailable' },
+      checkHealth,
+    );
+    expect(unavailable.label).toBe('Desktop connection unavailable');
+    expect(unavailable.tone).toBe('unavailable');
+    unavailable.onRetry?.();
+    expect(checkHealth).toHaveBeenCalledOnce();
+  });
+
+  it('reduces thrown values to a boolean failure state', () => {
+    const sensitive = new Error('/Users/writer/secret.md API_KEY=private prompt text');
+
+    expect(RendererErrorBoundary.getDerivedStateFromError(sensitive)).toEqual({ failed: true });
+    expect(JSON.stringify(RendererErrorBoundary.getDerivedStateFromError(sensitive))).not.toContain(
+      'secret',
+    );
+  });
+
+  it('renders only generic recovery copy and an explicit action', () => {
+    const markup = renderToStaticMarkup(<GenericRecoveryView onRecover={vi.fn()} />);
+
+    expect(markup).toContain('WritersBlock needs a fresh page.');
+    expect(markup).toContain('Reload workspace');
+    for (const sensitiveText of ['secret.md', 'API_KEY', 'prompt text', 'provider', 'stack']) {
+      expect(markup).not.toContain(sensitiveText);
+    }
+  });
+});
