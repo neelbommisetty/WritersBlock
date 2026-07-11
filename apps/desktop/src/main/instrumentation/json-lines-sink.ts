@@ -1,4 +1,4 @@
-import { DesktopOperationalEventSchema, type DesktopOperationalEvent } from './desktop-events.js';
+import { DesktopOperationalEventSchema } from './desktop-events.js';
 
 export interface DesktopEventSink {
   write(event: unknown): boolean;
@@ -22,8 +22,4 @@ export function createJsonLinesSink({ writeLine }: JsonLinesSinkDependencies): D
       }
     },
   });
-}
-
-export function isDesktopOperationalEvent(value: unknown): value is DesktopOperationalEvent {
-  return DesktopOperationalEventSchema.safeParse(value).success;
 }
