@@ -1,0 +1,19 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "com.neelbommisetty.writersblock",
+  "productName": "WritersBlock",
+  "asar": true,
+  "asarUnpack": [],
+  "buildDependenciesFromSource": false,
+  "files": ["dist/**/*", "package.json"],
+  "mac": {
+    "category": "public.app-category.productivity",
+    "gatekeeperAssess": false,
+    "hardenedRuntime": false,
+    "identity": null,
+    "target": "dir"
+  },
+  "npmRebuild": false,
+  "removePackageKeywords": true,
+  "removePackageScripts": true
+}

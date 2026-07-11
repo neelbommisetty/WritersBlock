@@ -9,6 +9,8 @@ libs/*/.turbo/
 .vscode/
 .DS_Store
 coverage/
+**/release/
+output/playwright/
 .zed
 .env
 .env.local
