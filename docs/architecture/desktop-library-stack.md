@@ -83,6 +83,63 @@ sandbox for module-format convenience. After packaging, NEE-8 must apply and
 test fuses that disable unused Node-mode and CLI capabilities; the exact fuse
 set remains visible in source control rather than relying on packager defaults.
 
+## IPC validation, renderer state, and tests
+
+Use the following compatible lines for the initial desktop application:
+
+| Concern                       | Choice                  | Compatible line | Responsibility                                                             | Support and license signal                                              |
+| ----------------------------- | ----------------------- | --------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| UI runtime                    | `react` and `react-dom` | 19.x            | Render the three desktop product spaces                                    | React project; maintained 19.x line; MIT                                |
+| React transform               | `@vitejs/plugin-react`  | 5.x             | Official React integration for Vite                                        | Vite project; compatible with Vite 7; MIT                               |
+| IPC runtime validation        | `zod`                   | 4.x             | Strict request, response, event, and error DTO validation                  | TypeScript-first, zero-dependency project with active 4.x releases; MIT |
+| Unit and contract tests       | `vitest`                | 4.1.x           | Schemas, handlers, preload wrappers, reducers, and components              | Vitest's supported 4.x security-fix line; MIT                           |
+| Packaged Electron smoke tests | `@playwright/test`      | 1.61.x          | Launch a real app and exercise the narrow bridge across process boundaries | Microsoft-maintained; Electron API is experimental; Apache-2.0          |
+
+NEE-31 pins exact patches after verifying them together. Keep Playwright on one
+reviewed minor because its Electron API remains experimental. Its scope is a
+small launch and bridge smoke suite, not broad UI automation: start the app,
+verify the expected bridge surface, exercise one valid command and malformed or
+unauthorized calls, and close cleanly. Native dialogs must sit behind an
+injectable main-process adapter because Playwright cannot directly intercept
+Electron's native dialog API. If this experimental integration proves flaky,
+replace it through a new decision; do not carry a second Electron driver as a
+fallback dependency.
+
+### IPC contract shape
+
+Desktop IPC schemas are app-specific and initially live under
+`apps/desktop/src/contracts/`; they do not need a speculative workspace package.
+Each allowlisted operation has strict Zod schemas for its request and response,
+and each event has a strict payload schema. Unknown keys, unbounded strings, and
+unconstrained identifiers are rejected. Durable domain schemas that allow
+forward-compatible unknown fields are not reused as privileged IPC boundaries.
+
+The preload validates renderer arguments for fast feedback. The main process
+then validates the request again after validating the sender, because the main
+process is the authoritative security boundary. The receiver validates response
+and event envelopes to detect contract drift. Validation failures cross the
+bridge as plain serializable error DTOs, never as `ZodError`, Electron events,
+or other class instances.
+
+### Renderer state is deliberately dependency-free
+
+Use React `useReducer` and context for ephemeral view and workflow state. The
+main process and project store remain authoritative for persisted project state;
+the renderer holds snapshots and in-progress UI state, not a second canonical
+copy. Zustand, Redux Toolkit, XState, and query-cache libraries are deferred
+until a measured rendering or coordination problem justifies one. If selector
+granularity later becomes necessary, Zustand 5 is the first option to reassess,
+not an approved dependency today.
+
+### Test boundary
+
+Vitest owns fast tests of pure contracts, sender authorization, handler
+orchestration, preload wrappers, reducers, and components. Tests mock the
+application-service boundary, not Electron's security behavior. Playwright owns
+the few checks that require a real Electron main process, preload, renderer, and
+packaged output. This keeps most failures deterministic while still proving the
+health command and malformed-payload path across the actual bridge.
+
 ## Primary evidence
 
 - [Electron security checklist](https://www.electronjs.org/docs/latest/tutorial/security)
@@ -97,9 +154,14 @@ set remains visible in source control rather than relying on packager defaults.
 - [electron-builder documentation](https://www.electron.build/docs/)
 - [electron-builder macOS targets](https://www.electron.build/mac/)
 - [Electron fuses](https://www.electronjs.org/docs/latest/tutorial/fuses)
+- [Zod requirements](https://zod.dev/)
+- [React reducer and context guidance](https://react.dev/learn/scaling-up-with-reducer-and-context)
+- [Vitest release support policy](https://main.vitest.dev/releases)
+- [Electron automated-testing options](https://www.electronjs.org/docs/latest/tutorial/automated-testing)
+- [Playwright Electron API and limitations](https://playwright.dev/docs/api/class-electron)
+- [Playwright system requirements](https://playwright.dev/docs/intro)
 
 ## Pending decisions in this record
 
-NEE-33 adds the IPC validation, renderer-state, and test choices. NEE-34 then
-reviews the complete matrix, rejected alternatives, and boundary before NEE-30
-is closed.
+NEE-34 reviews the complete matrix, rejected alternatives, and boundary before
+NEE-30 is closed.
