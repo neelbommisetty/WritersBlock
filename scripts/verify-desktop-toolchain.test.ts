@@ -68,6 +68,14 @@ describe('desktop toolchain compatibility baseline', () => {
     expectCode(validateToolchainBaseline(candidate, repository), 'react-version-mismatch');
   });
 
+  it('rejects unreviewed React declaration versions', () => {
+    const candidate = cloneBaseline();
+    candidate.packages['@types/react'].version = '20.0.0';
+    const errors = validateToolchainBaseline(candidate, repository);
+    expectCode(errors, 'package-outside-policy');
+    expectCode(errors, 'peer-incompatible');
+  });
+
   it('rejects Node types from a newer major', () => {
     const candidate = cloneBaseline();
     candidate.packages['@types/node'].version = '24.13.3';
@@ -129,10 +137,25 @@ describe('desktop toolchain compatibility baseline', () => {
     expectCode(validateToolchainBaseline(baseline, candidate), 'workspace-dependency-duplicate');
   });
 
-  it('rejects a missing required desktop package', () => {
+  it('rejects a missing required React declaration package', () => {
     const candidate = cloneBaseline();
-    delete candidate.packages.electron;
+    delete candidate.packages['@types/react-dom'];
     expectCode(validateToolchainBaseline(candidate, repository), 'required-package-missing');
+  });
+
+  it('requires exact React declaration specs when the desktop workspace declares them', () => {
+    const candidate = cloneRepository();
+    candidate.manifests.push({
+      path: 'apps/desktop/package.json',
+      manifest: {
+        engines: { node: baseline.development.nodeRange },
+        devDependencies: {
+          '@types/react': '^19.2.17',
+          '@types/react-dom': baseline.packages['@types/react-dom'].version,
+        },
+      },
+    });
+    expectCode(validateToolchainBaseline(baseline, candidate), 'workspace-exact-version-drift');
   });
 
   it('rejects a missing exact verifier dependency declaration', () => {

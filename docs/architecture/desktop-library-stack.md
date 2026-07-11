@@ -88,13 +88,14 @@ set remains visible in source control rather than relying on packager defaults.
 
 Use the following compatible lines for the initial desktop application:
 
-| Concern                           | Choice                  | Compatible line | Responsibility                                                              | Support and license signal                                              |
-| --------------------------------- | ----------------------- | --------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| UI runtime                        | `react` and `react-dom` | 19.x            | Render the three desktop product spaces                                     | React project; maintained 19.x line; MIT                                |
-| React transform                   | `@vitejs/plugin-react`  | 5.x             | Official React integration for Vite                                         | Vite project; compatible with Vite 7; MIT                               |
-| IPC runtime validation            | `zod`                   | 4.x             | Strict request, response, event, and error DTO validation                   | TypeScript-first, zero-dependency project with active 4.x releases; MIT |
-| Unit and contract tests           | `vitest`                | 4.1.x           | Schemas, handlers, preload wrappers, reducers, and components               | Vitest's supported 4.x security-fix line; MIT                           |
-| Instrumented Electron smoke tests | `playwright`            | 1.61.x          | Launch an unpacked test app and exercise the narrow bridge across processes | Microsoft-maintained; Electron API is experimental; Apache-2.0          |
+| Concern                           | Choice                                | Compatible line | Responsibility                                                              | Support and license signal                                              |
+| --------------------------------- | ------------------------------------- | --------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| UI runtime                        | `react` and `react-dom`               | 19.x            | Render the three desktop product spaces                                     | React project; maintained 19.x line; MIT                                |
+| React type declarations           | `@types/react` and `@types/react-dom` | 19.2.x          | Strict React and DOM types without adding runtime capabilities              | DefinitelyTyped; maintained React 19 declarations; MIT                  |
+| React transform                   | `@vitejs/plugin-react`                | 5.x             | Official React integration for Vite                                         | Vite project; compatible with Vite 7; MIT                               |
+| IPC runtime validation            | `zod`                                 | 4.x             | Strict request, response, event, and error DTO validation                   | TypeScript-first, zero-dependency project with active 4.x releases; MIT |
+| Unit and contract tests           | `vitest`                              | 4.1.x           | Schemas, handlers, preload wrappers, reducers, and components               | Vitest's supported 4.x security-fix line; MIT                           |
+| Instrumented Electron smoke tests | `playwright`                          | 1.61.x          | Launch an unpacked test app and exercise the narrow bridge across processes | Microsoft-maintained; Electron API is experimental; Apache-2.0          |
 
 NEE-37 pins the exact patches in
 [`config/desktop-toolchain-baseline.json`](../../config/desktop-toolchain-baseline.json)
@@ -134,6 +135,8 @@ The version snapshot evaluated on 2026-07-11 was:
 | `electron-builder`      | 26.15.3           | Compatible stable 26.x      |
 | `@electron/fuses`       | 2.1.3             | Compatible 2.x              |
 | `react` and `react-dom` | 19.2.7            | Matching compatible 19.x    |
+| `@types/react`          | 19.2.17           | Compatible 19.2.x           |
+| `@types/react-dom`      | 19.2.3            | Compatible 19.2.x           |
 | `@vitejs/plugin-react`  | 5.2.0             | Compatible 5.x only         |
 | `zod`                   | 4.4.3             | Compatible 4.x              |
 | `vitest`                | 4.1.10            | Compatible 4.1.x            |
@@ -261,6 +264,7 @@ License files were checked directly for
 [electron-builder](https://github.com/electron-userland/electron-builder/blob/master/LICENSE),
 [@electron/fuses](https://github.com/electron/fuses/blob/main/LICENSE),
 [React](https://github.com/facebook/react/blob/main/LICENSE),
+[React type declarations](https://github.com/DefinitelyTyped/DefinitelyTyped/blob/master/LICENSE),
 [Zod](https://github.com/colinhacks/zod/blob/main/LICENSE),
 [Vitest](https://github.com/vitest-dev/vitest/blob/main/LICENSE), and
 [Playwright](https://github.com/microsoft/playwright/blob/main/LICENSE).

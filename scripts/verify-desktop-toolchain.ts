@@ -58,6 +58,8 @@ export interface RepositoryState {
 const REQUIRED_PACKAGES = [
   '@electron/fuses',
   '@types/node',
+  '@types/react',
+  '@types/react-dom',
   '@vitejs/plugin-react',
   'electron',
   'electron-builder',
