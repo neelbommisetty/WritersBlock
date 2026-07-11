@@ -24,10 +24,6 @@ export interface StatusTarget {
   send(channel: string, payload: unknown): void;
 }
 
-export interface AuthorizedWebContents {
-  readonly mainFrame: unknown;
-}
-
 export interface RegisterApplicationIpcOptions {
   ipcMain: IpcMainLike;
   isAuthorizedSender(event: IpcInvokeEventLike): boolean;
@@ -36,22 +32,6 @@ export interface RegisterApplicationIpcOptions {
 
 function failure(error: DesktopError): HealthResult {
   return { error: DesktopErrorSchema.parse(error), ok: false };
-}
-
-export function isAuthorizedApplicationSender(
-  event: IpcInvokeEventLike,
-  webContents: AuthorizedWebContents | null | undefined,
-): boolean {
-  try {
-    return (
-      webContents !== null &&
-      webContents !== undefined &&
-      event.sender === webContents &&
-      event.senderFrame === webContents.mainFrame
-    );
-  } catch {
-    return false;
-  }
 }
 
 export function registerApplicationIpc(options: RegisterApplicationIpcOptions): () => void {

@@ -10,7 +10,6 @@ import {
 } from '../../src/contracts/desktop-api.js';
 import type { ApplicationService } from '../../src/main/application-service.js';
 import {
-  isAuthorizedApplicationSender,
   publishLifecycleStatus,
   registerApplicationIpc,
   type IpcInvokeEventLike,
@@ -55,33 +54,6 @@ async function invoke(
 }
 
 describe('main application IPC', () => {
-  it('authorizes only the current WebContents main frame', () => {
-    const mainFrame = {};
-    const webContents = { mainFrame };
-    expect(
-      isAuthorizedApplicationSender({ sender: webContents, senderFrame: mainFrame }, webContents),
-    ).toBe(true);
-    expect(isAuthorizedApplicationSender({ sender: {}, senderFrame: mainFrame }, webContents)).toBe(
-      false,
-    );
-    expect(
-      isAuthorizedApplicationSender({ sender: webContents, senderFrame: {} }, webContents),
-    ).toBe(false);
-    expect(
-      isAuthorizedApplicationSender({ sender: webContents, senderFrame: mainFrame }, null),
-    ).toBe(false);
-    expect(
-      isAuthorizedApplicationSender(
-        { sender: webContents, senderFrame: mainFrame },
-        {
-          get mainFrame() {
-            throw new Error('stale WebContents');
-          },
-        },
-      ),
-    ).toBe(false);
-  });
-
   it('routes an authorized valid request through the application service', async () => {
     const ipcMain = new FakeIpcMain();
     const service = createService();
