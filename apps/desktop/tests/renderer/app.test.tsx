@@ -1,8 +1,10 @@
+import { createProjectId } from '@writers-block/writing-project-domain';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createHealthPresentation, WorkspaceView } from '../../src/renderer/app.js';
+import { ProjectSummarySchema } from '../../src/contracts/project-onboarding.js';
 import {
   GenericRecoveryView,
   RendererErrorBoundary,
@@ -10,8 +12,10 @@ import {
 import { INITIAL_ONBOARDING_STATE } from '../../src/renderer/state/index.js';
 import {
   INITIAL_ARTIFACT_WORKSPACE_STATE,
+  INITIAL_COLLABORATION_STATE,
   INITIAL_PROJECT_NAVIGATOR_STATE,
   type ArtifactController,
+  type CollaborationController,
   type OnboardingController,
   type ProjectNavigatorController,
   type WorkspaceState,
@@ -39,19 +43,29 @@ const artifactController: ArtifactController = {
   save: vi.fn(),
 };
 
+const collaborationController: CollaborationController = {
+  cancel: vi.fn(() => Promise.resolve()),
+  clear: vi.fn(),
+  run: vi.fn(() => Promise.resolve()),
+};
+
 const projectNavigatorController: ProjectNavigatorController = {
   clear: vi.fn(),
   load: vi.fn(),
 };
 
-function renderWorkspace(state: WorkspaceState): string {
+function renderWorkspace(state: WorkspaceState, onboarding = INITIAL_ONBOARDING_STATE): string {
   return renderToStaticMarkup(
     <WorkspaceView
       artifact={INITIAL_ARTIFACT_WORKSPACE_STATE}
       artifactController={artifactController}
       artifactDispatch={vi.fn()}
       checkHealth={vi.fn()}
-      onboarding={INITIAL_ONBOARDING_STATE}
+      collaboration={INITIAL_COLLABORATION_STATE}
+      collaborationController={collaborationController}
+      collaborationDispatch={vi.fn()}
+      navigateToCitation={vi.fn()}
+      onboarding={onboarding}
       onboardingController={onboardingController}
       projectNavigator={INITIAL_PROJECT_NAVIGATOR_STATE}
       projectNavigatorController={projectNavigatorController}
@@ -77,6 +91,29 @@ describe('renderer app integration', () => {
       expect(markup).toContain('Desktop connected');
     },
   );
+
+  it('wires the Collaboration pane for an active project', () => {
+    const activeProject = ProjectSummarySchema.parse({
+      artifactCount: 1,
+      description: null,
+      id: createProjectId(),
+      missingArtifactCount: 0,
+      name: 'Harbor novel',
+      reconciliationStatus: 'clean',
+      startupStatus: 'normal',
+      updatedAt: '2026-07-12T21:40:00.000Z',
+    });
+    const markup = renderWorkspace(
+      {
+        health: { appVersion: '0.1.0', requestToken: 1, status: 'healthy' },
+        selectedSpace: 'collaboration',
+      },
+      { ...INITIAL_ONBOARDING_STATE, activeProject },
+    );
+
+    expect(markup).toContain('Ask about this writing project');
+    expect(markup).toContain('No artifact selected');
+  });
 
   it('maps health states to fixed, non-sensitive presentation copy', () => {
     const checkHealth = vi.fn(() => Promise.resolve());

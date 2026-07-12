@@ -22,6 +22,15 @@ import {
   type SaveArtifactResult,
 } from '../contracts/artifact-workspace.js';
 import {
+  AgentRunErrorSchema,
+  CancelAgentRequestSchema,
+  CancelAgentResultSchema,
+  RunAgentRequestSchema,
+  RunAgentResultSchema,
+  type CancelAgentResult,
+  type RunAgentResult,
+} from '../contracts/collaboration.js';
+import {
   CancelImportRequestSchema,
   ConfirmImportRequestSchema,
   CreateProjectRequestSchema,
@@ -138,6 +147,56 @@ function artifactSaveFailure(
   };
 }
 
+function agentFailure(
+  code: 'INTERNAL_ERROR' | 'INVALID_REQUEST' | 'INVALID_RESPONSE' | 'UNAUTHORIZED_SENDER',
+  requestId?: string,
+): Extract<RunAgentResult | CancelAgentResult, { ok: false }> {
+  return {
+    error: AgentRunErrorSchema.parse({
+      code,
+      recoveryAction: 'retry',
+      ...(requestId === undefined ? {} : { requestId }),
+    }),
+    ok: false,
+  };
+}
+
+type CorrelatedAgentResult = RunAgentResult | CancelAgentResult;
+
+function registerAgentHandler<TRequest, TResult extends CorrelatedAgentResult>(
+  options: RegisterApplicationIpcOptions,
+  channel: string,
+  requestSchema: z.ZodType<TRequest>,
+  resultSchema: z.ZodType<TResult>,
+  invoke: (request: TRequest) => Promise<unknown>,
+): void {
+  options.ipcMain.handle(channel, async (event, input): Promise<unknown> => {
+    let authorized = false;
+    try {
+      authorized = options.isAuthorizedSender(event);
+    } catch {
+      authorized = false;
+    }
+    if (!authorized) return agentFailure('UNAUTHORIZED_SENDER');
+
+    const request = requestSchema.safeParse(input);
+    if (!request.success) return agentFailure('INVALID_REQUEST', safeRequestId(input));
+
+    const requestId = safeRequestId(request.data);
+    try {
+      const result = resultSchema.safeParse(await invoke(request.data));
+      if (!result.success) return agentFailure('INVALID_RESPONSE', requestId);
+      const responseRequestId = result.data.ok
+        ? result.data.requestId
+        : result.data.error.requestId;
+      if (responseRequestId !== requestId) return agentFailure('INVALID_RESPONSE', requestId);
+      return result.data;
+    } catch {
+      return agentFailure('INTERNAL_ERROR', requestId);
+    }
+  });
+}
+
 type CorrelatedOnboardingResult =
   | { readonly ok: true; readonly requestId: string }
   | {
@@ -182,6 +241,21 @@ function registerOnboardingHandler<TRequest, TResult extends CorrelatedOnboardin
 }
 
 export function registerApplicationIpc(options: RegisterApplicationIpcOptions): () => void {
+  registerAgentHandler(
+    options,
+    DESKTOP_CHANNELS.cancelAgent,
+    CancelAgentRequestSchema,
+    CancelAgentResultSchema,
+    (request) => options.service.cancelAgent(request),
+  );
+  registerAgentHandler(
+    options,
+    DESKTOP_CHANNELS.runAgent,
+    RunAgentRequestSchema,
+    RunAgentResultSchema,
+    (request) => options.service.runAgent(request),
+  );
+
   options.ipcMain.handle(DESKTOP_CHANNELS.health, async (event, input): Promise<HealthResult> => {
     const attempt = (options.operationalEvents ?? NOOP_OPERATIONAL_EVENTS).beginHealth();
     const complete = (result: HealthResult): HealthResult => {
@@ -419,9 +493,11 @@ export function registerApplicationIpc(options: RegisterApplicationIpcOptions): 
   }
 
   return () => {
+    options.ipcMain.removeHandler(DESKTOP_CHANNELS.cancelAgent);
     options.ipcMain.removeHandler(DESKTOP_CHANNELS.health);
     options.ipcMain.removeHandler(DESKTOP_CHANNELS.listProjectArtifacts);
     options.ipcMain.removeHandler(DESKTOP_CHANNELS.readArtifact);
+    options.ipcMain.removeHandler(DESKTOP_CHANNELS.runAgent);
     options.ipcMain.removeHandler(DESKTOP_CHANNELS.saveArtifact);
     if (options.onboarding === undefined) return;
     for (const channel of [

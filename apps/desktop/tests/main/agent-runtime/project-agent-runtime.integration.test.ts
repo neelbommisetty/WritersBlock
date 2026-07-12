@@ -134,18 +134,47 @@ describe('project agent runtime with the real project store', () => {
     expect(store.readGraph()).toMatchObject({ agentRuns: [], conversations: [], messages: [] });
     expect(store.artifacts.getVersion(version.id)?.content).toBe(contentBefore);
 
-    await createRuntime(
+    const completed = await createRuntime(
       new MockLanguageModelV3({ doGenerate: modelResult('The opening is restrained.') }),
-    ).run({ instruction: 'Review the opening.', projectId: project.id });
+    ).run({
+      instruction: 'Review the opening.',
+      projectId: project.id,
+      sources: [
+        {
+          artifactId,
+          category: 'selected-text',
+          range: { end: content.length, start: 0, unit: 'utf16-code-unit' },
+          versionId,
+        },
+      ],
+    });
+    expect(completed.citations).toHaveLength(1);
+    expect(completed.citations[0]).toMatchObject({
+      artifact: { artifactId, versionId },
+      artifactTitle: 'Harbor',
+      excerpt: content,
+    });
     expect(store.artifacts.getVersion(version.id)?.content).toBe(contentBefore);
     session.close();
 
     const reopened = openWritingProjectStore({ projectDirectory: directory });
-    expect(reopened.readGraph()).toMatchObject({
+    const reopenedGraph = reopened.readGraph();
+    expect(reopenedGraph).toMatchObject({
       agentRuns: [{ status: 'succeeded' }],
       artifacts: [{ currentVersionId: version.id }],
       conversations: [{ status: 'active' }],
-      messages: [{ role: 'writer' }, { content: 'The opening is restrained.', role: 'assistant' }],
+      messages: [
+        { role: 'writer' },
+        {
+          content: 'The opening is restrained.',
+          role: 'assistant',
+        },
+      ],
+    });
+    expect(reopenedGraph.messages[1]?.citations[0]).toMatchObject({
+      artifact: { artifactId, versionId },
+      artifactTitle: 'Harbor',
+      excerpt: content,
     });
     expect(reopened.artifacts.getVersion(version.id)?.content).toBe(content);
     reopened.close();

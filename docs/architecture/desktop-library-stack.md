@@ -212,6 +212,16 @@ and each event has a strict payload schema. Unknown keys, unbounded strings, and
 unconstrained identifiers are rejected. Durable domain schemas that allow
 forward-compatible unknown fields are not reused as privileged IPC boundaries.
 
+The MVP Collaboration surface adds only `agent:run` and `agent:cancel` named
+invoke channels. Sender authorization happens before strict request parsing;
+main owns one active `AbortController`, maps the renderer's optional pinned
+artifact range onto the fixed read-only workflow, and validates the completed
+response before preload validates it again. The result DTO includes answer text
+and bounded artifact title/version/range citations, but excludes provider/model
+identity, usage, credentials, source hashes, excerpts, tool payloads, and raw
+errors. Streaming, history loading, model selection, and generic agent IPC are
+not part of this boundary.
+
 The preload validates renderer arguments for fast feedback. The main process
 then validates the request again after validating the sender, because the main
 process is the authoritative security boundary. The receiver validates response

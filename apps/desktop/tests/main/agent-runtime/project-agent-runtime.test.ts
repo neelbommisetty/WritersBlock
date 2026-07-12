@@ -141,6 +141,17 @@ describe('project-scoped AI SDK runtime', () => {
     });
 
     expect(result).toMatchObject({
+      citations: [
+        {
+          artifact: {
+            artifactId,
+            range: { end: 4, start: 0, unit: 'utf16-code-unit' },
+            versionId,
+          },
+          artifactTitle: 'Harbor opening',
+          excerpt: 'café',
+        },
+      ],
       text: 'Grounded answer.',
       usage: { inputTokens: 11, outputTokens: 5, totalTokens: 16 },
     });
@@ -162,7 +173,8 @@ describe('project-scoped AI SDK runtime', () => {
       model: { model: 'gpt-5.4-mini', provider: 'openai' },
       runId: command.run.id,
     });
-    expect(JSON.stringify(result)).not.toMatch(/api|prompt|provider|path|café/iu);
+    expect(command?.assistantMessage.citations).toEqual(result.citations);
+    expect(JSON.stringify(result)).not.toMatch(/api|prompt|provider|path/iu);
   });
 
   it('lets AI SDK own the tool loop and records exact read evidence', async () => {
@@ -204,6 +216,12 @@ describe('project-scoped AI SDK runtime', () => {
       expect.objectContaining({
         category: 'citation',
         contentHash: hashContent('café'),
+      }),
+    ]);
+    expect(command.assistantMessage.citations).toEqual([
+      expect.objectContaining({
+        artifactTitle: 'Harbor opening',
+        excerpt: 'café',
       }),
     ]);
     expect(model.doGenerateCalls).toHaveLength(2);

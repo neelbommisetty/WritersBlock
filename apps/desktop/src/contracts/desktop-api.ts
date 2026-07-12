@@ -22,10 +22,17 @@ import type {
   SaveArtifactRequest,
   SaveArtifactResult,
 } from './artifact-workspace.js';
+import type {
+  CancelAgentRequest,
+  CancelAgentResult,
+  RunAgentRequest,
+  RunAgentResult,
+} from './collaboration.js';
 
 export const DESKTOP_PROTOCOL_VERSION = 1 as const;
 
 export const DESKTOP_CHANNELS = {
+  cancelAgent: 'agent:cancel',
   cancelImport: 'project:cancel-import',
   confirmImport: 'project:confirm-import',
   createProject: 'project:create',
@@ -36,6 +43,7 @@ export const DESKTOP_CHANNELS = {
   previewImport: 'project:preview-import',
   listProjectArtifacts: 'workspace:list-artifacts',
   readArtifact: 'workspace:read-artifact',
+  runAgent: 'agent:run',
   saveArtifact: 'workspace:save-artifact',
   selectDirectory: 'project:select-directory',
 } as const;
@@ -97,6 +105,7 @@ export type HealthResult = z.infer<typeof HealthResultSchema>;
 export type LifecycleStatusEvent = z.infer<typeof LifecycleStatusEventSchema>;
 
 export interface DesktopApi {
+  cancelAgent(request: CancelAgentRequest): Promise<CancelAgentResult>;
   cancelImport(request: CancelImportRequest): Promise<ImportCancellationResult>;
   confirmImport(request: ConfirmImportRequest): Promise<ProjectOperationResult>;
   createProject(request: CreateProjectRequest): Promise<ProjectOperationResult>;
@@ -106,6 +115,7 @@ export interface DesktopApi {
   previewImport(request: PreviewImportRequest): Promise<ImportPreviewResult>;
   listProjectArtifacts(request: ListProjectArtifactsRequest): Promise<ListProjectArtifactsResult>;
   readArtifact(request: ReadArtifactRequest): Promise<ReadArtifactResult>;
+  runAgent(request: RunAgentRequest): Promise<RunAgentResult>;
   saveArtifact(request: SaveArtifactRequest): Promise<SaveArtifactResult>;
   selectDirectory(request: SelectDirectoryRequest): Promise<DirectorySelectionResult>;
   onLifecycleStatus(listener: (event: LifecycleStatusEvent) => void): () => void;

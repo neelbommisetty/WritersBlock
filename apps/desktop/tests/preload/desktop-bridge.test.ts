@@ -2,8 +2,11 @@ import { randomUUID } from 'node:crypto';
 
 import {
   BUILTIN_ARTIFACT_TYPES,
+  createAgentRunId,
   createArtifactId,
   createArtifactVersionId,
+  createConversationId,
+  createMessageId,
   createProjectId,
 } from '@writers-block/writing-project-domain';
 import { describe, expect, it, vi } from 'vitest';
@@ -61,6 +64,7 @@ describe('preload desktop bridge', () => {
     const bridge = createDesktopBridge(ipc);
 
     expect(Object.keys(bridge).sort()).toEqual([
+      'cancelAgent',
       'cancelImport',
       'confirmImport',
       'createProject',
@@ -71,6 +75,7 @@ describe('preload desktop bridge', () => {
       'openRecentProject',
       'previewImport',
       'readArtifact',
+      'runAgent',
       'saveArtifact',
       'selectDirectory',
     ]);
@@ -241,6 +246,67 @@ describe('preload desktop bridge', () => {
       ok: false,
       error: { code: 'INVALID_RESPONSE', requestId: request.requestId },
     });
+  });
+
+  it('validates correlated agent runs and cancellation without exposing transport errors', async () => {
+    const ipc = new FakeRenderer();
+    const bridge = createDesktopBridge(ipc);
+    const projectId = createProjectId();
+    const request = {
+      context: null,
+      instruction: 'Review the opening.',
+      projectId,
+      protocolVersion: 1 as const,
+      requestId: randomUUID(),
+    };
+    const value = {
+      assistantMessageId: createMessageId(),
+      citations: [],
+      conversationId: createConversationId(),
+      runId: createAgentRunId(),
+      status: 'completed' as const,
+      text: 'A grounded response.',
+    };
+    ipc.invoke.mockResolvedValueOnce({ ok: true, requestId: request.requestId, value });
+    await expect(bridge.runAgent(request)).resolves.toEqual({
+      ok: true,
+      requestId: request.requestId,
+      value,
+    });
+    expect(ipc.invoke).toHaveBeenLastCalledWith(DESKTOP_CHANNELS.runAgent, request);
+
+    const cancel = {
+      projectId,
+      protocolVersion: 1 as const,
+      requestId: randomUUID(),
+      targetRequestId: request.requestId,
+    };
+    ipc.invoke.mockResolvedValueOnce({
+      ok: true,
+      requestId: cancel.requestId,
+      value: { status: 'cancel-requested', targetRequestId: request.requestId },
+    });
+    await expect(bridge.cancelAgent(cancel)).resolves.toMatchObject({
+      ok: true,
+      value: { status: 'cancel-requested' },
+    });
+    expect(ipc.invoke).toHaveBeenLastCalledWith(DESKTOP_CHANNELS.cancelAgent, cancel);
+
+    await expect(
+      bridge.runAgent({ ...request, model: 'forbidden' } as never),
+    ).resolves.toMatchObject({
+      error: { code: 'INVALID_REQUEST' },
+      ok: false,
+    });
+    ipc.invoke.mockResolvedValueOnce({ ok: true, requestId: randomUUID(), value });
+    await expect(bridge.runAgent(request)).resolves.toMatchObject({
+      error: { code: 'INVALID_RESPONSE', requestId: request.requestId },
+      ok: false,
+    });
+    ipc.invoke.mockRejectedValueOnce(new Error('/private/manuscript.md provider-secret'));
+    const failure = await bridge.runAgent(request);
+    expect(failure).toMatchObject({ error: { code: 'INTERNAL_ERROR' }, ok: false });
+    expect(JSON.stringify(failure)).not.toMatch(/private|provider-secret/iu);
   });
 
   it('validates events and unsubscribes exact listener wrappers idempotently', () => {
@@ -459,11 +525,13 @@ describe('preload desktop bridge', () => {
   it('completes a pure cross-layer health round trip', async () => {
     let mainHandler: ((event: IpcInvokeEventLike, input: unknown) => unknown) | undefined;
     const service: ApplicationService = {
+      cancelAgent: vi.fn(),
       health(request) {
         return Promise.resolve(validResult(request).value);
       },
       listProjectArtifacts: vi.fn(),
       readArtifact: vi.fn(),
+      runAgent: vi.fn(),
       saveArtifact: vi.fn(),
     };
     registerApplicationIpc({

@@ -9,6 +9,10 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import { createApplicationService } from '../../src/main/application-service.js';
+import {
+  ProjectAgentRunError,
+  type ProjectAgentRuntime,
+} from '../../src/main/agent-runtime/project-agent-runtime.js';
 import { ProjectSessionArtifactError } from '../../src/main/project-session.js';
 
 const request = () => ({
@@ -24,12 +28,13 @@ describe('application service artifact workspace', () => {
   it('keeps the project agent runtime main-only while delegating the product call', async () => {
     const output = {
       assistantMessageId: createMessageId(),
+      citations: [],
       conversationId: createConversationId(),
       runId: createAgentRunId(),
       text: 'Grounded answer.',
       usage: { inputTokens: 10, outputTokens: 4, totalTokens: 14 },
     };
-    const run = vi.fn().mockResolvedValue(output);
+    const run = vi.fn<ProjectAgentRuntime['run']>().mockResolvedValue(output);
     const service = createApplicationService({
       agentRuntime: { run },
       getAppVersion: () => '0.1.0',
@@ -43,6 +48,128 @@ describe('application service artifact workspace', () => {
 
     await expect(service.runProjectAgent(input)).resolves.toEqual(output);
     expect(run).toHaveBeenCalledWith(input, undefined);
+  });
+
+  it('owns one correlated run, maps fixed context authority, and cancels only the exact request', async () => {
+    let resolveRun:
+      | ((value: {
+          assistantMessageId: ReturnType<typeof createMessageId>;
+          citations: [];
+          conversationId: ReturnType<typeof createConversationId>;
+          runId: ReturnType<typeof createAgentRunId>;
+          text: string;
+          usage: { inputTokens: number; outputTokens: number; totalTokens: number };
+        }) => void)
+      | undefined;
+    let capturedSignal: AbortSignal | undefined;
+    const run = vi.fn<ProjectAgentRuntime['run']>((_input, options) => {
+      capturedSignal = options?.signal;
+      return new Promise((resolve, reject) => {
+        resolveRun = resolve;
+        options?.signal?.addEventListener(
+          'abort',
+          () => reject(new ProjectAgentRunError('CANCELLED', true)),
+          { once: true },
+        );
+      });
+    });
+    const service = createApplicationService({
+      agentRuntime: { run },
+      getAppVersion: () => '0.1.0',
+      session: {
+        listProjectArtifacts: vi.fn(),
+        readArtifact: vi.fn(),
+        saveArtifact: vi.fn(),
+      },
+    });
+    const projectId = createProjectId();
+    const requestId = crypto.randomUUID();
+    const context = {
+      artifactId: createArtifactId(),
+      range: { end: 8, start: 2, unit: 'utf16-code-unit' as const },
+      versionId: createArtifactVersionId(),
+    };
+    const first = service.runAgent({
+      context,
+      instruction: 'Review this.',
+      projectId,
+      protocolVersion: 1,
+      requestId,
+    });
+    expect(run).toHaveBeenCalledWith(
+      {
+        instruction: 'Review this.',
+        projectId,
+        sources: [{ ...context, category: 'selected-text' }],
+        workflow: { key: 'project-assistant', version: '1' },
+      },
+      { signal: capturedSignal },
+    );
+
+    await expect(
+      service.runAgent({
+        context: null,
+        instruction: 'Concurrent.',
+        projectId,
+        protocolVersion: 1,
+        requestId: crypto.randomUUID(),
+      }),
+    ).resolves.toMatchObject({ error: { code: 'RUN_IN_PROGRESS' }, ok: false });
+    await expect(
+      service.cancelAgent({
+        projectId,
+        protocolVersion: 1,
+        requestId: crypto.randomUUID(),
+        targetRequestId: crypto.randomUUID(),
+      }),
+    ).resolves.toMatchObject({ ok: true, value: { status: 'not-active' } });
+    expect(capturedSignal?.aborted).toBe(false);
+
+    await expect(
+      service.cancelAgent({
+        projectId,
+        protocolVersion: 1,
+        requestId: crypto.randomUUID(),
+        targetRequestId: requestId,
+      }),
+    ).resolves.toMatchObject({ ok: true, value: { status: 'cancel-requested' } });
+    expect(capturedSignal?.aborted).toBe(true);
+    resolveRun?.({
+      assistantMessageId: createMessageId(),
+      citations: [],
+      conversationId: createConversationId(),
+      runId: createAgentRunId(),
+      text: 'Too late.',
+      usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+    });
+    await expect(first).resolves.toMatchObject({ error: { code: 'CANCELLED' }, ok: false });
+  });
+
+  it('maps runtime failures to bounded recovery actions', async () => {
+    const service = createApplicationService({
+      agentRuntime: {
+        run: vi.fn().mockRejectedValue(new ProjectAgentRunError('CONFIGURATION_REQUIRED', false)),
+      },
+      getAppVersion: () => '0.1.0',
+      session: {
+        listProjectArtifacts: vi.fn(),
+        readArtifact: vi.fn(),
+        saveArtifact: vi.fn(),
+      },
+    });
+    const requestId = crypto.randomUUID();
+    await expect(
+      service.runAgent({
+        context: null,
+        instruction: 'Review this.',
+        projectId: createProjectId(),
+        protocolVersion: 1,
+        requestId,
+      }),
+    ).resolves.toEqual({
+      error: { code: 'CONFIGURATION_REQUIRED', recoveryAction: 'configure-provider', requestId },
+      ok: false,
+    });
   });
 
   it('passes exact artifact read and save commands to the project session', async () => {

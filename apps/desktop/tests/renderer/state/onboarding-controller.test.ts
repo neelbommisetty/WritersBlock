@@ -15,6 +15,7 @@ import {
 
 function createApi(): DesktopApi {
   return {
+    cancelAgent: vi.fn(),
     cancelImport: vi.fn(),
     confirmImport: vi.fn(),
     createProject: vi.fn(),
@@ -25,6 +26,7 @@ function createApi(): DesktopApi {
     openRecentProject: vi.fn(),
     previewImport: vi.fn(),
     readArtifact: vi.fn(),
+    runAgent: vi.fn(),
     saveArtifact: vi.fn(),
     selectDirectory: vi.fn(),
   };

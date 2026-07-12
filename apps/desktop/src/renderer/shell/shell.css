@@ -411,6 +411,165 @@ button {
   margin-top: clamp(2.5rem, 6vh, 5rem);
 }
 
+.collaboration-pane {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: clamp(2.5rem, 6vh, 5rem);
+}
+
+.collaboration-context,
+.collaboration-result {
+  padding: 1.5rem;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+  background: rgb(255 249 239 / 38%);
+}
+
+.collaboration-context > p:first-child,
+.collaboration-result header > p {
+  margin: 0 0 0.35rem;
+  color: var(--proof);
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.collaboration-context h3,
+.collaboration-result h3 {
+  margin: 0;
+  font-family: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, serif;
+  font-size: clamp(1.4rem, 2.5vw, 2.4rem);
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.collaboration-context > p:last-child,
+.collaboration-composer small {
+  margin: 0.65rem 0 0;
+  color: var(--muted-ink);
+  font-size: 0.72rem;
+  line-height: 1.55;
+}
+
+.collaboration-composer {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.collaboration-composer > label {
+  color: var(--muted-ink);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.collaboration-composer > textarea {
+  width: 100%;
+  padding: 1rem;
+  color: var(--ink);
+  resize: vertical;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  outline: none;
+  background: rgb(255 249 239 / 72%);
+  font: inherit;
+  line-height: 1.55;
+}
+
+.collaboration-composer > textarea:focus {
+  border-color: var(--proof);
+}
+
+.collaboration-composer__actions {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.collaboration-composer__actions button,
+.collaboration-citations button {
+  cursor: pointer;
+  border: 1px solid var(--ink);
+  background: transparent;
+}
+
+.collaboration-composer__actions button {
+  min-width: 6rem;
+  padding: 0.65rem 1rem;
+  color: var(--paper);
+  background: var(--ink);
+  font-size: 0.72rem;
+}
+
+.collaboration-composer__actions button:disabled {
+  color: var(--muted-ink);
+  cursor: default;
+  border-color: var(--rule);
+  background: transparent;
+}
+
+.collaboration-pane__status {
+  padding: 0.75rem 0.9rem;
+  margin: 0;
+  color: #744039;
+  border: 1px solid rgb(173 62 49 / 38%);
+  background: rgb(255 249 239 / 58%);
+  font-size: 0.75rem;
+}
+
+.collaboration-result {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.collaboration-result__answer {
+  color: var(--ink);
+  white-space: pre-wrap;
+  font-family: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, serif;
+  font-size: 1.05rem;
+  line-height: 1.65;
+}
+
+.collaboration-result h4 {
+  margin: 0 0 0.6rem;
+  color: var(--muted-ink);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.collaboration-citations {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.collaboration-citations button {
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.75rem;
+  text-align: left;
+}
+
+.collaboration-citations span {
+  color: var(--muted-ink);
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 0.67rem;
+}
+
+.collaboration-composer__actions button:focus-visible,
+.collaboration-citations button:focus-visible {
+  outline: 2px solid var(--proof);
+  outline-offset: 3px;
+}
+
 .manuscript-workspace__header {
   display: flex;
   gap: 2rem;

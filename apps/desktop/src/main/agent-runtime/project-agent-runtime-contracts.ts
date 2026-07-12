@@ -1,6 +1,7 @@
 import {
   AgentRunIdSchema,
   ConversationIdSchema,
+  GroundedCitationSchema,
   MessageIdSchema,
   ProjectIdSchema,
   SourceManifestEntrySchema,
@@ -12,6 +13,7 @@ import { z } from 'zod';
 export const MAX_AGENT_INSTRUCTION_CHARACTERS = 12_000;
 export const MAX_AGENT_INITIAL_SOURCES = 8;
 export const MAX_AGENT_INITIAL_SOURCE_CHARACTERS = 40_000;
+export const MAX_AGENT_CITATIONS = 100;
 
 const InitialAgentSourceSchema = z
   .object({
@@ -42,6 +44,7 @@ const TokenUsageSchema = z
 export const ProjectAgentRunResultSchema = z
   .object({
     assistantMessageId: MessageIdSchema,
+    citations: z.array(GroundedCitationSchema).max(MAX_AGENT_CITATIONS),
     conversationId: ConversationIdSchema,
     runId: AgentRunIdSchema,
     text: z.string().min(1).max(100_000),

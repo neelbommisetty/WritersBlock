@@ -1,0 +1,198 @@
+import {
+  BUILTIN_ARTIFACT_TYPES,
+  createAgentRunId,
+  createArtifactId,
+  createArtifactVersionId,
+  createConversationId,
+  createMessageId,
+  createProjectId,
+} from '@writers-block/writing-project-domain';
+import { describe, expect, it, vi } from 'vitest';
+
+import type { RunAgentResult } from '../../../src/contracts/collaboration.js';
+import { createCollaborationController } from '../../../src/renderer/state/collaboration-controller.js';
+import {
+  collaborationReducer,
+  type CollaborationState,
+} from '../../../src/renderer/state/collaboration-state.js';
+
+const projectId = createProjectId();
+const artifactId = createArtifactId();
+const versionId = createArtifactVersionId();
+const artifact = {
+  artifact: {
+    artifactId,
+    artifactType: BUILTIN_ARTIFACT_TYPES.manuscript,
+    availability: 'present' as const,
+    content: 'The harbor warning appears here.',
+    projectId,
+    projectState: 'ready' as const,
+    status: 'ready' as const,
+    title: 'Opening',
+    versionId,
+  },
+  draft: 'The harbor warning appears here.',
+  save: { status: 'saved' as const },
+  selection: { end: 18, start: 4, text: 'harbor warning', unit: 'utf16-code-unit' as const },
+  status: 'ready' as const,
+};
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
+describe('collaboration controller', () => {
+  it('submits the saved selected range and accepts only its correlated result', async () => {
+    let state: CollaborationState = {
+      instruction: '  Explain this warning.  ',
+      run: { status: 'idle' },
+    };
+    const requestId = '00000000-0000-4000-8000-000000000001';
+    const api = {
+      cancelAgent: vi.fn(),
+      runAgent: vi.fn().mockResolvedValue({
+        ok: true,
+        requestId,
+        value: {
+          assistantMessageId: createMessageId(),
+          citations: [
+            {
+              artifactId,
+              artifactTitle: 'Opening',
+              range: { end: 18, start: 4, unit: 'utf16-code-unit' },
+              versionId,
+            },
+          ],
+          conversationId: createConversationId(),
+          runId: createAgentRunId(),
+          status: 'completed',
+          text: 'The warning establishes the risk.',
+        },
+      }),
+    };
+    const controller = createCollaborationController({
+      api,
+      createRequestId: () => requestId,
+      dispatch: (action) => {
+        state = collaborationReducer(state, action);
+      },
+      getArtifactState: () => artifact,
+      getState: () => state,
+    });
+
+    await controller.run();
+
+    expect(api.runAgent).toHaveBeenCalledWith({
+      context: {
+        artifactId,
+        range: { end: 18, start: 4, unit: 'utf16-code-unit' },
+        versionId,
+      },
+      instruction: 'Explain this warning.',
+      projectId,
+      protocolVersion: 1,
+      requestId,
+    });
+    expect(state).toMatchObject({
+      lastCompleted: { instruction: 'Explain this warning.' },
+      run: { status: 'completed' },
+    });
+  });
+
+  it('requests cancellation and ignores a late completion after cancellation settles', async () => {
+    let state: CollaborationState = {
+      instruction: 'Review this warning.',
+      run: { status: 'idle' },
+    };
+    const runRequestId = '00000000-0000-4000-8000-000000000010';
+    const cancelRequestId = '00000000-0000-4000-8000-000000000011';
+    const runResult = deferred<RunAgentResult>();
+    const ids = [runRequestId, cancelRequestId];
+    const api = {
+      cancelAgent: vi.fn().mockResolvedValue({
+        ok: true,
+        requestId: cancelRequestId,
+        value: { status: 'cancel-requested', targetRequestId: runRequestId },
+      }),
+      runAgent: vi.fn(() => runResult.promise),
+    };
+    const controller = createCollaborationController({
+      api,
+      createRequestId: () => ids.shift()!,
+      dispatch: (action) => {
+        state = collaborationReducer(state, action);
+      },
+      getArtifactState: () => artifact,
+      getState: () => state,
+    });
+
+    const run = controller.run();
+    await controller.cancel();
+    expect(state).toMatchObject({ run: { cancellationRequested: true, status: 'working' } });
+    expect(api.cancelAgent).toHaveBeenCalledWith(
+      expect.objectContaining({ targetRequestId: runRequestId }),
+    );
+
+    runResult.resolve({
+      error: { code: 'CANCELLED', recoveryAction: 'retry', requestId: runRequestId },
+      ok: false,
+    });
+    await run;
+    expect(state.run.status).toBe('cancelled');
+  });
+
+  it('does not run against an unsaved draft', async () => {
+    let state: CollaborationState = { instruction: 'Review it.', run: { status: 'idle' } };
+    const api = { cancelAgent: vi.fn(), runAgent: vi.fn() };
+    const controller = createCollaborationController({
+      api,
+      dispatch: (action) => {
+        state = collaborationReducer(state, action);
+      },
+      getArtifactState: () => ({ ...artifact, save: { status: 'dirty' as const } }),
+      getState: () => state,
+    });
+
+    await controller.run();
+    expect(api.runAgent).not.toHaveBeenCalled();
+    expect(state.run.status).toBe('idle');
+  });
+
+  it('cancels an active main run when collaboration state is cleared', async () => {
+    let state: CollaborationState = { instruction: 'Review it.', run: { status: 'idle' } };
+    const runRequestId = '00000000-0000-4000-8000-000000000020';
+    const cancelRequestId = '00000000-0000-4000-8000-000000000021';
+    const pending = deferred<RunAgentResult>();
+    const ids = [runRequestId, cancelRequestId];
+    const api = {
+      cancelAgent: vi.fn().mockResolvedValue({
+        ok: true,
+        requestId: cancelRequestId,
+        value: { status: 'cancel-requested', targetRequestId: runRequestId },
+      }),
+      runAgent: vi.fn(() => pending.promise),
+    };
+    const controller = createCollaborationController({
+      api,
+      createRequestId: () => ids.shift()!,
+      dispatch: (action) => {
+        state = collaborationReducer(state, action);
+      },
+      getArtifactState: () => artifact,
+      getState: () => state,
+    });
+
+    void controller.run();
+    controller.clear();
+    await vi.waitFor(() => expect(api.cancelAgent).toHaveBeenCalledOnce());
+
+    expect(api.cancelAgent).toHaveBeenCalledWith(
+      expect.objectContaining({ targetRequestId: runRequestId }),
+    );
+    expect(state).toEqual({ instruction: '', run: { status: 'idle' } });
+  });
+});

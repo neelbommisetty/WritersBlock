@@ -61,3 +61,21 @@ export type {
   WorkspaceSpace,
   WorkspaceState,
 } from './workspace-state.js';
+export { createCollaborationController } from './collaboration-controller.js';
+export type {
+  CollaborationController,
+  CollaborationControllerDependencies,
+} from './collaboration-controller.js';
+export {
+  canStartCollaborationRun,
+  collaborationReducer,
+  INITIAL_COLLABORATION_STATE,
+} from './collaboration-state.js';
+export type {
+  CollaborationAction,
+  CollaborationFailureReason,
+  CollaborationRunState,
+  CollaborationState,
+  CompletedAgentRunValue,
+  CompletedCollaborationResult,
+} from './collaboration-state.js';

@@ -10,13 +10,25 @@ import {
 } from 'react';
 
 import type { DesktopApi } from '../../contracts/desktop-api.js';
+import type { CollaborationCitation } from '../../contracts/collaboration.js';
 import { createArtifactController, type ArtifactController } from './artifact-controller.js';
 import {
   artifactWorkspaceReducer,
+  canSwitchArtifact,
   INITIAL_ARTIFACT_WORKSPACE_STATE,
   type ArtifactWorkspaceDispatch,
   type ArtifactWorkspaceState,
 } from './artifact-state.js';
+import {
+  createCollaborationController,
+  type CollaborationController,
+} from './collaboration-controller.js';
+import {
+  collaborationReducer,
+  INITIAL_COLLABORATION_STATE,
+  type CollaborationAction,
+  type CollaborationState,
+} from './collaboration-state.js';
 import { createHealthController } from './health-controller.js';
 import {
   createProjectNavigatorController,
@@ -47,6 +59,10 @@ export interface WorkspaceContextValue {
   readonly artifactController: ArtifactController;
   readonly artifactDispatch: ArtifactWorkspaceDispatch;
   readonly checkHealth: () => Promise<void>;
+  readonly collaboration: CollaborationState;
+  readonly collaborationController: CollaborationController;
+  readonly collaborationDispatch: (action: CollaborationAction) => void;
+  readonly navigateToCitation: (citation: CollaborationCitation) => void;
   readonly onboarding: OnboardingState;
   readonly onboardingController: OnboardingController;
   readonly projectNavigator: ProjectNavigatorState;
@@ -72,6 +88,10 @@ export function WorkspaceStateProvider({
     artifactWorkspaceReducer,
     INITIAL_ARTIFACT_WORKSPACE_STATE,
   );
+  const [collaboration, collaborationDispatch] = useReducer(
+    collaborationReducer,
+    INITIAL_COLLABORATION_STATE,
+  );
   const [projectNavigator, projectNavigatorDispatch] = useReducer(
     projectNavigatorReducer,
     INITIAL_PROJECT_NAVIGATOR_STATE,
@@ -80,6 +100,8 @@ export function WorkspaceStateProvider({
   artifactRef.current = artifact;
   const onboardingRef = useRef(onboarding);
   onboardingRef.current = onboarding;
+  const collaborationRef = useRef(collaboration);
+  collaborationRef.current = collaboration;
   const healthController = useMemo(() => createHealthController({ api, dispatch }), [api]);
   const onboardingController = useMemo(
     () =>
@@ -96,6 +118,16 @@ export function WorkspaceStateProvider({
         api,
         dispatch: artifactReducerDispatch,
         getState: () => artifactRef.current,
+      }),
+    [api],
+  );
+  const collaborationController = useMemo(
+    () =>
+      createCollaborationController({
+        api,
+        dispatch: collaborationDispatch,
+        getArtifactState: () => artifactRef.current,
+        getState: () => collaborationRef.current,
       }),
     [api],
   );
@@ -128,12 +160,14 @@ export function WorkspaceStateProvider({
   useEffect(() => {
     if (activeProjectId === undefined) {
       artifactController.clear();
+      collaborationController.clear();
       projectNavigatorController.clear();
       return;
     }
     artifactController.clear();
+    collaborationController.clear();
     void projectNavigatorController.load();
-  }, [activeProjectId, artifactController, projectNavigatorController]);
+  }, [activeProjectId, artifactController, collaborationController, projectNavigatorController]);
 
   useEffect(() => {
     if (
@@ -156,12 +190,25 @@ export function WorkspaceStateProvider({
     (): Promise<void> => healthController.checkHealth(),
     [healthController],
   );
+  const navigateToCitation = useCallback(
+    (citation: CollaborationCitation): void => {
+      const projectId = onboardingRef.current.activeProject?.id;
+      if (projectId === undefined || !canSwitchArtifact(artifactRef.current)) return;
+      void artifactController.load(projectId, citation.artifactId);
+      dispatch({ space: 'work', type: 'space-selected' });
+    },
+    [artifactController],
+  );
   const value = useMemo(
     () => ({
       artifact,
       artifactController,
       artifactDispatch,
       checkHealth,
+      collaboration,
+      collaborationController,
+      collaborationDispatch,
+      navigateToCitation,
       onboarding,
       onboardingController,
       projectNavigator,
@@ -172,6 +219,8 @@ export function WorkspaceStateProvider({
     }),
     [
       checkHealth,
+      collaboration,
+      collaborationController,
       artifact,
       artifactController,
       artifactDispatch,
@@ -179,6 +228,7 @@ export function WorkspaceStateProvider({
       onboardingController,
       projectNavigator,
       projectNavigatorController,
+      navigateToCitation,
       selectSpace,
       state,
     ],

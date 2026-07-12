@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, session } from 'electron';
 
 import { DESKTOP_PROTOCOL_VERSION } from '../contracts/desktop-api.js';
-import { createApplicationService, type ApplicationService } from './application-service.js';
+import { createApplicationService, type MainApplicationService } from './application-service.js';
 import { loadDevelopmentProviderEnvironment } from './agent-runtime/development-provider-environment.js';
 import { createAgentModelProviderRegistry } from './agent-runtime/model-provider-registry.js';
 import { createProjectAgentRuntime } from './agent-runtime/project-agent-runtime.js';
@@ -48,7 +48,7 @@ async function createMainWindow(
   rendererSession: Electron.Session,
   lifecycle: ProjectLifecycleService,
   projectSession: ProjectSession,
-  service: ApplicationService,
+  service: MainApplicationService,
 ): Promise<BrowserWindow> {
   const window = new BrowserWindow({
     height: 900,
@@ -108,6 +108,7 @@ async function createMainWindow(
   });
   const removeCloseGuard = installPendingSaveCloseGuard(window, projectSession);
   window.once('closed', () => {
+    service.cancelActiveAgentRun();
     removeCloseGuard();
     onboarding.dispose();
     unregisterIpc();

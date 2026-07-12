@@ -2,8 +2,11 @@ import { randomUUID } from 'node:crypto';
 
 import {
   TimestampSchema,
+  createAgentRunId,
   createArtifactId,
   createArtifactVersionId,
+  createConversationId,
+  createMessageId,
   createProjectId,
 } from '@writers-block/writing-project-domain';
 import { describe, expect, it, vi } from 'vitest';
@@ -52,6 +55,7 @@ const validRequest = (): HealthRequest => ({
 
 function createService(): ApplicationService {
   return {
+    cancelAgent: vi.fn(),
     health: vi.fn((request: HealthRequest) =>
       Promise.resolve({
         appVersion: '0.1.0',
@@ -62,6 +66,7 @@ function createService(): ApplicationService {
     ),
     listProjectArtifacts: vi.fn(),
     readArtifact: vi.fn(),
+    runAgent: vi.fn(),
     saveArtifact: vi.fn(),
   };
 }
@@ -112,6 +117,86 @@ function createOnboardingService(): {
 }
 
 describe('main application IPC', () => {
+  it('validates agent senders before parsing and correlates run and cancel responses', async () => {
+    const ipcMain = new MultiChannelIpcMain();
+    const service = createService();
+    const projectId = createProjectId();
+    const request = {
+      context: null,
+      instruction: 'Review this.',
+      projectId,
+      protocolVersion: 1 as const,
+      requestId: randomUUID(),
+    };
+    vi.mocked(service.runAgent).mockResolvedValue({
+      ok: true,
+      requestId: request.requestId,
+      value: {
+        assistantMessageId: createMessageId(),
+        citations: [],
+        conversationId: createConversationId(),
+        runId: createAgentRunId(),
+        status: 'completed',
+        text: 'Grounded.',
+      },
+    });
+    registerApplicationIpc({ ipcMain, isAuthorizedSender: () => true, service });
+
+    await expect(invokeChannel(ipcMain, DESKTOP_CHANNELS.runAgent, request)).resolves.toMatchObject(
+      {
+        ok: true,
+        requestId: request.requestId,
+      },
+    );
+    expect(service.runAgent).toHaveBeenCalledWith(request);
+
+    const cancel = {
+      projectId,
+      protocolVersion: 1 as const,
+      requestId: randomUUID(),
+      targetRequestId: request.requestId,
+    };
+    vi.mocked(service.cancelAgent).mockResolvedValue({
+      ok: true,
+      requestId: cancel.requestId,
+      value: { status: 'cancel-requested', targetRequestId: request.requestId },
+    });
+    await expect(
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.cancelAgent, cancel),
+    ).resolves.toMatchObject({ ok: true, value: { status: 'cancel-requested' } });
+
+    await expect(
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.runAgent, { ...request, provider: 'secret' }),
+    ).resolves.toMatchObject({ error: { code: 'INVALID_REQUEST' }, ok: false });
+    expect(service.runAgent).toHaveBeenCalledOnce();
+
+    vi.mocked(service.runAgent).mockResolvedValue({
+      error: {
+        code: 'INTERNAL_ERROR',
+        recoveryAction: 'retry',
+        requestId: randomUUID(),
+      },
+      ok: false,
+    });
+    await expect(invokeChannel(ipcMain, DESKTOP_CHANNELS.runAgent, request)).resolves.toMatchObject(
+      {
+        error: { code: 'INVALID_RESPONSE', requestId: request.requestId },
+        ok: false,
+      },
+    );
+
+    const unauthorized = new MultiChannelIpcMain();
+    const authorize = vi.fn(() => false);
+    registerApplicationIpc({ ipcMain: unauthorized, isAuthorizedSender: authorize, service });
+    await expect(
+      invokeChannel(unauthorized, DESKTOP_CHANNELS.runAgent, { raw: '/private/secret' }),
+    ).resolves.toEqual({
+      error: { code: 'UNAUTHORIZED_SENDER', recoveryAction: 'retry' },
+      ok: false,
+    });
+    expect(authorize).toHaveBeenCalledOnce();
+  });
+
   it('routes an authorized valid request through the application service', async () => {
     const ipcMain = new FakeIpcMain();
     const service = createService();
@@ -186,9 +271,11 @@ describe('main application IPC', () => {
       ipcMain,
       isAuthorizedSender: () => true,
       service: {
+        cancelAgent: vi.fn(),
         health,
         listProjectArtifacts: vi.fn(),
         readArtifact: vi.fn(),
+        runAgent: vi.fn(),
         saveArtifact: vi.fn(),
       },
     });
@@ -246,9 +333,11 @@ describe('main application IPC', () => {
       isAuthorizedSender: () => authorized,
       operationalEvents,
       service: {
+        cancelAgent: vi.fn(),
         health,
         listProjectArtifacts: vi.fn(),
         readArtifact: vi.fn(),
+        runAgent: vi.fn(),
         saveArtifact: vi.fn(),
       },
     });
@@ -365,9 +454,11 @@ describe('main application IPC', () => {
         },
       }),
       service: {
+        cancelAgent: vi.fn(),
         health: vi.fn(),
         listProjectArtifacts,
         readArtifact,
+        runAgent: vi.fn(),
         saveArtifact: vi.fn(),
       },
     });
@@ -452,9 +543,11 @@ describe('main application IPC', () => {
         },
       }),
       service: {
+        cancelAgent: vi.fn(),
         health: vi.fn(),
         listProjectArtifacts: vi.fn(),
         readArtifact: vi.fn(),
+        runAgent: vi.fn(),
         saveArtifact,
       },
     });
@@ -536,6 +629,7 @@ describe('main application IPC', () => {
 
     expect([...ipcMain.handlers.keys()].sort()).toEqual(
       [
+        DESKTOP_CHANNELS.cancelAgent,
         DESKTOP_CHANNELS.cancelImport,
         DESKTOP_CHANNELS.confirmImport,
         DESKTOP_CHANNELS.createProject,
@@ -545,6 +639,7 @@ describe('main application IPC', () => {
         DESKTOP_CHANNELS.openRecentProject,
         DESKTOP_CHANNELS.previewImport,
         DESKTOP_CHANNELS.readArtifact,
+        DESKTOP_CHANNELS.runAgent,
         DESKTOP_CHANNELS.saveArtifact,
         DESKTOP_CHANNELS.selectDirectory,
       ].sort(),
@@ -584,7 +679,7 @@ describe('main application IPC', () => {
     });
 
     dispose();
-    expect(ipcMain.removeHandler).toHaveBeenCalledTimes(11);
+    expect(ipcMain.removeHandler).toHaveBeenCalledTimes(13);
     for (const channel of ipcMain.handlers.keys()) {
       expect(ipcMain.removeHandler).toHaveBeenCalledWith(channel);
     }

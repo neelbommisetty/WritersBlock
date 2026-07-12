@@ -12,14 +12,19 @@ It renders the semantic Project, Work, and Collaboration shell with typed
 desktop health, a writer-facing create/open/import onboarding flow, editable
 import review, a grouped project navigator, and a minimal raw Markdown artifact
 editor with stable cross-space selection, honest unavailable states, and generic
-recovery UI.
+recovery UI. Collaboration now shows the saved active artifact and exact
+selection, runs one read-only grounded request, supports cancellation and retry,
+keeps the last completed result visible across space switches, and navigates
+bounded artifact/range citations back to Work.
 
 The main process also owns a project-scoped AI SDK runtime. It uses AI SDK
 Core's provider-neutral tool loop and registry with one direct OpenAI Responses
 adapter (`gpt-5.4-mini`), exposes only the bounded list/read/search project
 tools, and persists a successful conversation, writer instruction, run, and
-assistant message atomically. It remains outside preload and renderer IPC until
-the Collaboration controls land. Adding a future provider is an adapter and
+assistant message atomically. The provider runtime stays main-only; the named
+`agent:run` and `agent:cancel` application-service capabilities map a strict
+renderer request onto it. Provider SDKs, credentials, tools, usage, and model
+identity remain main-only. Adding a future provider is an adapter and
 registry-entry change rather than a rewrite of project tools or run semantics.
 
 The revision-first product contract is approved, and the provider-, storage-,
@@ -85,6 +90,8 @@ Provider-facing project context stays behind a separate main-only,
 active-project-bound facade that lists artifact identities, reads exact retained
 version ranges, and returns bounded search snippets with UTF-16 citation ranges.
 It is not exposed through preload or renderer IPC.
+The renderer receives only the completed answer identifiers, text, and bounded
+artifact-title/range citations through the named Collaboration bridge.
 
 For local development, an ignored repository-root `.env.local` may provide
 `OPENAI_API_KEY`; only the non-packaged Electron main process loads it. Missing

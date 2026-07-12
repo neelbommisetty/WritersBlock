@@ -10,6 +10,7 @@ import {
 import {
   AgentRunSchema,
   ConversationSchema,
+  GroundedCitationSchema,
   MessageSchema,
   TimestampSchema,
   createAgentRunId,
@@ -18,6 +19,7 @@ import {
   hashContent,
   type AgentRunId,
   type ConversationId,
+  type GroundedCitation,
   type MessageId,
   type ProjectId,
   type SourceManifestEntry,
@@ -39,6 +41,7 @@ import { ProjectReadToolError, type ProjectReadTools } from '../agent-tools/proj
 import { ProjectSessionArtifactError } from '../project-session.js';
 import type { AgentRunOperationalAttempt } from '../instrumentation/index.js';
 import {
+  MAX_AGENT_CITATIONS,
   MAX_AGENT_INITIAL_SOURCE_CHARACTERS,
   ProjectAgentRunInputSchema,
   ProjectAgentRunResultSchema,
@@ -111,13 +114,20 @@ function manifestKey(entry: SourceManifestEntry): string {
   return `${artifactId}:${versionId}:${range?.start ?? 'all'}:${range?.end ?? 'all'}`;
 }
 
-function addManifestEntry(
-  entries: Map<string, SourceManifestEntry>,
+interface CollectedSource {
+  readonly manifest: SourceManifestEntry;
+  readonly text: string;
+  readonly title: string;
+}
+
+function addCollectedSource(
+  entries: Map<string, CollectedSource>,
   input: {
     readonly artifactId: SourceManifestEntry['source']['artifactId'];
     readonly category: SourceManifestEntry['category'];
     readonly range: NonNullable<SourceManifestEntry['source']['range']>;
     readonly text: string;
+    readonly title: string;
     readonly versionId: SourceManifestEntry['source']['versionId'];
   },
 ): void {
@@ -130,7 +140,21 @@ function addManifestEntry(
       versionId: input.versionId,
     },
   };
-  entries.set(manifestKey(entry), entries.get(manifestKey(entry)) ?? entry);
+  const key = manifestKey(entry);
+  if (entries.has(key) || entries.size >= MAX_AGENT_CITATIONS) return;
+  entries.set(key, { manifest: entry, text: input.text, title: input.title });
+}
+
+function groundedCitation(source: CollectedSource): GroundedCitation {
+  const { range } = source.manifest.source;
+  return GroundedCitationSchema.parse({
+    artifact: source.manifest.source,
+    artifactTitle: source.title,
+    excerpt: source.text.length <= 1_000 ? source.text : null,
+    locationLabel:
+      source.text.length <= 1_000 || range === null ? null : `Range ${range.start}-${range.end}`,
+    reason: 'Consulted as project evidence for this response.',
+  });
 }
 
 function promptWithSources(
@@ -226,7 +250,7 @@ export function createProjectAgentRuntime({
         const startedAt = TimestampSchema.parse(now());
         const resolved = models.resolve();
         const projectTools = createProjectReadTools(parsed.data.projectId);
-        const sourceManifest = new Map<string, SourceManifestEntry>();
+        const collectedSources = new Map<string, CollectedSource>();
         const initialSources: ReturnType<ProjectReadTools['readArtifact']>[] = [];
         let initialSourceCharacters = 0;
         for (const source of parsed.data.sources) {
@@ -242,11 +266,12 @@ export function createProjectAgentRuntime({
           if (initialSourceCharacters > MAX_AGENT_INITIAL_SOURCE_CHARACTERS) {
             throw new ProjectAgentRunError('INVALID_REQUEST', false);
           }
-          addManifestEntry(sourceManifest, {
+          addCollectedSource(collectedSources, {
             artifactId: snapshot.artifactId,
             category: source.category,
             range: snapshot.range,
             text: snapshot.text,
+            title: snapshot.title,
             versionId: snapshot.versionId,
           });
           initialSources.push(snapshot);
@@ -282,11 +307,12 @@ export function createProjectAgentRuntime({
                 const output = projectTools.readArtifact(toolInput, {
                   signal: toolOptions.abortSignal,
                 });
-                addManifestEntry(sourceManifest, {
+                addCollectedSource(collectedSources, {
                   artifactId: output.artifactId,
                   category: 'citation',
                   range: output.range,
                   text: output.text,
+                  title: output.title,
                   versionId: output.versionId,
                 });
                 return output;
@@ -309,11 +335,12 @@ export function createProjectAgentRuntime({
                   signal: toolOptions.abortSignal,
                 });
                 for (const result of output.results) {
-                  addManifestEntry(sourceManifest, {
+                  addCollectedSource(collectedSources, {
                     artifactId: result.artifactId,
                     category: 'citation',
                     range: result.snippetRange,
                     text: result.snippet,
+                    title: result.title,
                     versionId: result.versionId,
                   });
                 }
@@ -350,7 +377,9 @@ export function createProjectAgentRuntime({
         const instructionMessageId = nextMessageId();
         const assistantMessageId = nextMessageId();
         const runId = nextRunId();
-        const sources = [...sourceManifest.values()];
+        const collected = [...collectedSources.values()];
+        const sources = collected.map((source) => source.manifest);
+        const citations = collected.map(groundedCitation);
         const conversation = ConversationSchema.parse({
           createdAt: startedAt,
           id: conversationId,
@@ -391,7 +420,7 @@ export function createProjectAgentRuntime({
           workflow: parsed.data.workflow,
         });
         const assistantMessage = MessageSchema.parse({
-          citations: [],
+          citations,
           content: text,
           conversationId,
           createdAt: completedAt,
@@ -417,6 +446,7 @@ export function createProjectAgentRuntime({
 
         const result = ProjectAgentRunResultSchema.parse({
           assistantMessageId,
+          citations,
           conversationId,
           runId,
           text,

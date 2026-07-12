@@ -14,27 +14,49 @@ import {
   type SaveArtifactRequest,
   type SaveArtifactResult,
 } from '../contracts/artifact-workspace.js';
+import {
+  AgentRunErrorSchema,
+  CancelAgentResultSchema,
+  RunAgentResultSchema,
+  type AgentRunError,
+  type CancelAgentRequest,
+  type CancelAgentResult,
+  type RunAgentRequest,
+  type RunAgentResult,
+} from '../contracts/collaboration.js';
 import { ProjectSessionArtifactError, type ProjectSession } from './project-session.js';
 import type {
   ProjectAgentRunInput,
   ProjectAgentRunResult,
 } from './agent-runtime/project-agent-runtime-contracts.js';
-import type { ProjectAgentRuntime } from './agent-runtime/project-agent-runtime.js';
+import {
+  ProjectAgentRunError,
+  type ProjectAgentRuntime,
+} from './agent-runtime/project-agent-runtime.js';
 
 export interface ApplicationService {
+  cancelAgent: (request: CancelAgentRequest) => Promise<CancelAgentResult>;
   health: (request: HealthRequest) => Promise<HealthResponse>;
   listProjectArtifacts: (
     request: ListProjectArtifactsRequest,
   ) => Promise<ListProjectArtifactsResult>;
   readArtifact: (request: ReadArtifactRequest) => Promise<ReadArtifactResult>;
+  runAgent: (request: RunAgentRequest) => Promise<RunAgentResult>;
   saveArtifact: (request: SaveArtifactRequest) => Promise<SaveArtifactResult>;
 }
 
 export interface MainApplicationService extends ApplicationService {
+  cancelActiveAgentRun(): void;
   runProjectAgent: (
     input: ProjectAgentRunInput,
     options?: { readonly signal?: AbortSignal },
   ) => Promise<ProjectAgentRunResult>;
+}
+
+interface ActiveAgentRun {
+  readonly controller: AbortController;
+  readonly projectId: RunAgentRequest['projectId'];
+  readonly requestId: RunAgentRequest['requestId'];
 }
 
 export interface ApplicationServiceDependencies {
@@ -57,10 +79,55 @@ function recoveryAction(code: ProjectSessionArtifactError['code']) {
   return 'retry' as const;
 }
 
+function agentRecoveryAction(code: AgentRunError['code']): AgentRunError['recoveryAction'] {
+  if (code === 'AUTHENTICATION_FAILED' || code === 'CONFIGURATION_REQUIRED') {
+    return 'configure-provider';
+  }
+  if (code === 'STALE_PROJECT') return 'reopen-project';
+  return 'retry';
+}
+
+function agentFailure(
+  requestId: string,
+  code: AgentRunError['code'],
+): Extract<RunAgentResult, { ok: false }> {
+  return {
+    error: AgentRunErrorSchema.parse({
+      code,
+      recoveryAction: agentRecoveryAction(code),
+      requestId,
+    }),
+    ok: false,
+  };
+}
+
 export function createApplicationService(
   dependencies: ApplicationServiceDependencies,
 ): MainApplicationService {
+  let activeAgentRun: ActiveAgentRun | undefined;
+
   return {
+    cancelActiveAgentRun() {
+      activeAgentRun?.controller.abort();
+    },
+    cancelAgent(request) {
+      const active = activeAgentRun;
+      const matches =
+        active !== undefined &&
+        active.projectId === request.projectId &&
+        active.requestId === request.targetRequestId;
+      if (matches) active.controller.abort();
+      return Promise.resolve(
+        CancelAgentResultSchema.parse({
+          ok: true,
+          requestId: request.requestId,
+          value: {
+            status: matches ? 'cancel-requested' : 'not-active',
+            targetRequestId: request.targetRequestId,
+          },
+        }),
+      );
+    },
     health(request) {
       return Promise.resolve({
         appVersion: dependencies.getAppVersion(),
@@ -111,6 +178,59 @@ export function createApplicationService(
     },
     runProjectAgent(input, options) {
       return dependencies.agentRuntime.run(input, options);
+    },
+    async runAgent(request) {
+      if (activeAgentRun !== undefined) {
+        return agentFailure(request.requestId, 'RUN_IN_PROGRESS');
+      }
+      const controller = new AbortController();
+      const operation: ActiveAgentRun = {
+        controller,
+        projectId: request.projectId,
+        requestId: request.requestId,
+      };
+      activeAgentRun = operation;
+      try {
+        const result = await dependencies.agentRuntime.run(
+          {
+            instruction: request.instruction,
+            projectId: request.projectId,
+            sources:
+              request.context === null
+                ? []
+                : [{ ...request.context, category: 'selected-text' as const }],
+            workflow: { key: 'project-assistant', version: '1' },
+          },
+          { signal: controller.signal },
+        );
+        return RunAgentResultSchema.parse({
+          ok: true,
+          requestId: request.requestId,
+          value: {
+            assistantMessageId: result.assistantMessageId,
+            citations: result.citations.map((citation) => ({
+              artifactId: citation.artifact.artifactId,
+              artifactTitle: citation.artifactTitle,
+              range: citation.artifact.range,
+              versionId: citation.artifact.versionId,
+            })),
+            conversationId: result.conversationId,
+            runId: result.runId,
+            status: 'completed',
+            text: result.text,
+          },
+        });
+      } catch (error) {
+        const code =
+          controller.signal.aborted === true
+            ? 'CANCELLED'
+            : error instanceof ProjectAgentRunError
+              ? error.code
+              : 'INTERNAL_ERROR';
+        return agentFailure(request.requestId, code);
+      } finally {
+        if (activeAgentRun === operation) activeAgentRun = undefined;
+      }
     },
     async saveArtifact(request) {
       try {

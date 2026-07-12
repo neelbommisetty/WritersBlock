@@ -23,6 +23,15 @@ import {
   type SaveArtifactResult,
 } from '../contracts/artifact-workspace.js';
 import {
+  AgentRunErrorSchema,
+  CancelAgentRequestSchema,
+  CancelAgentResultSchema,
+  RunAgentRequestSchema,
+  RunAgentResultSchema,
+  type CancelAgentResult,
+  type RunAgentResult,
+} from '../contracts/collaboration.js';
+import {
   CancelImportRequestSchema,
   ConfirmImportRequestSchema,
   CreateProjectRequestSchema,
@@ -154,6 +163,44 @@ function artifactSaveFailure(
   };
 }
 
+function agentFailure(
+  requestId: string,
+  code: 'INTERNAL_ERROR' | 'INVALID_REQUEST' | 'INVALID_RESPONSE',
+): Extract<RunAgentResult | CancelAgentResult, { ok: false }> {
+  return {
+    error: AgentRunErrorSchema.parse({ code, recoveryAction: 'retry', requestId }),
+    ok: false,
+  };
+}
+
+async function validateAgentInvoke<TRequest, TResult extends RunAgentResult | CancelAgentResult>(
+  ipcRenderer: IpcRendererLike,
+  channel: string,
+  input: unknown,
+  requestSchema: z.ZodType<TRequest>,
+  resultSchema: z.ZodType<TResult>,
+): Promise<TResult | Extract<RunAgentResult | CancelAgentResult, { ok: false }>> {
+  const request = requestSchema.safeParse(input);
+  const requestId = requestIdFrom(input);
+  if (!request.success) return agentFailure(requestId, 'INVALID_REQUEST');
+
+  try {
+    const result = resultSchema.safeParse(await ipcRenderer.invoke(channel, request.data));
+    if (!result.success) return agentFailure(requestId, 'INVALID_RESPONSE');
+    const responseRequestId = result.data.ok ? result.data.requestId : result.data.error.requestId;
+    const isUncorrelatedUnauthorized =
+      !result.data.ok &&
+      result.data.error.code === 'UNAUTHORIZED_SENDER' &&
+      responseRequestId === undefined;
+    if (!isUncorrelatedUnauthorized && responseRequestId !== requestId) {
+      return agentFailure(requestId, 'INVALID_RESPONSE');
+    }
+    return result.data;
+  } catch {
+    return agentFailure(requestId, 'INTERNAL_ERROR');
+  }
+}
+
 async function validateArtifactSaveInvoke(
   ipcRenderer: IpcRendererLike,
   input: unknown,
@@ -228,6 +275,15 @@ function subscribeToLifecycleStatus(ipcRenderer: IpcRendererLike, listener: unkn
 
 export function createDesktopBridge(ipcRenderer: IpcRendererLike): DesktopApi {
   const bridge: DesktopApi = {
+    cancelAgent(input) {
+      return validateAgentInvoke(
+        ipcRenderer,
+        DESKTOP_CHANNELS.cancelAgent,
+        input,
+        CancelAgentRequestSchema,
+        CancelAgentResultSchema,
+      );
+    },
     cancelImport(input) {
       return validateOnboardingInvoke(
         ipcRenderer,
@@ -323,6 +379,15 @@ export function createDesktopBridge(ipcRenderer: IpcRendererLike): DesktopApi {
     },
     readArtifact(input) {
       return validateArtifactReadInvoke(ipcRenderer, input);
+    },
+    runAgent(input) {
+      return validateAgentInvoke(
+        ipcRenderer,
+        DESKTOP_CHANNELS.runAgent,
+        input,
+        RunAgentRequestSchema,
+        RunAgentResultSchema,
+      );
     },
     saveArtifact(input) {
       return validateArtifactSaveInvoke(ipcRenderer, input);

@@ -1,8 +1,8 @@
 import React from 'react';
 
 import type { DesktopApi } from '../contracts/desktop-api.js';
+import { CollaborationPane } from './collaboration/collaboration-pane.js';
 import { ArtifactWorkspace } from './editor/artifact-workspace.js';
-import { SelectionContext } from './editor/selection-context.js';
 import { OnboardingScreen } from './onboarding/onboarding-screen.js';
 import { ProjectNavigator } from './project/project-navigator.js';
 import { ThreeSpaceShell, type ShellHealthPresentation } from './shell/index.js';
@@ -41,6 +41,10 @@ export function WorkspaceView({
   artifact,
   artifactDispatch,
   checkHealth,
+  collaboration,
+  collaborationController,
+  collaborationDispatch,
+  navigateToCitation,
   onboarding,
   onboardingController,
   projectNavigator,
@@ -52,7 +56,18 @@ export function WorkspaceView({
   return (
     <ThreeSpaceShell
       collaborationContent={
-        onboarding.activeProject === null ? undefined : <SelectionContext state={artifact} />
+        onboarding.activeProject === null ? undefined : (
+          <CollaborationPane
+            artifact={artifact}
+            onCancel={() => void collaborationController.cancel()}
+            onCitationNavigate={navigateToCitation}
+            onInstructionChange={(instruction) =>
+              collaborationDispatch({ instruction, type: 'collaboration-instruction-changed' })
+            }
+            onRun={() => void collaborationController.run()}
+            state={collaboration}
+          />
+        )
       }
       health={createHealthPresentation(state.health, checkHealth)}
       onSelectSpace={selectSpace}

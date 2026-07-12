@@ -1,0 +1,113 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  createAgentRunId,
+  createArtifactId,
+  createArtifactVersionId,
+  createConversationId,
+  createMessageId,
+  createProjectId,
+} from '@writers-block/writing-project-domain';
+import { describe, expect, it } from 'vitest';
+
+import {
+  CancelAgentRequestSchema,
+  CancelAgentResultSchema,
+  MAX_COLLABORATION_INSTRUCTION_CHARACTERS,
+  RunAgentRequestSchema,
+  RunAgentResultSchema,
+} from '../../src/contracts/collaboration.js';
+
+describe('collaboration IPC contracts', () => {
+  it('round-trips bounded run and cancellation payloads through JSON', () => {
+    const requestId = randomUUID();
+    const projectId = createProjectId();
+    const targetRequestId = randomUUID();
+    const context = {
+      artifactId: createArtifactId(),
+      range: { end: 9, start: 2, unit: 'utf16-code-unit' as const },
+      versionId: createArtifactVersionId(),
+    };
+    const payloads = [
+      [
+        RunAgentRequestSchema,
+        { context, instruction: 'Review this range.', projectId, protocolVersion: 1, requestId },
+      ],
+      [
+        RunAgentResultSchema,
+        {
+          ok: true,
+          requestId,
+          value: {
+            assistantMessageId: createMessageId(),
+            citations: [{ ...context, artifactTitle: 'Opening' }],
+            conversationId: createConversationId(),
+            runId: createAgentRunId(),
+            status: 'completed',
+            text: 'A grounded response.',
+          },
+        },
+      ],
+      [CancelAgentRequestSchema, { projectId, protocolVersion: 1, requestId, targetRequestId }],
+      [
+        CancelAgentResultSchema,
+        {
+          ok: true,
+          requestId,
+          value: { status: 'cancel-requested', targetRequestId },
+        },
+      ],
+    ] as const;
+
+    for (const [schema, payload] of payloads) {
+      expect(schema.parse(JSON.parse(JSON.stringify(payload)))).toEqual(payload);
+    }
+  });
+
+  it('rejects unknown authority fields, renderer text, and unbounded instructions', () => {
+    const base = {
+      context: null,
+      instruction: 'Review this.',
+      projectId: createProjectId(),
+      protocolVersion: 1,
+      requestId: randomUUID(),
+    };
+    expect(RunAgentRequestSchema.safeParse({ ...base, model: 'hidden' }).success).toBe(false);
+    expect(
+      RunAgentRequestSchema.safeParse({
+        ...base,
+        context: {
+          artifactId: createArtifactId(),
+          range: { end: 2, start: 0, text: 'no', unit: 'utf16-code-unit' },
+          versionId: createArtifactVersionId(),
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      RunAgentRequestSchema.safeParse({
+        ...base,
+        instruction: 'x'.repeat(MAX_COLLABORATION_INSTRUCTION_CHARACTERS + 1),
+      }).success,
+    ).toBe(false);
+  });
+
+  it('does not admit raw errors, paths, providers, or usage into failures', () => {
+    const safeFailure = {
+      error: {
+        code: 'PROVIDER_UNAVAILABLE',
+        recoveryAction: 'retry',
+        requestId: randomUUID(),
+      },
+      ok: false,
+    };
+    expect(RunAgentResultSchema.safeParse(safeFailure).success).toBe(true);
+    for (const extra of ['message', 'path', 'provider', 'usage']) {
+      expect(
+        RunAgentResultSchema.safeParse({
+          ...safeFailure,
+          error: { ...safeFailure.error, [extra]: 'secret' },
+        }).success,
+      ).toBe(false);
+    }
+  });
+});
