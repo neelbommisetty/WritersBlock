@@ -6,12 +6,14 @@ are UTF-8 Markdown; built-in SQLite stores stable identity, immutable version
 history, indexes, decisions, and recovery metadata.
 
 The public surface contains strict `writersblock.json` contracts, safe
-project-relative artifact paths, create/open/close lifecycle functions, and
-validated read repositories. The checked migration runner and injectable
+project-relative artifact paths, create/open/close lifecycle functions,
+validated read repositories, and serialized artifact create/version-commit
+commands. Writes fsync staged Markdown, commit a complete durable intent,
+atomically promote the file, then finalize immutable history, the current
+pointer, and FTS in SQLite. The checked migration runner and injectable
 Node/SQLite ports remain behind the main-only runtime; tests may access the
-explicit `@writers-block/writing-project-store/testing` subpath. Artifact write
-commands land in the next NEE-65 child after their recovery protocol is
-implemented.
+explicit `@writers-block/writing-project-store/testing` subpath. Interrupted
+intent replay is the next NEE-65 child.
 
 The authoritative initial schema is
 `src/schema/initial-schema.ts`. Regenerate the statically bundled migration with:

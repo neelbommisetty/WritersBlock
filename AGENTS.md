@@ -39,6 +39,7 @@
 - Current accepted artifact prose is canonical UTF-8 Markdown. SQLite is canonical for stable identity, immutable version history, decisions, indexes, reconciliation, and recovery metadata; use verified SQLite snapshots so history does not depend on one database file.
 - Use the fixed connection and backup profile in `docs/architecture/persistence-stack.md`. Keep extension loading disabled, bind runtime values, and do not add an ORM or native SQLite addon without a new architecture review.
 - `libs/writing-project-store/src/schema/initial-schema.ts` is the authoritative ordered SQLite schema. Regenerate its statically bundled migration with the package script; never hand-edit `src/migrations/generated.ts` or discover loose migration files at runtime.
+- Artifact mutations use the store's serialized command APIs and durable intent sequence: validate -> stage/fsync -> intent commit -> atomic rename/directory fsync -> promoted state -> immutable version/current pointer/FTS finalize. Never write canonical Markdown or advance a current-version pointer outside that coordinator.
 - When common behavior is already provided by a well-supported reviewed package, depend on it rather than adding a bespoke helper. Any new cross-cutting runtime, storage, state, IPC, analytics, provider, native, build, or test dependency requires an architecture review first.
 
 ## Toolchain and workspace workflow

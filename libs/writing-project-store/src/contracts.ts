@@ -25,7 +25,19 @@ export interface WritingProjectStore {
   readonly projects: ProjectRepository;
   readonly artifacts: ArtifactRepository;
   readGraph(): WritingProjectGraph;
+  createArtifact(command: CreateArtifactCommand): Promise<void>;
+  commitArtifactVersion(command: CommitArtifactVersionCommand): Promise<void>;
   close(): void;
+}
+
+export interface CreateArtifactCommand {
+  readonly artifact: Artifact;
+  readonly initialVersion: ArtifactVersion;
+}
+
+export interface CommitArtifactVersionCommand {
+  readonly artifact: Artifact;
+  readonly version: ArtifactVersion;
 }
 
 export interface CreateWritingProjectStoreInput {

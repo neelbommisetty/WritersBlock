@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { dirname, isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 
 import {
@@ -20,13 +20,17 @@ import { z } from 'zod';
 
 import type {
   ArtifactRepository,
+  CommitArtifactVersionCommand,
   CreateWritingProjectStoreInput,
+  CreateArtifactCommand,
   OpenWritingProjectStoreInput,
   ProjectRepository,
   WritingProjectStore,
 } from './contracts.js';
+import { ProjectStoreError } from './errors.js';
 import { nodeProjectStoreDependencies } from './internal/node-adapters.js';
-import type { ProjectStoreDependencies } from './internal/ports.js';
+import type { ProjectFileSystem, ProjectStoreDependencies } from './internal/ports.js';
+import { executeArtifactWrite } from './internal/writes.js';
 import {
   createProjectManifest,
   parseProjectManifestJson,
@@ -40,23 +44,6 @@ import {
   migrateProjectDatabase,
   WRITERSBLOCK_APPLICATION_ID,
 } from './migrations/apply.js';
-
-export type ProjectStoreErrorCode =
-  | 'project-already-exists'
-  | 'project-not-found'
-  | 'project-path-invalid'
-  | 'store-closed'
-  | 'store-invalid'
-  | 'store-io-failed'
-  | 'store-recovery-required'
-  | 'store-version-newer';
-
-export class ProjectStoreError extends Error {
-  constructor(readonly code: ProjectStoreErrorCode) {
-    super(code);
-    this.name = 'ProjectStoreError';
-  }
-}
 
 export interface ProjectStoreRuntime {
   create(input: CreateWritingProjectStoreInput): WritingProjectStore;
@@ -75,13 +62,14 @@ interface ProjectPaths {
 
 function projectPaths(projectDirectory: string): ProjectPaths {
   if (!isAbsolute(projectDirectory)) throw new ProjectStoreError('project-path-invalid');
-  const hidden = join(projectDirectory, '.writersblock');
+  const root = resolve(projectDirectory);
+  const hidden = join(root, '.writersblock');
   return {
-    root: projectDirectory,
-    manifest: join(projectDirectory, PROJECT_MANIFEST_FILENAME),
+    root,
+    manifest: join(root, PROJECT_MANIFEST_FILENAME),
     manifestTemporary: join(hidden, 'writersblock.json.tmp'),
     hidden,
-    database: join(projectDirectory, PROJECT_STORE_RELATIVE_PATH),
+    database: join(root, PROJECT_STORE_RELATIVE_PATH),
     staging: join(hidden, 'staging'),
     backups: join(hidden, 'backups'),
   };
@@ -145,6 +133,9 @@ function loadArtifactVersions(db: DatabaseSync): ArtifactVersion[] {
 
 class SqliteProjectStore implements WritingProjectStore {
   #closed = false;
+  #pendingWrites = 0;
+  #recoveryRequired = false;
+  #writeTail: Promise<void> = Promise.resolve();
 
   readonly projects: ProjectRepository = {
     get: () => this.readGraph().project,
@@ -162,6 +153,8 @@ class SqliteProjectStore implements WritingProjectStore {
   constructor(
     readonly manifest: ProjectManifest,
     private readonly db: DatabaseSync,
+    private readonly fileSystem: ProjectFileSystem,
+    private readonly paths: ProjectPaths,
   ) {}
 
   readGraph(): WritingProjectGraph {
@@ -197,6 +190,7 @@ class SqliteProjectStore implements WritingProjectStore {
 
   close(): void {
     if (this.#closed) return;
+    if (this.#pendingWrites > 0) throw new ProjectStoreError('store-busy');
     try {
       this.db.close();
     } catch {
@@ -206,8 +200,76 @@ class SqliteProjectStore implements WritingProjectStore {
     }
   }
 
+  async createArtifact(command: CreateArtifactCommand): Promise<void> {
+    this.assertOpen();
+    const parsed = this.parseWriteRecords(command.artifact, command.initialVersion);
+    await this.enqueueWrite(() => {
+      executeArtifactWrite({
+        operation: 'create-artifact',
+        artifact: parsed.artifact,
+        version: parsed.version,
+        graph: this.readGraph(),
+        database: this.db,
+        fileSystem: this.fileSystem,
+        projectRoot: this.paths.root,
+        stagingDirectory: this.paths.staging,
+      });
+    });
+  }
+
+  async commitArtifactVersion(command: CommitArtifactVersionCommand): Promise<void> {
+    this.assertOpen();
+    const parsed = this.parseWriteRecords(command.artifact, command.version);
+    await this.enqueueWrite(() => {
+      executeArtifactWrite({
+        operation: 'commit-version',
+        artifact: parsed.artifact,
+        version: parsed.version,
+        graph: this.readGraph(),
+        database: this.db,
+        fileSystem: this.fileSystem,
+        projectRoot: this.paths.root,
+        stagingDirectory: this.paths.staging,
+      });
+    });
+  }
+
+  private enqueueWrite(write: () => void): Promise<void> {
+    this.assertOpen();
+    this.#pendingWrites += 1;
+    const result = this.#writeTail.then(() => {
+      this.assertOpen();
+      write();
+    });
+    const guardedResult = result.catch((error: unknown) => {
+      if (error instanceof ProjectStoreError && error.code === 'store-recovery-required') {
+        this.#recoveryRequired = true;
+      }
+      throw error;
+    });
+    this.#writeTail = guardedResult.catch(() => undefined);
+    return guardedResult.finally(() => {
+      this.#pendingWrites -= 1;
+    });
+  }
+
+  private parseWriteRecords(
+    artifactInput: Artifact,
+    versionInput: ArtifactVersion,
+  ): { artifact: Artifact; version: ArtifactVersion } {
+    try {
+      return {
+        artifact: ArtifactSchema.parse(artifactInput),
+        version: ArtifactVersionSchema.parse(versionInput),
+      };
+    } catch {
+      throw new ProjectStoreError('write-conflict');
+    }
+  }
+
   private assertOpen(): void {
     if (this.#closed) throw new ProjectStoreError('store-closed');
+    if (this.#recoveryRequired) throw new ProjectStoreError('store-recovery-required');
   }
 }
 
@@ -332,7 +394,7 @@ export function createProjectStoreRuntime(
         dependencies.fileSystem.rename(paths.manifestTemporary, paths.manifest);
         manifestPublished = true;
         dependencies.fileSystem.syncDirectory(dirname(paths.manifest));
-        return new SqliteProjectStore(manifest, db);
+        return new SqliteProjectStore(manifest, db, dependencies.fileSystem, paths);
       } catch (error) {
         closeDatabaseNoThrow(db);
         if (databaseCreated && !manifestPublished) {
@@ -366,7 +428,7 @@ export function createProjectStoreRuntime(
         const manifest = parseProjectManifestJson(dependencies.fileSystem.readUtf8(paths.manifest));
         db = dependencies.databases.open(paths.database);
         verifyOpenedDatabase(db, manifest);
-        const store = new SqliteProjectStore(manifest, db);
+        const store = new SqliteProjectStore(manifest, db, dependencies.fileSystem, paths);
         store.readGraph();
         configureDatabaseDurability(db);
         return store;

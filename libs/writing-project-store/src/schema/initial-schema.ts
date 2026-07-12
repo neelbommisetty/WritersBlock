@@ -140,10 +140,16 @@ export const INITIAL_SCHEMA_STATEMENTS = [
       AND substr(expected_content_hash, 1, 7) = 'sha256:'
       AND substr(expected_content_hash, 8) NOT GLOB '*[^0-9a-f]*'
     ),
+    next_artifact_json TEXT NOT NULL CHECK (json_valid(next_artifact_json)),
     next_version_json TEXT NOT NULL CHECK (json_valid(next_version_json)),
     state TEXT NOT NULL CHECK (state IN ('staged', 'promoted')),
     created_at TEXT NOT NULL,
     CHECK ((operation = 'create-artifact') = (base_version_id IS NULL)),
+    CHECK (json_extract(next_artifact_json, '$.kind') = 'artifact'),
+    CHECK (json_extract(next_artifact_json, '$.id') = artifact_id),
+    CHECK (json_extract(next_artifact_json, '$.projectId') = project_id),
+    CHECK (json_extract(next_artifact_json, '$.relativePath') = target_relative_path),
+    CHECK (json_extract(next_artifact_json, '$.currentVersionId') = next_version_id),
     CHECK (json_extract(next_version_json, '$.kind') = 'artifact-version'),
     CHECK (json_extract(next_version_json, '$.id') = next_version_id),
     CHECK (json_extract(next_version_json, '$.projectId') = project_id),

@@ -309,7 +309,7 @@ describe('generated project-store migrations', () => {
     });
     expect(() =>
       db
-        .prepare(`INSERT INTO write_intents VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .prepare(`INSERT INTO write_intents VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(
           'intent-1',
           1,
@@ -322,6 +322,7 @@ describe('generated project-store migrations', () => {
           projectRelativeMarkdownPathKey(records.artifact.relativePath),
           '.writersblock/staging/intent-1.md',
           nextVersion.contentHash,
+          JSON.stringify(records.artifact),
           JSON.stringify(nextVersion),
           'staged',
           records.version.createdAt,

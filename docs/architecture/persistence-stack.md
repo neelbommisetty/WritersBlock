@@ -74,12 +74,13 @@ must pass `PRAGMA quick_check` before it is atomically promoted into the backup
 set. This works across both supported Node runtimes. Node's `node:sqlite`
 `backup()` API was rejected for the baseline because it was added after Node 22.
 
-SQLite cannot make a filesystem rename and database transaction atomic. Store
-implementation therefore needs a durable intent protocol: stage and sync the
-Markdown sibling file, record the intent in SQLite, atomically rename the file,
-finalize the immutable version and index rows, and reconcile unfinished intents
-at startup. The exact protocol and failure fixtures belong to NEE-65 through
-NEE-68.
+SQLite cannot make a filesystem rename and database transaction atomic. The
+store therefore serializes writes through a durable intent protocol: stage and
+sync the Markdown sibling file, record the complete next artifact/version
+intent in SQLite, atomically rename and sync both directories, mark promotion,
+then finalize the immutable version, current pointer, and FTS rows. An
+interrupted durable intent blocks further writes until the bounded reopen replay
+implemented by the following recovery child resolves its filesystem evidence.
 
 ## Alternatives rejected
 
