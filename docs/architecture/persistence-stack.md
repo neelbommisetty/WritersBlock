@@ -55,6 +55,14 @@ artifact version or reconciled external edit transitions still-actionable
 proposals with an older base to `stale` in the current-version transaction;
 stored status never replaces the acceptance-time current-base check.
 
+Schema v6 persists committed whole-proposal writer decisions and adds a nullable
+proposal-decision payload to the existing artifact write intent. Acceptance
+therefore replays version, pointer, FTS, proposal, and decision finalization as
+one recoverable operation; rejection remains a SQLite-only transaction and
+cannot change Markdown or create an artifact version. The initial MVP may accept
+one current unevaluated `proposed` proposal, while future `ready` proposals must
+carry their exact passing persisted evaluation.
+
 The main-only store owns project search. Its public `artifactSearch` repository
 accepts bounded plain-text input, converts only literal Unicode terms into a
 bound FTS5 query, optionally filters by artifact type, and returns active

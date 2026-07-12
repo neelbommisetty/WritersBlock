@@ -676,6 +676,7 @@ export const RevisionProposalSchema = z
     hunks: z.array(RevisionHunkSchema).min(1),
     instruction: NonEmptyTextSchema,
     rationale: NonEmptyTextSchema,
+    knownUncertainty: NonEmptyTextSchema.nullable().default(null),
     protectedConstraints: z.array(ProtectedConstraintSchema),
     citations: z.array(GroundedCitationSchema),
     provenance: AgentOutputProvenanceSchema,
@@ -715,7 +716,7 @@ export const RevisionProposalSchema = z
       });
     }
 
-    const evaluationRequired = ['ready', 'blocked', 'accepted'].includes(proposal.status);
+    const evaluationRequired = ['ready', 'blocked'].includes(proposal.status);
     if (evaluationRequired && proposal.evaluationId === null) {
       context.addIssue({
         code: 'custom',

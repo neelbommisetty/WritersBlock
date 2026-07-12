@@ -26,6 +26,45 @@ const request = () => ({
 });
 
 describe('application service artifact workspace', () => {
+  it('delegates only project, proposal, action, and optional rejection reason', async () => {
+    const projectId = createProjectId();
+    const proposalId = createRevisionProposalId();
+    const decideProposal = vi.fn().mockResolvedValue({
+      action: 'reject',
+      outcome: 'applied',
+      proposalId,
+      proposalStatus: 'rejected',
+    });
+    const service = createApplicationService({
+      agentRuntime: { run: vi.fn() },
+      getAppVersion: () => '0.1.0',
+      session: {
+        decideProposal,
+        listProjectArtifacts: vi.fn(),
+        readArtifact: vi.fn(),
+        saveArtifact: vi.fn(),
+      },
+    });
+    const requestId = crypto.randomUUID();
+
+    await expect(
+      service.decideProposal({
+        action: 'reject',
+        projectId,
+        proposalId,
+        protocolVersion: 1,
+        reason: 'Not the voice I want.',
+        requestId,
+      }),
+    ).resolves.toMatchObject({ ok: true, requestId, value: { proposalStatus: 'rejected' } });
+    expect(decideProposal).toHaveBeenCalledWith({
+      action: 'reject',
+      projectId,
+      proposalId,
+      reason: 'Not the voice I want.',
+    });
+  });
+
   it('keeps the project agent runtime main-only while delegating the product call', async () => {
     const output = {
       assistantMessageId: createMessageId(),
@@ -168,6 +207,7 @@ describe('application service artifact workspace', () => {
       range: { end: 21, start: 0, unit: 'utf16-code-unit' as const },
       rationale: 'A direct warning increases urgency.',
       replacementMarkdown: 'Run. The harbor is unsafe.',
+      uncertainty: null,
       status: 'proposed' as const,
     };
     const run = vi.fn<ProjectAgentRuntime['run']>().mockResolvedValue({

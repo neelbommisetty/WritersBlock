@@ -180,6 +180,7 @@ function emptySession(): ProjectSession {
     close: vi.fn(),
     createProjectReadTools: vi.fn(),
     current: vi.fn(),
+    decideProposal: vi.fn(),
     hasPendingSave: vi.fn(() => false),
     listProjectArtifacts: vi.fn(),
     recordAgentExchange: vi.fn(),

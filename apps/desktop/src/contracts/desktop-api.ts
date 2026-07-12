@@ -25,6 +25,8 @@ import type {
 import type {
   CancelAgentRequest,
   CancelAgentResult,
+  DecideProposalRequest,
+  DecideProposalResult,
   RunAgentRequest,
   RunAgentResult,
 } from './collaboration.js';
@@ -33,6 +35,7 @@ export const DESKTOP_PROTOCOL_VERSION = 1 as const;
 
 export const DESKTOP_CHANNELS = {
   cancelAgent: 'agent:cancel',
+  decideProposal: 'proposal:decide',
   cancelImport: 'project:cancel-import',
   confirmImport: 'project:confirm-import',
   createProject: 'project:create',
@@ -106,6 +109,7 @@ export type LifecycleStatusEvent = z.infer<typeof LifecycleStatusEventSchema>;
 
 export interface DesktopApi {
   cancelAgent(request: CancelAgentRequest): Promise<CancelAgentResult>;
+  decideProposal(request: DecideProposalRequest): Promise<DecideProposalResult>;
   cancelImport(request: CancelImportRequest): Promise<ImportCancellationResult>;
   confirmImport(request: ConfirmImportRequest): Promise<ProjectOperationResult>;
   createProject(request: CreateProjectRequest): Promise<ProjectOperationResult>;

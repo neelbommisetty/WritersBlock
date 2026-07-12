@@ -25,9 +25,13 @@ import {
   AgentRunErrorSchema,
   CancelAgentRequestSchema,
   CancelAgentResultSchema,
+  DecideProposalRequestSchema,
+  DecideProposalResultSchema,
+  ProposalDecisionErrorSchema,
   RunAgentRequestSchema,
   RunAgentResultSchema,
   type CancelAgentResult,
+  type DecideProposalResult,
   type RunAgentResult,
 } from '../contracts/collaboration.js';
 import {
@@ -89,6 +93,8 @@ const NOOP_OPERATIONAL_EVENTS: DesktopOperationalRecorder = Object.freeze({
   beginImportConfirm: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginImportPreview: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginProject: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
+  beginProposalDecision: () =>
+    Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginStartup: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
 });
 
@@ -153,6 +159,20 @@ function agentFailure(
 ): Extract<RunAgentResult | CancelAgentResult, { ok: false }> {
   return {
     error: AgentRunErrorSchema.parse({
+      code,
+      recoveryAction: 'retry',
+      ...(requestId === undefined ? {} : { requestId }),
+    }),
+    ok: false,
+  };
+}
+
+function proposalDecisionFailure(
+  code: 'INTERNAL_ERROR' | 'INVALID_REQUEST' | 'INVALID_RESPONSE' | 'UNAUTHORIZED_SENDER',
+  requestId?: string,
+): Extract<DecideProposalResult, { ok: false }> {
+  return {
+    error: ProposalDecisionErrorSchema.parse({
       code,
       recoveryAction: 'retry',
       ...(requestId === undefined ? {} : { requestId }),
@@ -247,6 +267,47 @@ export function registerApplicationIpc(options: RegisterApplicationIpcOptions): 
     CancelAgentRequestSchema,
     CancelAgentResultSchema,
     (request) => options.service.cancelAgent(request),
+  );
+  options.ipcMain.handle(
+    DESKTOP_CHANNELS.decideProposal,
+    async (event, input): Promise<DecideProposalResult> => {
+      let authorized = false;
+      try {
+        authorized = options.isAuthorizedSender(event);
+      } catch {
+        authorized = false;
+      }
+      if (!authorized) return proposalDecisionFailure('UNAUTHORIZED_SENDER');
+      const request = DecideProposalRequestSchema.safeParse(input);
+      if (!request.success) {
+        return proposalDecisionFailure('INVALID_REQUEST', safeRequestId(input));
+      }
+      const attempt = (options.operationalEvents ?? NOOP_OPERATIONAL_EVENTS).beginProposalDecision(
+        request.data.action,
+      );
+      const complete = (result: DecideProposalResult): DecideProposalResult => {
+        if (result.ok) attempt.succeeded();
+        else attempt.failed(result.error.code);
+        return result;
+      };
+      try {
+        const result = DecideProposalResultSchema.safeParse(
+          await options.service.decideProposal(request.data),
+        );
+        if (!result.success) {
+          return complete(proposalDecisionFailure('INVALID_RESPONSE', request.data.requestId));
+        }
+        const responseRequestId = result.data.ok
+          ? result.data.requestId
+          : result.data.error.requestId;
+        if (responseRequestId !== request.data.requestId) {
+          return complete(proposalDecisionFailure('INVALID_RESPONSE', request.data.requestId));
+        }
+        return complete(result.data);
+      } catch {
+        return complete(proposalDecisionFailure('INTERNAL_ERROR', request.data.requestId));
+      }
+    },
   );
   registerAgentHandler(
     options,
@@ -494,6 +555,7 @@ export function registerApplicationIpc(options: RegisterApplicationIpcOptions): 
 
   return () => {
     options.ipcMain.removeHandler(DESKTOP_CHANNELS.cancelAgent);
+    options.ipcMain.removeHandler(DESKTOP_CHANNELS.decideProposal);
     options.ipcMain.removeHandler(DESKTOP_CHANNELS.health);
     options.ipcMain.removeHandler(DESKTOP_CHANNELS.listProjectArtifacts);
     options.ipcMain.removeHandler(DESKTOP_CHANNELS.readArtifact);

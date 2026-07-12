@@ -44,7 +44,7 @@ describe('portable project manifest', () => {
     expect(manifest.store).toEqual({
       kind: 'sqlite',
       relativePath: PROJECT_STORE_RELATIVE_PATH,
-      schemaVersion: 5,
+      schemaVersion: 6,
     });
   });
 
@@ -61,7 +61,7 @@ describe('portable project manifest', () => {
     expectManifestCode({ ...manifest, manifestVersion: 0 }, 'manifest-version-unsupported');
     expectManifestCode({ ...manifest, manifestVersion: '1' }, 'manifest-version-unsupported');
     expectManifestCode(
-      { ...manifest, store: { ...manifest.store, schemaVersion: 6 } },
+      { ...manifest, store: { ...manifest.store, schemaVersion: 7 } },
       'manifest-store-version-newer',
     );
     expect(

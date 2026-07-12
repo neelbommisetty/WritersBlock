@@ -15,6 +15,12 @@ failed, cancelled, invalid, or stale-base calls do not create partial history.
 Later artifact-version finalization and external reconciliation durably mark
 open proposals stale in the same SQLite transaction that advances the current
 version, while acceptance must still recheck the base at write time.
+`acceptRevisionProposal()` uses the same durable Markdown write intent and
+recovery path to publish one result version, current pointer, FTS update,
+accepted proposal, and committed writer decision together.
+`rejectRevisionProposal()` records one committed decision and terminal proposal
+state in SQLite without changing Markdown or creating a version. Repeated,
+stale, or conflicting decisions fail closed.
 The `artifactSearch` repository accepts only bounded plain-text terms
 and returns active artifact/current-version identities in deterministic FTS5
 rank order; SQL, raw MATCH grammar, prose, paths, and database handles remain
@@ -120,8 +126,10 @@ run the generator in check mode and fail on drift.
 Schema migrations are append-only. Schema v2 adds the monotonic store revision,
 and schema v3 replaces the previously unused backup placeholder with strict
 verified inventory. Schema v4 adds normalized conversation, message, and agent
-run history for successful exchanges. Opening any verified schema-v1 through
-schema-v3 project applies the pending migrations and atomically publishes the
+run history for successful exchanges. Schema v5 adds immutable revision
+proposals, and schema v6 adds committed whole-proposal decisions plus their
+recoverable acceptance intent payload. Opening any verified schema-v1 through
+schema-v5 project applies the pending migrations and atomically publishes the
 current manifest before write recovery or file reconciliation.
 
 SQLite and filesystem capabilities must remain inside this package and the

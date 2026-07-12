@@ -9,6 +9,7 @@ import type {
 import type { OnboardingError } from '../../contracts/project-onboarding.js';
 import type { ProjectId } from '@writers-block/writing-project-domain';
 import type { ProjectAgentRunErrorCode } from '../agent-runtime/project-agent-runtime.js';
+import type { ProposalDecisionError } from '../../contracts/collaboration.js';
 import type { DesktopOperationalEvent } from './desktop-events.js';
 import type { DesktopEventSink } from './json-lines-sink.js';
 
@@ -41,6 +42,11 @@ export interface ArtifactReadOperationalAttempt {
 export interface ArtifactSaveOperationalAttempt {
   failed(code: ArtifactSaveError['code']): void;
   succeeded(status: SaveArtifactValue['status']): void;
+}
+
+export interface ProposalDecisionOperationalAttempt {
+  failed(code: ProposalDecisionError['code']): void;
+  succeeded(): void;
 }
 
 export type ProjectOperation = 'create' | 'open' | 'recent';
@@ -88,6 +94,7 @@ export interface DesktopOperationalRecorder {
   beginImportCancel(): ImportCancelOperationalAttempt;
   beginImportConfirm(): ImportConfirmOperationalAttempt;
   beginImportPreview(): ImportPreviewOperationalAttempt;
+  beginProposalDecision(action: 'accept' | 'reject'): ProposalDecisionOperationalAttempt;
   beginProject(operation: ProjectOperation): ProjectOperationalAttempt;
   beginStartup(): OperationalAttempt;
 }
@@ -180,6 +187,45 @@ export function createDesktopOperationalRecorder({
               method: 'RUN',
               outcome: 'success',
               route: 'agent:run',
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+      });
+    },
+    beginProposalDecision(action: 'accept' | 'reject'): ProposalDecisionOperationalAttempt {
+      const startedAt = readNow();
+      let completed = false;
+      return Object.freeze({
+        failed(errorCode: ProposalDecisionError['code']): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              action,
+              errorCode,
+              event: 'desktop.proposal.decision.failed',
+              method: 'INVOKE',
+              outcome: 'failure',
+              route: 'proposal:decide',
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+        succeeded(): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              action,
+              event: 'desktop.proposal.decision.succeeded',
+              method: 'INVOKE',
+              outcome: 'success',
+              route: 'proposal:decide',
             });
           } catch {
             // Version or clock adapters are contained like sink failures.

@@ -494,12 +494,14 @@ export function createProjectAgentRuntime({
         });
         let revisionProposal: RevisionProposal | undefined;
         let revisionArtifactTitle: string | undefined;
+        let revisionUncertainty: string | null | undefined;
         if (parsed.data.mode === 'revise') {
           const selected = initialSources[0];
           if (selected === undefined) {
             throw new ProjectAgentRunError('INVALID_REQUEST', false);
           }
           const revisionOutput = RevisionAgentOutputSchema.parse(generated.output);
+          revisionUncertainty = revisionOutput.uncertainty;
           if (revisionOutput.replacementMarkdown === selected.text) {
             throw new ProjectAgentRunError('PROVIDER_RESPONSE_INVALID', true);
           }
@@ -585,6 +587,7 @@ export function createProjectAgentRuntime({
                   rationale: revisionProposal.rationale,
                   replacementMarkdown: revisionProposal.hunks[0]?.replacementMarkdown,
                   status: revisionProposal.status,
+                  uncertainty: revisionUncertainty,
                 },
               }),
           runId,

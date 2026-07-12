@@ -8,6 +8,7 @@ import {
   createConversationId,
   createMessageId,
   createProjectId,
+  createRevisionProposalId,
 } from '@writers-block/writing-project-domain';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -56,6 +57,7 @@ const validRequest = (): HealthRequest => ({
 function createService(): ApplicationService {
   return {
     cancelAgent: vi.fn(),
+    decideProposal: vi.fn(),
     health: vi.fn((request: HealthRequest) =>
       Promise.resolve({
         appVersion: '0.1.0',
@@ -274,6 +276,7 @@ describe('main application IPC', () => {
       isAuthorizedSender: () => true,
       service: {
         cancelAgent: vi.fn(),
+        decideProposal: vi.fn(),
         health,
         listProjectArtifacts: vi.fn(),
         readArtifact: vi.fn(),
@@ -336,6 +339,7 @@ describe('main application IPC', () => {
       operationalEvents,
       service: {
         cancelAgent: vi.fn(),
+        decideProposal: vi.fn(),
         health,
         listProjectArtifacts: vi.fn(),
         readArtifact: vi.fn(),
@@ -457,6 +461,7 @@ describe('main application IPC', () => {
       }),
       service: {
         cancelAgent: vi.fn(),
+        decideProposal: vi.fn(),
         health: vi.fn(),
         listProjectArtifacts,
         readArtifact,
@@ -546,6 +551,7 @@ describe('main application IPC', () => {
       }),
       service: {
         cancelAgent: vi.fn(),
+        decideProposal: vi.fn(),
         health: vi.fn(),
         listProjectArtifacts: vi.fn(),
         readArtifact: vi.fn(),
@@ -640,6 +646,7 @@ describe('main application IPC', () => {
         DESKTOP_CHANNELS.openProject,
         DESKTOP_CHANNELS.openRecentProject,
         DESKTOP_CHANNELS.previewImport,
+        DESKTOP_CHANNELS.decideProposal,
         DESKTOP_CHANNELS.readArtifact,
         DESKTOP_CHANNELS.runAgent,
         DESKTOP_CHANNELS.saveArtifact,
@@ -681,9 +688,40 @@ describe('main application IPC', () => {
     });
 
     dispose();
-    expect(ipcMain.removeHandler).toHaveBeenCalledTimes(13);
+    expect(ipcMain.removeHandler).toHaveBeenCalledTimes(14);
     for (const channel of ipcMain.handlers.keys()) {
       expect(ipcMain.removeHandler).toHaveBeenCalledWith(channel);
     }
+  });
+
+  it('validates proposal sender and strict request before invoking the service', async () => {
+    const ipcMain = new MultiChannelIpcMain();
+    const service = createService();
+    let authorized = false;
+    registerApplicationIpc({ ipcMain, isAuthorizedSender: () => authorized, service });
+    const request = {
+      action: 'accept' as const,
+      projectId: createProjectId(),
+      proposalId: createRevisionProposalId(),
+      protocolVersion: 1 as const,
+      requestId: randomUUID(),
+    };
+
+    await expect(invokeChannel(ipcMain, DESKTOP_CHANNELS.decideProposal, request)).resolves.toEqual(
+      {
+        error: { code: 'UNAUTHORIZED_SENDER', recoveryAction: 'retry' },
+        ok: false,
+      },
+    );
+    expect(service.decideProposal).not.toHaveBeenCalled();
+
+    authorized = true;
+    await expect(
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.decideProposal, {
+        ...request,
+        replacementMarkdown: 'renderer authority',
+      }),
+    ).resolves.toMatchObject({ error: { code: 'INVALID_REQUEST' }, ok: false });
+    expect(service.decideProposal).not.toHaveBeenCalled();
   });
 });

@@ -26,9 +26,12 @@ import {
   AgentRunErrorSchema,
   CancelAgentRequestSchema,
   CancelAgentResultSchema,
+  DecideProposalRequestSchema,
+  DecideProposalResultSchema,
   RunAgentRequestSchema,
   RunAgentResultSchema,
   type CancelAgentResult,
+  type DecideProposalResult,
   type RunAgentResult,
 } from '../contracts/collaboration.js';
 import {
@@ -173,6 +176,42 @@ function agentFailure(
   };
 }
 
+function proposalDecisionFailure(
+  requestId: string,
+  code: 'INTERNAL_ERROR' | 'INVALID_REQUEST' | 'INVALID_RESPONSE',
+): DecideProposalResult {
+  return {
+    error: { code, recoveryAction: 'retry', requestId },
+    ok: false,
+  };
+}
+
+async function validateProposalDecisionInvoke(
+  ipcRenderer: IpcRendererLike,
+  input: unknown,
+): Promise<DecideProposalResult> {
+  const request = DecideProposalRequestSchema.safeParse(input);
+  const requestId = requestIdFrom(input);
+  if (!request.success) return proposalDecisionFailure(requestId, 'INVALID_REQUEST');
+  try {
+    const result = DecideProposalResultSchema.safeParse(
+      await ipcRenderer.invoke(DESKTOP_CHANNELS.decideProposal, request.data),
+    );
+    if (!result.success) return proposalDecisionFailure(requestId, 'INVALID_RESPONSE');
+    const responseRequestId = result.data.ok ? result.data.requestId : result.data.error.requestId;
+    const unauthorized =
+      !result.data.ok &&
+      result.data.error.code === 'UNAUTHORIZED_SENDER' &&
+      responseRequestId === undefined;
+    if (!unauthorized && responseRequestId !== requestId) {
+      return proposalDecisionFailure(requestId, 'INVALID_RESPONSE');
+    }
+    return result.data;
+  } catch {
+    return proposalDecisionFailure(requestId, 'INTERNAL_ERROR');
+  }
+}
+
 async function validateAgentInvoke<TRequest, TResult extends RunAgentResult | CancelAgentResult>(
   ipcRenderer: IpcRendererLike,
   channel: string,
@@ -283,6 +322,9 @@ export function createDesktopBridge(ipcRenderer: IpcRendererLike): DesktopApi {
         CancelAgentRequestSchema,
         CancelAgentResultSchema,
       );
+    },
+    decideProposal(input) {
+      return validateProposalDecisionInvoke(ipcRenderer, input);
     },
     cancelImport(input) {
       return validateOnboardingInvoke(

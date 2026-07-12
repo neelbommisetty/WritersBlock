@@ -12,6 +12,7 @@ export interface CollaborationPaneProps {
   readonly artifact: ArtifactWorkspaceState;
   readonly onCancel: () => void;
   readonly onCitationNavigate: (citation: CollaborationCitation) => void;
+  readonly onDecideProposal?: (action: 'accept' | 'reject') => void;
   readonly onInstructionChange: (instruction: string) => void;
   readonly onModeChange: (mode: CollaborationMode) => void;
   readonly onRun: () => void;
@@ -74,6 +75,7 @@ export function CollaborationPane({
   artifact,
   onCancel,
   onCitationNavigate,
+  onDecideProposal,
   onInstructionChange,
   onModeChange,
   onRun,
@@ -86,12 +88,58 @@ export function CollaborationPane({
   const statusCopy = runStatusCopy(state);
   const completed = state.lastCompleted;
   const proposal = completed?.value.kind === 'proposal' ? completed.value.proposal : undefined;
+  const decision = state.decision ?? { status: 'idle' as const };
+  const acceptedNeedsRefresh =
+    decision.status === 'failed' &&
+    decision.action === 'accept' &&
+    decision.reason === 'REFRESH_FAILED';
+  const accepted =
+    (decision.status === 'decided' && decision.action === 'accept') || acceptedNeedsRefresh;
+  const rejected = decision.status === 'decided' && decision.action === 'reject';
   const proposalIsStale =
     proposal !== undefined &&
+    !accepted &&
     (proposal.status === 'stale' ||
       (artifact.status === 'ready' &&
         artifact.artifact.artifactId === proposal.artifactId &&
         artifact.artifact.versionId !== proposal.baseVersionId));
+  const proposalIsCurrent =
+    proposal !== undefined &&
+    !proposalIsStale &&
+    active &&
+    artifact.artifact.artifactId === proposal.artifactId &&
+    artifact.artifact.versionId === proposal.baseVersionId;
+  const deciding = decision.status === 'deciding';
+  const proposalStatusCopy = accepted
+    ? 'Accepted proposal'
+    : rejected
+      ? 'Rejected proposal'
+      : proposalIsStale
+        ? 'Stale proposal'
+        : 'Proposed revision';
+  const proposalNoteCopy = accepted
+    ? acceptedNeedsRefresh
+      ? 'This whole proposal was accepted, but Work still needs to refresh its current version.'
+      : 'This whole proposal is now the current immutable artifact version.'
+    : rejected
+      ? 'The manuscript is unchanged because this whole proposal was rejected.'
+      : proposalIsStale
+        ? 'The artifact has changed since this proposal was created. It cannot be accepted.'
+        : 'The manuscript is unchanged until you accept this whole proposal.';
+  const decisionStatusCopy =
+    decision.status === 'deciding'
+      ? `${decision.action === 'accept' ? 'Accepting' : 'Rejecting'} proposal…`
+      : decision.status === 'decided'
+        ? decision.action === 'accept'
+          ? 'Proposal accepted. The active artifact is refreshed.'
+          : 'Proposal rejected. The manuscript is unchanged.'
+        : decision.status === 'failed'
+          ? decision.reason === 'REFRESH_FAILED'
+            ? 'Proposal accepted, but Work could not refresh. Choose Accept all to retry the refresh.'
+            : decision.reason === 'STALE_PROPOSAL'
+              ? 'This proposal is stale. Create a fresh proposal before accepting it.'
+              : 'The proposal decision could not be completed. The manuscript is unchanged.'
+          : null;
 
   return (
     <div className="collaboration-pane">
@@ -220,7 +268,7 @@ export function CollaborationPane({
           ) : (
             <section className="collaboration-proposal" aria-label="Immutable revision proposal">
               <div className="collaboration-proposal__status" role="status">
-                {proposalIsStale ? 'Stale proposal' : 'Proposed revision'}
+                {proposalStatusCopy}
               </div>
               <div className="collaboration-proposal__comparison">
                 <div>
@@ -233,14 +281,51 @@ export function CollaborationPane({
                 </div>
               </div>
               <div>
+                <h4>Requested change</h4>
+                <p>{completed.instruction}</p>
+              </div>
+              <div>
                 <h4>Rationale</h4>
                 <p>{proposal.rationale}</p>
               </div>
-              <p className="collaboration-proposal__note">
-                {proposalIsStale
-                  ? 'The artifact has changed since this proposal was created. It cannot be accepted.'
-                  : 'The manuscript is unchanged. Accept or reject controls arrive in the next revision step.'}
-              </p>
+              <div>
+                <h4>Uncertainty</h4>
+                <p>{proposal.uncertainty ?? 'None recorded.'}</p>
+              </div>
+              <p className="collaboration-proposal__note">{proposalNoteCopy}</p>
+              {decision.status === 'decided' || proposalIsStale ? null : (
+                <fieldset
+                  aria-busy={deciding}
+                  className="collaboration-proposal__decision"
+                  disabled={deciding}
+                >
+                  <legend>Proposal decision</legend>
+                  <button
+                    disabled={!proposalIsCurrent || deciding || acceptedNeedsRefresh}
+                    onClick={() => onDecideProposal?.('reject')}
+                    type="button"
+                  >
+                    {deciding && decision.action === 'reject' ? 'Rejecting…' : 'Reject all'}
+                  </button>
+                  <button
+                    className="collaboration-proposal__accept"
+                    disabled={!proposalIsCurrent || deciding}
+                    onClick={() => onDecideProposal?.('accept')}
+                    type="button"
+                  >
+                    {deciding && decision.action === 'accept' ? 'Accepting…' : 'Accept all'}
+                  </button>
+                </fieldset>
+              )}
+              {decisionStatusCopy === null ? null : (
+                <p
+                  aria-live="polite"
+                  className="collaboration-proposal__decision-status"
+                  role={decision.status === 'failed' ? 'alert' : 'status'}
+                >
+                  {decisionStatusCopy}
+                </p>
+              )}
             </section>
           )}
           {completed.value.citations.length === 0 ? null : (

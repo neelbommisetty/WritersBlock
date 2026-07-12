@@ -118,6 +118,27 @@ describe('desktop operational recorder', () => {
     );
   });
 
+  it('records only the bounded proposal action and error code', () => {
+    const { events, recorder } = createHarness();
+    recorder.beginProposalDecision('accept').succeeded();
+    recorder.beginProposalDecision('reject').failed('STALE_PROPOSAL');
+
+    expect(events).toEqual([
+      expect.objectContaining({
+        action: 'accept',
+        event: 'desktop.proposal.decision.succeeded',
+        route: 'proposal:decide',
+      }),
+      expect.objectContaining({
+        action: 'reject',
+        errorCode: 'STALE_PROPOSAL',
+        event: 'desktop.proposal.decision.failed',
+        route: 'proposal:decide',
+      }),
+    ]);
+    expect(JSON.stringify(events)).not.toMatch(/proposalId|content|reason|path/);
+  });
+
   it('records one bounded project success or failure with no path or prose fields', () => {
     const { events, recorder } = createHarness();
     const projectId = createProjectId();

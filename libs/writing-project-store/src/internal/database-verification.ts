@@ -19,6 +19,8 @@ import { ProjectBackupIdSchema, type ArtifactFileAvailability } from '../contrac
 import { ProjectStoreError } from '../errors.js';
 import { loadAgentRuns, loadConversations, loadMessages } from './agent-history.js';
 import { loadRevisionProposals } from './revision-proposals.js';
+import { loadDecisions } from './decisions.js';
+import { parseProposalDecisionWrite } from './writes.js';
 import { CURRENT_DATABASE_VERSION, type ProjectManifest } from '../manifest.js';
 import { WRITERSBLOCK_APPLICATION_ID } from '../migrations/apply.js';
 import { BUNDLED_MIGRATIONS, GENERATED_DATABASE_VERSION } from '../migrations/generated.js';
@@ -351,6 +353,23 @@ function verifyWriteIntent(db: DatabaseSync, graph: WritingProjectGraph): 0 | 1 
   const currentArtifact = artifacts.find((candidate) => candidate.id === artifact.id);
   const baseVersion = versions.find((candidate) => candidate.id === row.base_version_id);
   const operation = row.operation;
+  let proposalDecision: ReturnType<typeof parseProposalDecisionWrite> | undefined;
+  try {
+    const serializedProposalDecision = row.proposal_decision_json;
+    if (
+      serializedProposalDecision !== null &&
+      serializedProposalDecision !== undefined &&
+      typeof serializedProposalDecision !== 'string'
+    ) {
+      invalid();
+    }
+    proposalDecision =
+      serializedProposalDecision === null || serializedProposalDecision === undefined
+        ? undefined
+        : parseProposalDecisionWrite(JSON.parse(serializedProposalDecision));
+  } catch {
+    invalid();
+  }
 
   if (
     row.write_slot !== 1 ||
@@ -412,7 +431,34 @@ function verifyWriteIntent(db: DatabaseSync, graph: WritingProjectGraph): 0 | 1 
         ? [...artifacts, artifact]
         : artifacts.map((candidate) => (candidate.id === artifact.id ? artifact : candidate)),
     artifactVersions: [...versions, version],
+    revisionProposals:
+      proposalDecision === undefined
+        ? graph.revisionProposals
+        : graph.revisionProposals.map((candidate) =>
+            candidate.id === proposalDecision.beforeProposal.id
+              ? proposalDecision.proposal
+              : candidate,
+          ),
+    decisions:
+      proposalDecision === undefined
+        ? graph.decisions
+        : [...graph.decisions, proposalDecision.decision],
   };
+  if (
+    (version.origin.type === 'proposal-acceptance') !== (proposalDecision !== undefined) ||
+    (proposalDecision !== undefined &&
+      (!isDeepStrictEqual(
+        graph.revisionProposals.find(
+          (candidate) => candidate.id === proposalDecision.beforeProposal.id,
+        ),
+        proposalDecision.beforeProposal,
+      ) ||
+        proposalDecision.proposal.status !== 'accepted' ||
+        proposalDecision.decision.status !== 'committed' ||
+        proposalDecision.decision.resultVersionId !== version.id))
+  ) {
+    invalid();
+  }
   if (!validateWritingProjectGraph(prospectiveGraph).valid) invalid();
   return 1;
 }
@@ -425,6 +471,7 @@ function emptyGraph(
   messages: WritingProjectGraph['messages'] = [],
   agentRuns: WritingProjectGraph['agentRuns'] = [],
   revisionProposals: WritingProjectGraph['revisionProposals'] = [],
+  decisions: WritingProjectGraph['decisions'] = [],
 ): WritingProjectGraph {
   return {
     project,
@@ -436,7 +483,7 @@ function emptyGraph(
     agentRuns,
     toolActivities: [],
     revisionProposals,
-    decisions: [],
+    decisions,
     projectMemories: [],
     evaluations: [],
   };
@@ -471,6 +518,7 @@ export function verifyProjectDatabaseReadOnly(
     const messages = databaseVersion >= 4 ? loadMessages(db) : [];
     const agentRuns = databaseVersion >= 4 ? loadAgentRuns(db) : [];
     const revisionProposals = databaseVersion >= 5 ? loadRevisionProposals(db) : [];
+    const decisions = databaseVersion >= 6 ? loadDecisions(db) : [];
     const graph = emptyGraph(
       project,
       artifacts,
@@ -479,6 +527,7 @@ export function verifyProjectDatabaseReadOnly(
       messages,
       agentRuns,
       revisionProposals,
+      decisions,
     );
     if (!validateWritingProjectGraph(graph).valid) invalid();
     verifySearchIndex(db, artifacts, versions);

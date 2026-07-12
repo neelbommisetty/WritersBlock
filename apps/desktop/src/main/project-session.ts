@@ -2,11 +2,15 @@ import {
   ArtifactSchema,
   ArtifactVersionSchema,
   TimestampSchema,
+  createDecisionId,
   createArtifactVersionId,
   hashContent,
   type ArtifactId,
   type ArtifactVersionId,
   type ProjectId,
+  type RevisionProposal,
+  type RevisionProposalId,
+  type WritingProjectGraph,
 } from '@writers-block/writing-project-domain';
 import {
   ProjectStoreError,
@@ -23,6 +27,7 @@ import {
   type SaveArtifactValue,
 } from '../contracts/artifact-workspace.js';
 import { ProjectSummarySchema, type ProjectSummary } from '../contracts/project-onboarding.js';
+import type { DecideProposalResult } from '../contracts/collaboration.js';
 import { createProjectReadTools, type ProjectReadTools } from './agent-tools/project-read-tools.js';
 
 export interface ProjectSession {
@@ -30,6 +35,7 @@ export interface ProjectSession {
   close(): void;
   createProjectReadTools(projectId: ProjectId): ProjectReadTools;
   current(): ProjectSummary | undefined;
+  decideProposal(input: DecideProposalInput): Promise<ProjectProposalDecisionValue>;
   hasPendingSave(): boolean;
   listProjectArtifacts(): ProjectArtifactInventoryState;
   recordAgentExchange(projectId: ProjectId, command: RecordAgentExchangeCommand): Promise<void>;
@@ -48,14 +54,27 @@ export interface SaveArtifactInput extends ReadArtifactInput {
   readonly content: string;
 }
 
+export interface DecideProposalInput {
+  readonly action: 'accept' | 'reject';
+  readonly projectId: ProjectId;
+  readonly proposalId: RevisionProposalId;
+  readonly reason?: string | null;
+}
+
+export type ProjectProposalDecisionValue = Extract<DecideProposalResult, { ok: true }>['value'];
+
 export type ProjectSessionArtifactErrorCode =
   | 'ARTIFACT_UNAVAILABLE'
   | 'INTERNAL_ERROR'
   | 'NO_ACTIVE_PROJECT'
   | 'PROJECT_NEEDS_REVIEW'
+  | 'PROPOSAL_ALREADY_DECIDED'
+  | 'PROPOSAL_NOT_ACCEPTABLE'
+  | 'PROPOSAL_NOT_FOUND'
   | 'RECOVERY_REQUIRED'
   | 'SAVE_CONFLICT'
   | 'STALE_PROJECT'
+  | 'STALE_PROPOSAL'
   | 'STALE_VERSION';
 
 export class ProjectSessionArtifactError extends Error {
@@ -68,6 +87,38 @@ export class ProjectSessionArtifactError extends Error {
 export interface ProjectSessionDependencies {
   readonly nextVersionId?: () => ArtifactVersionId;
   readonly now?: () => string;
+}
+
+function completedProposalDecision(
+  graph: WritingProjectGraph,
+  proposal: RevisionProposal,
+  action: DecideProposalInput['action'],
+  outcome: ProjectProposalDecisionValue['outcome'],
+): ProjectProposalDecisionValue | undefined {
+  if (proposal.status !== 'accepted' && proposal.status !== 'rejected') return undefined;
+  if (proposal.status !== (action === 'accept' ? 'accepted' : 'rejected')) {
+    throw new ProjectSessionArtifactError('PROPOSAL_ALREADY_DECIDED');
+  }
+  if (action === 'reject') {
+    return {
+      action: 'reject',
+      outcome,
+      proposalId: proposal.id,
+      proposalStatus: 'rejected',
+    };
+  }
+  const version = graph.artifactVersions.find(
+    ({ origin }) => origin.type === 'proposal-acceptance' && origin.proposalId === proposal.id,
+  );
+  if (version === undefined) throw new ProjectSessionArtifactError('INTERNAL_ERROR');
+  return {
+    action: 'accept',
+    artifactId: proposal.targetArtifactId,
+    outcome,
+    proposalId: proposal.id,
+    proposalStatus: 'accepted',
+    versionId: version.id,
+  };
 }
 
 function summarize(store: WritingProjectStore): ProjectSummary {
@@ -217,6 +268,103 @@ export function createProjectSession({
     },
     current() {
       return active === undefined ? undefined : summarize(active);
+    },
+    async decideProposal(input) {
+      const store = active;
+      if (store === undefined) throw new ProjectSessionArtifactError('NO_ACTIVE_PROJECT');
+      const project = store.projects.get();
+      if (project.id !== input.projectId) throw new ProjectSessionArtifactError('STALE_PROJECT');
+      if (store.reconciliation.status === 'needs-review') {
+        throw new ProjectSessionArtifactError('PROJECT_NEEDS_REVIEW');
+      }
+      const graph = store.readGraph();
+      const proposal = graph.revisionProposals.find(({ id }) => id === input.proposalId);
+      if (proposal === undefined || proposal.projectId !== input.projectId) {
+        throw new ProjectSessionArtifactError('PROPOSAL_NOT_FOUND');
+      }
+      if (proposal.status === 'stale') throw new ProjectSessionArtifactError('STALE_PROPOSAL');
+      const completed = completedProposalDecision(graph, proposal, input.action, 'already-applied');
+      if (completed !== undefined) return completed;
+      if (input.action === 'accept' && !['proposed', 'ready'].includes(proposal.status)) {
+        throw new ProjectSessionArtifactError('PROPOSAL_NOT_ACCEPTABLE');
+      }
+      if (
+        input.action === 'reject' &&
+        !['proposed', 'ready', 'blocked'].includes(proposal.status)
+      ) {
+        throw new ProjectSessionArtifactError('PROPOSAL_NOT_ACCEPTABLE');
+      }
+      const candidate = TimestampSchema.parse(now());
+      const decidedAt = candidate < proposal.updatedAt ? proposal.updatedAt : candidate;
+      const decisionId = createDecisionId();
+      const write =
+        input.action === 'accept'
+          ? store.acceptRevisionProposal({
+              decidedAt,
+              decisionId,
+              proposalId: proposal.id,
+              resultVersionId: nextVersionId(),
+            })
+          : store.rejectRevisionProposal({
+              decidedAt,
+              decisionId,
+              proposalId: proposal.id,
+              reason: input.reason ?? null,
+            });
+      pendingSaves.add(write);
+      try {
+        await write;
+      } catch (error) {
+        if (error instanceof ProjectStoreError) {
+          if (error.code === 'reconciliation-required') {
+            throw new ProjectSessionArtifactError('PROJECT_NEEDS_REVIEW');
+          }
+          if (error.code === 'store-recovery-required') {
+            throw new ProjectSessionArtifactError('RECOVERY_REQUIRED');
+          }
+          if (error.code === 'write-conflict') {
+            const latestGraph = store.readGraph();
+            const latestProposal = latestGraph.revisionProposals.find(
+              ({ id }) => id === input.proposalId,
+            );
+            if (latestProposal !== undefined) {
+              const existing = completedProposalDecision(
+                latestGraph,
+                latestProposal,
+                input.action,
+                'already-applied',
+              );
+              if (existing !== undefined) return existing;
+            }
+            throw new ProjectSessionArtifactError('PROPOSAL_NOT_ACCEPTABLE');
+          }
+        }
+        throw new ProjectSessionArtifactError('INTERNAL_ERROR');
+      } finally {
+        pendingSaves.delete(write);
+      }
+      const decided = store.readGraph().revisionProposals.find(({ id }) => id === proposal.id);
+      if (decided?.status !== (input.action === 'accept' ? 'accepted' : 'rejected')) {
+        throw new ProjectSessionArtifactError('INTERNAL_ERROR');
+      }
+      if (input.action === 'reject') {
+        return {
+          action: 'reject',
+          outcome: 'applied',
+          proposalId: decided.id,
+          proposalStatus: 'rejected',
+        };
+      }
+      const acceptedVersion = store.artifacts.get(decided.targetArtifactId)?.currentVersionId;
+      if (acceptedVersion === undefined) throw new ProjectSessionArtifactError('INTERNAL_ERROR');
+      return {
+        action: 'accept',
+        artifactId: decided.targetArtifactId,
+        outcome: 'applied',
+        proposalId: decided.id,
+        proposalStatus: 'accepted',
+        versionId: acceptedVersion,
+      };
     },
     hasPendingSave() {
       return pendingSaves.size > 0;

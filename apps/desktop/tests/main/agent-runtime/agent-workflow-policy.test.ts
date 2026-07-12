@@ -90,11 +90,12 @@ describe('fixed Ask and Review workflow policy', () => {
     const output = {
       rationale: 'The shorter warning creates immediate pressure.',
       replacementMarkdown: 'Run. The harbor is compromised.',
+      uncertainty: null,
     };
     expect(RevisionAgentOutputSchema.parse(output)).toEqual(output);
     expect(formatRevisionAgentOutput(output)).toEqual({
       requiresGrounding: true,
-      text: 'Revision proposal\n\nReplacement\n\nRun. The harbor is compromised.\n\nRationale\n\nThe shorter warning creates immediate pressure.',
+      text: 'Revision proposal\n\nReplacement\n\nRun. The harbor is compromised.\n\nRationale\n\nThe shorter warning creates immediate pressure.\n\nUncertainty\n\nNone recorded.',
     });
     expect(
       RevisionAgentOutputSchema.safeParse({ ...output, targetRange: { end: 4, start: 0 } }).success,

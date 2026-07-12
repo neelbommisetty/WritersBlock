@@ -16,6 +16,7 @@ import {
 function createApi(): DesktopApi {
   return {
     cancelAgent: vi.fn(),
+    decideProposal: vi.fn(),
     cancelImport: vi.fn(),
     confirmImport: vi.fn(),
     createProject: vi.fn(),

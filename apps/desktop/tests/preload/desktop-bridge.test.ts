@@ -8,6 +8,7 @@ import {
   createConversationId,
   createMessageId,
   createProjectId,
+  createRevisionProposalId,
 } from '@writers-block/writing-project-domain';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -68,6 +69,7 @@ describe('preload desktop bridge', () => {
       'cancelImport',
       'confirmImport',
       'createProject',
+      'decideProposal',
       'health',
       'listProjectArtifacts',
       'onLifecycleStatus',
@@ -311,6 +313,35 @@ describe('preload desktop bridge', () => {
     expect(JSON.stringify(failure)).not.toMatch(/private|provider-secret/iu);
   });
 
+  it('exposes one strict correlated proposal decision invoke', async () => {
+    const ipc = new FakeRenderer();
+    const bridge = createDesktopBridge(ipc);
+    const request = {
+      action: 'reject' as const,
+      projectId: createProjectId(),
+      proposalId: createRevisionProposalId(),
+      protocolVersion: 1 as const,
+      requestId: randomUUID(),
+    };
+    const result = {
+      ok: true as const,
+      requestId: request.requestId,
+      value: {
+        action: 'reject' as const,
+        outcome: 'applied' as const,
+        proposalId: request.proposalId,
+        proposalStatus: 'rejected' as const,
+      },
+    };
+    ipc.invoke.mockResolvedValueOnce(result);
+    await expect(bridge.decideProposal(request)).resolves.toEqual(result);
+    expect(ipc.invoke).toHaveBeenLastCalledWith(DESKTOP_CHANNELS.decideProposal, request);
+
+    await expect(
+      bridge.decideProposal({ ...request, content: 'not allowed' } as never),
+    ).resolves.toMatchObject({ error: { code: 'INVALID_REQUEST' }, ok: false });
+  });
+
   it('validates events and unsubscribes exact listener wrappers idempotently', () => {
     const ipc = new FakeRenderer();
     const bridge = createDesktopBridge(ipc);
@@ -528,6 +559,7 @@ describe('preload desktop bridge', () => {
     let mainHandler: ((event: IpcInvokeEventLike, input: unknown) => unknown) | undefined;
     const service: ApplicationService = {
       cancelAgent: vi.fn(),
+      decideProposal: vi.fn(),
       health(request) {
         return Promise.resolve(validResult(request).value);
       },

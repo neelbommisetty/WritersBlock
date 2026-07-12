@@ -46,6 +46,7 @@ const artifactController: ArtifactController = {
 const collaborationController: CollaborationController = {
   cancel: vi.fn(() => Promise.resolve()),
   clear: vi.fn(),
+  decideProposal: vi.fn(() => Promise.resolve()),
   run: vi.fn(() => Promise.resolve()),
 };
 

@@ -79,6 +79,28 @@ export function insertRevisionProposal(database: DatabaseSync, proposal: Revisio
     );
 }
 
+export function updateRevisionProposal(
+  database: DatabaseSync,
+  before: RevisionProposal,
+  after: RevisionProposal,
+): void {
+  const result = database
+    .prepare(
+      `UPDATE revision_proposals
+       SET status = ?, record_json = ?, updated_at = ?
+       WHERE id = ? AND project_id = ? AND status = ?`,
+    )
+    .run(
+      after.status,
+      JSON.stringify(after),
+      after.updatedAt,
+      before.id,
+      before.projectId,
+      before.status,
+    );
+  if (result.changes !== 1) throw new ProjectStoreError('write-conflict');
+}
+
 /** Marks every still-actionable proposal against an older base as durably stale. */
 export function markRevisionProposalsStale(
   database: DatabaseSync,
@@ -98,21 +120,6 @@ export function markRevisionProposalsStale(
     const before = parseProposal(row.record_json);
     const staleAt = Date.parse(at) >= Date.parse(before.updatedAt) ? at : before.updatedAt;
     const after = transitionRevisionProposal(before, 'stale', staleAt);
-    const result = database
-      .prepare(
-        `UPDATE revision_proposals
-         SET status = ?, record_json = ?, updated_at = ?
-         WHERE id = ? AND project_id = ? AND status = ? AND record_json = ?`,
-      )
-      .run(
-        after.status,
-        JSON.stringify(after),
-        after.updatedAt,
-        before.id,
-        before.projectId,
-        before.status,
-        JSON.stringify(before),
-      );
-    if (result.changes !== 1) throw new ProjectStoreError('write-conflict');
+    updateRevisionProposal(database, before, after);
   }
 }

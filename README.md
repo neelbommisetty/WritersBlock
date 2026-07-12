@@ -18,7 +18,10 @@ retry, keeps the last completed result visible across space switches, and
 navigates bounded artifact/range citations back to Work. Ask separates confirmed
 facts, interpretation, and uncertainty; Review returns a short prioritized set
 of findings with concrete next actions; Revise creates one immutable proposal
-for the saved selected range while leaving the manuscript unchanged.
+for the saved selected range while leaving the manuscript unchanged. The writer
+can inspect its whole original/proposed comparison, rationale, uncertainty, and
+citations, then accept or reject it. Acceptance creates a new immutable artifact
+version; rejection leaves manuscript history unchanged.
 
 The main process also owns a project-scoped AI SDK runtime. It uses AI SDK
 Core's provider-neutral tool loop and registry with one direct OpenAI Responses
@@ -26,7 +29,9 @@ adapter (`gpt-5.4-mini`), exposes only the bounded list/read/search project
 tools, and persists a successful conversation, writer instruction, run, and
 assistant message atomically. The provider runtime stays main-only; the named
 `agent:run` and `agent:cancel` application-service capabilities map a strict
-renderer request onto it. Provider SDKs, credentials, tools, usage, and model
+renderer request onto it, while the separate `proposal:decide` capability
+delegates explicit writer decisions to the active project store. Provider SDKs,
+credentials, tools, usage, and model
 identity remain main-only. Adding a future provider is an adapter and
 registry-entry change rather than a rewrite of project tools or run semantics.
 AI SDK structured output plus strict Zod schemas validate the two answer shapes
@@ -38,7 +43,7 @@ The revision-first product contract is approved, and the provider-, storage-,
 and UI-independent Writing Project model lives in
 [`libs/writing-project-domain`](./libs/writing-project-domain/README.md). The
 strict portable manifest, create/open/close lifecycle, read repositories,
-serialized Markdown/version writes, deterministic external-file reconciliation,
+serialized Markdown/version writes, whole-proposal decisions, deterministic external-file reconciliation,
 checked built-in SQLite schema, bounded literal artifact search, atomic
 successful agent history and revision proposals, durable proposal staleness,
 verified local recovery, and bounded lifecycle
@@ -83,6 +88,11 @@ the fixed main-only `agent:run` route. These events contain duration, outcome,
 and a fixed error code only. AI SDK telemetry is disabled, OpenAI response
 storage is disabled, and credentials, instructions, sources, tool payloads,
 usage, provider/model names, and output never enter operational events.
+
+Whole-proposal decisions use `desktop.proposal.decision.succeeded` and `.failed`
+on the fixed `proposal:decide` route. They record only duration, outcome, action,
+and a safe error code, never proposal text, decision reasons, citations, local
+paths, or project identifiers.
 
 The reviewed Electron, build, packaging, IPC, renderer-state, and test choices
 for the desktop scaffold are recorded in the

@@ -92,8 +92,9 @@ The primary project states are:
    review, or request a change.
 4. **Working:** the app is saving, indexing, or running a request; it makes the
    target and cancellation state visible.
-5. **Proposal ready:** a bounded revision and its completed evaluation are
-   available for inspection; the original artifact remains unchanged.
+5. **Proposal ready:** a bounded revision is available for inspection; the
+   original artifact remains unchanged. The initial MVP may expose a current
+   unevaluated proposal, while later evaluated proposals include their result.
 6. **Decision recorded:** the proposal is accepted, rejected, or superseded;
    the app shows the resulting history state.
 7. **Recovery or conflict:** interrupted unsaved work, external edits, or a
@@ -134,7 +135,7 @@ evidence, then produces a **revision proposal**. The proposal displays:
 - The stated goal and protected constraints.
 - A short rationale.
 - Consulted artifacts and grounded citations.
-- The producing run and required evaluation summary.
+- The producing run and any available evaluation summary.
 - Any uncertainty that could materially affect the result.
 
 The original chapter remains unchanged while the proposal is visible.
@@ -196,9 +197,11 @@ Change creates a scoped proposal but has no raw-write authority.
 - createRevisionProposal may create a proposal for exactly one artifact and
   base-validated target range only. It cannot accept, overwrite, move, or delete
   writer content.
-- Every proposal receives a persisted evaluation before it becomes Proposal
-  ready. The evaluation checks the instruction, protected constraints, voice
-  guidance, and relevant continuity evidence. It may trigger at most one
+- The initial MVP may present one current unevaluated proposal for an explicit
+  whole-proposal writer decision without fabricating an Evaluation. The later
+  evaluation milestone persists an evaluation before a proposal becomes
+  `ready`; that evaluation checks the instruction, protected constraints, voice
+  guidance, and relevant continuity evidence and may trigger at most one
   bounded self-revision pass.
 - A protected-constraint failure is shown clearly and disables acceptance. The
   writer may inspect it, reject it, or request regeneration; it is never shown

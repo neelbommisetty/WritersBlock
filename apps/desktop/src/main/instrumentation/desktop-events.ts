@@ -8,6 +8,7 @@ import {
 } from '../../contracts/artifact-workspace.js';
 import { OnboardingErrorCodeSchema } from '../../contracts/project-onboarding.js';
 import type { ProjectAgentRunErrorCode } from '../agent-runtime/project-agent-runtime.js';
+import { ProposalDecisionErrorSchema } from '../../contracts/collaboration.js';
 
 const durationMs = z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const occurredAt = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -73,6 +74,37 @@ const AgentRunCancelledEventSchema = z
     outcome: z.literal('cancelled'),
     process: z.literal('main'),
     route: z.literal('agent:run'),
+    schemaVersion: z.literal(1),
+  })
+  .strict();
+
+const ProposalDecisionSucceededEventSchema = z
+  .object({
+    action: z.enum(['accept', 'reject']),
+    appVersion,
+    durationMs,
+    event: z.literal('desktop.proposal.decision.succeeded'),
+    method: z.literal('INVOKE'),
+    occurredAt,
+    outcome: z.literal('success'),
+    process: z.literal('main'),
+    route: z.literal('proposal:decide'),
+    schemaVersion: z.literal(1),
+  })
+  .strict();
+
+const ProposalDecisionFailedEventSchema = z
+  .object({
+    action: z.enum(['accept', 'reject']),
+    appVersion,
+    durationMs,
+    errorCode: ProposalDecisionErrorSchema.shape.code,
+    event: z.literal('desktop.proposal.decision.failed'),
+    method: z.literal('INVOKE'),
+    occurredAt,
+    outcome: z.literal('failure'),
+    process: z.literal('main'),
+    route: z.literal('proposal:decide'),
     schemaVersion: z.literal(1),
   })
   .strict();
@@ -415,6 +447,8 @@ export const DesktopOperationalEventSchema = z.union([
   AgentRunSucceededEventSchema,
   AgentRunFailedEventSchema,
   AgentRunCancelledEventSchema,
+  ProposalDecisionSucceededEventSchema,
+  ProposalDecisionFailedEventSchema,
   StartupSucceededEventSchema,
   StartupFailedEventSchema,
   HealthSucceededEventSchema,

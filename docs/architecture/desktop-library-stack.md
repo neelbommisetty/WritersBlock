@@ -212,8 +212,8 @@ and each event has a strict payload schema. Unknown keys, unbounded strings, and
 unconstrained identifiers are rejected. Durable domain schemas that allow
 forward-compatible unknown fields are not reused as privileged IPC boundaries.
 
-The MVP Collaboration surface adds only `agent:run` and `agent:cancel` named
-invoke channels. Sender authorization happens before strict request parsing;
+The MVP Collaboration surface adds only `agent:run`, `agent:cancel`, and
+`proposal:decide` named invoke channels. Sender authorization happens before strict request parsing;
 main owns one active `AbortController`, maps the renderer's optional pinned
 artifact range onto the fixed read-only workflow, and validates the completed
 response before preload validates it again. The result DTO includes answer text
@@ -242,8 +242,14 @@ Successful result DTOs are discriminated as `response` or `proposal`. Proposal
 results expose only bounded original/replacement/rationale text, artifact
 title/version/range, proposal identity/status, citations, and common run
 correlation fields. Fingerprints, hashes, provider/model data, usage, store
-paths, and decision authority remain main-only. Accept/reject is a separate
-ticket and Revise never changes canonical Markdown.
+paths, and decision authority remain main-only. The strict `proposal:decide`
+request carries only correlation, project, proposal, action, and an optional
+bounded rejection reason. Main resolves the active proposal and delegates to
+the store; the renderer cannot send replacement content, hashes, base versions,
+result IDs, or generic decision authority. Same-action retries are idempotent,
+stale and opposite decisions return bounded errors, acceptance reloads the
+canonical artifact, and rejection leaves it unchanged. Revise itself never
+changes canonical Markdown.
 
 The preload validates renderer arguments for fast feedback. The main process
 then validates the request again after validating the sender, because the main

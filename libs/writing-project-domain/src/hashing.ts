@@ -26,7 +26,8 @@ export function computeProposalFingerprint(
     | 'provenance'
     | 'revisionAttempt'
     | 'previousProposalId'
-  >,
+  > &
+    Partial<Pick<RevisionProposal, 'knownUncertainty'>>,
 ): ContentHash {
   const acceptanceRelevantProposal = {
     projectId: proposal.projectId,
@@ -47,6 +48,9 @@ export function computeProposalFingerprint(
     })),
     instruction: proposal.instruction,
     rationale: proposal.rationale,
+    ...(proposal.knownUncertainty === undefined || proposal.knownUncertainty === null
+      ? {}
+      : { knownUncertainty: proposal.knownUncertainty }),
     protectedConstraints: proposal.protectedConstraints,
     citations: proposal.citations,
     provenance: proposal.provenance,

@@ -205,7 +205,7 @@ export function applyRevisionProposal(
 }
 
 export type ProposalAcceptabilityReason =
-  | 'proposal-not-ready'
+  | 'proposal-not-decidable'
   | 'proposal-base-not-current'
   | 'evaluation-missing'
   | 'evaluation-mismatch'
@@ -232,29 +232,34 @@ export function checkProposalAcceptability(
 ): ProposalAcceptability {
   const base = checkProposalBase(proposal, artifact, versions);
   const reasons: ProposalAcceptabilityReason[] = [];
-  if (proposal.status !== 'ready') reasons.push('proposal-not-ready');
+  const unevaluatedMvpProposal =
+    proposal.status === 'proposed' && proposal.evaluationId === null && evaluation === undefined;
+  const evaluatedProposal = proposal.status === 'ready';
+  if (!unevaluatedMvpProposal && !evaluatedProposal) reasons.push('proposal-not-decidable');
   if (base.kind !== 'current') reasons.push('proposal-base-not-current');
   if (computeProposalFingerprint(proposal) !== proposal.fingerprint) {
     reasons.push('proposal-fingerprint-invalid');
   }
 
-  if (evaluation === undefined || proposal.evaluationId === null) {
-    reasons.push('evaluation-missing');
-  } else {
-    if (
-      evaluation.id !== proposal.evaluationId ||
-      evaluation.proposalId !== proposal.id ||
-      evaluation.projectId !== proposal.projectId ||
-      evaluation.proposalFingerprint !== proposal.fingerprint
-    ) {
-      reasons.push('evaluation-mismatch');
-    }
-    if (evaluation.runId !== evaluation.provenance.runId) {
-      reasons.push('evaluation-provenance-mismatch');
-    }
-    if (evaluation.status !== 'passed') reasons.push('evaluation-not-passed');
-    if (evaluation.protectedConstraintStatus !== 'passed') {
-      reasons.push('protected-constraint-failed');
+  if (evaluatedProposal) {
+    if (evaluation === undefined || proposal.evaluationId === null) {
+      reasons.push('evaluation-missing');
+    } else {
+      if (
+        evaluation.id !== proposal.evaluationId ||
+        evaluation.proposalId !== proposal.id ||
+        evaluation.projectId !== proposal.projectId ||
+        evaluation.proposalFingerprint !== proposal.fingerprint
+      ) {
+        reasons.push('evaluation-mismatch');
+      }
+      if (evaluation.runId !== evaluation.provenance.runId) {
+        reasons.push('evaluation-provenance-mismatch');
+      }
+      if (evaluation.status !== 'passed') reasons.push('evaluation-not-passed');
+      if (evaluation.protectedConstraintStatus !== 'passed') {
+        reasons.push('protected-constraint-failed');
+      }
     }
   }
 

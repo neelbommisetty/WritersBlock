@@ -7,11 +7,14 @@ import {
   ArtifactSchema,
   ArtifactIdSchema,
   ArtifactVersionSchema,
+  ArtifactVersionIdSchema,
   ConversationSchema,
   hashContent,
   MessageSchema,
   ProjectSchema,
   RevisionProposalSchema,
+  RevisionProposalIdSchema,
+  DecisionIdSchema,
   projectRelativeMarkdownPathKey,
   TimestampSchema,
   validateWritingProjectGraph,
@@ -40,6 +43,8 @@ import type {
   ProjectRepository,
   ProjectBackupSummary,
   RecordAgentExchangeCommand,
+  AcceptRevisionProposalCommand,
+  RejectRevisionProposalCommand,
   ProjectStoreStartupStatus,
   ProjectReconciliationChange,
   ProjectReconciliationResult,
@@ -62,6 +67,11 @@ import {
   recordAgentExchange,
 } from './internal/agent-history.js';
 import { loadRevisionProposals } from './internal/revision-proposals.js';
+import { loadDecisions } from './internal/decisions.js';
+import {
+  commitProposalRejection,
+  prepareProposalAcceptance,
+} from './internal/proposal-decisions.js';
 import { recoverArtifactWrite } from './internal/recovery.js';
 import { applyProjectFileReconciliation } from './internal/reconciliation-apply.js';
 import { planProjectFileReconciliation } from './internal/reconciliation.js';
@@ -342,7 +352,7 @@ class SqliteProjectStore implements WritingProjectStore {
         agentRuns: loadAgentRuns(this.db),
         toolActivities: [],
         revisionProposals: loadRevisionProposals(this.db),
-        decisions: [],
+        decisions: loadDecisions(this.db),
         projectMemories: [],
         evaluations: [],
       };
@@ -423,6 +433,39 @@ class SqliteProjectStore implements WritingProjectStore {
     });
   }
 
+  async acceptRevisionProposal(command: AcceptRevisionProposalCommand): Promise<void> {
+    this.assertWritable();
+    const parsed = this.parseAcceptRevisionProposal(command);
+    await this.enqueueOperation(() => {
+      const graph = this.readGraph();
+      const prepared = prepareProposalAcceptance(graph, parsed);
+      executeArtifactWrite({
+        operation: 'commit-version',
+        artifact: prepared.artifact,
+        version: prepared.version,
+        graph,
+        database: this.db,
+        fileSystem: this.fileSystem,
+        projectRoot: this.paths.root,
+        stagingDirectory: this.paths.staging,
+        completedPhase: this.completedWritePhase,
+        proposalDecision: {
+          beforeProposal: prepared.beforeProposal,
+          proposal: prepared.proposal,
+          decision: prepared.decision,
+        },
+      });
+    });
+  }
+
+  async rejectRevisionProposal(command: RejectRevisionProposalCommand): Promise<void> {
+    this.assertWritable();
+    const parsed = this.parseRejectRevisionProposal(command);
+    await this.enqueueOperation(() => {
+      commitProposalRejection(this.db, this.readGraph(), parsed);
+    });
+  }
+
   async createBackup(): Promise<ProjectBackupSummary> {
     this.assertWritable();
     return await this.enqueueOperation(() =>
@@ -493,6 +536,36 @@ class SqliteProjectStore implements WritingProjectStore {
             ...parsed,
             revisionProposal: RevisionProposalSchema.parse(command.revisionProposal),
           };
+    } catch {
+      throw new ProjectStoreError('write-conflict');
+    }
+  }
+
+  private parseAcceptRevisionProposal(
+    command: AcceptRevisionProposalCommand,
+  ): AcceptRevisionProposalCommand {
+    try {
+      return {
+        proposalId: RevisionProposalIdSchema.parse(command.proposalId),
+        decisionId: DecisionIdSchema.parse(command.decisionId),
+        resultVersionId: ArtifactVersionIdSchema.parse(command.resultVersionId),
+        decidedAt: TimestampSchema.parse(command.decidedAt),
+      };
+    } catch {
+      throw new ProjectStoreError('write-conflict');
+    }
+  }
+
+  private parseRejectRevisionProposal(
+    command: RejectRevisionProposalCommand,
+  ): RejectRevisionProposalCommand {
+    try {
+      return {
+        proposalId: RevisionProposalIdSchema.parse(command.proposalId),
+        decisionId: DecisionIdSchema.parse(command.decisionId),
+        reason: z.string().trim().min(1).max(4_000).nullable().parse(command.reason),
+        decidedAt: TimestampSchema.parse(command.decidedAt),
+      };
     } catch {
       throw new ProjectStoreError('write-conflict');
     }

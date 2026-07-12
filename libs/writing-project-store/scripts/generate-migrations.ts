@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { INITIAL_SCHEMA_SQL } from '../src/schema/initial-schema.ts';
 import { AGENT_HISTORY_MIGRATION_SQL } from '../src/schema/agent-history-migration.ts';
 import { REVISION_PROPOSALS_MIGRATION_SQL } from '../src/schema/revision-proposals-migration.ts';
+import { PROPOSAL_DECISIONS_MIGRATION_SQL } from '../src/schema/proposal-decisions-migration.ts';
 import { STORE_REVISION_MIGRATION_SQL } from '../src/schema/store-revision-migration.ts';
 import { VERIFIED_BACKUP_INVENTORY_MIGRATION_SQL } from '../src/schema/verified-backup-inventory-migration.ts';
 
@@ -61,6 +62,15 @@ function loadMigrations(): SourceMigration[] {
         .update(REVISION_PROPOSALS_MIGRATION_SQL)
         .digest('hex')}`,
       sql: REVISION_PROPOSALS_MIGRATION_SQL,
+    },
+    {
+      sequence: 6,
+      id: '0006-proposal-decisions',
+      storeSchemaVersion: 6,
+      checksum: `sha256:${createHash('sha256')
+        .update(PROPOSAL_DECISIONS_MIGRATION_SQL)
+        .digest('hex')}`,
+      sql: PROPOSAL_DECISIONS_MIGRATION_SQL,
     },
   ];
 

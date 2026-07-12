@@ -162,6 +162,7 @@ describe('collaboration pane', () => {
             range: { end: 18, start: 4, unit: 'utf16-code-unit' },
             rationale: 'The shorter phrase lands faster.',
             replacementMarkdown: 'harbor alarm',
+            uncertainty: null,
             status: 'proposed',
           },
           runId: createAgentRunId(),
@@ -182,6 +183,93 @@ describe('collaboration pane', () => {
     expect(markup).toContain('Stale proposal');
     expect(markup).toContain('cannot be accepted');
     expect(markup).not.toContain('Accept proposal');
+    expect(markup).toContain('Uncertainty');
+    expect(markup).toContain('None recorded.');
+    expect(markup).not.toContain('Accept all');
+    expect(markup).not.toContain('Reject all');
+  });
+
+  it('offers one semantic whole-proposal decision for the current saved base', () => {
+    const markup = render({
+      decision: { status: 'idle' },
+      instruction: 'Make the warning more immediate.',
+      lastCompleted: {
+        instruction: 'Make the warning more immediate.',
+        mode: 'revise',
+        value: {
+          assistantMessageId: createMessageId(),
+          citations: [],
+          conversationId: createConversationId(),
+          kind: 'proposal',
+          proposal: {
+            artifactId,
+            artifactTitle: 'Opening',
+            baseVersionId: versionId,
+            originalText: 'harbor warning',
+            proposalId: createRevisionProposalId(),
+            range: { end: 18, start: 4, unit: 'utf16-code-unit' },
+            rationale: 'The shorter phrase lands faster.',
+            replacementMarkdown: 'harbor alarm',
+            uncertainty: 'The compressed warning may make the narrator sound less restrained.',
+            status: 'proposed',
+          },
+          runId: createAgentRunId(),
+          status: 'completed',
+          text: 'One revision proposal.',
+        },
+      },
+      mode: 'revise',
+      run: { status: 'completed' },
+    });
+
+    expect(markup).toContain(
+      '<fieldset aria-busy="false" class="collaboration-proposal__decision">',
+    );
+    expect(markup).toContain('<legend>Proposal decision</legend>');
+    expect(markup).toContain('>Reject all</button>');
+    expect(markup).toContain('>Accept all</button>');
+    expect(markup).toContain('The compressed warning may make the narrator sound less restrained.');
+    expect(markup).not.toContain('Accept hunk');
+  });
+
+  it('keeps a completed acceptance distinct from a stale proposal after the artifact reloads', () => {
+    const markup = render({
+      decision: { action: 'accept', outcome: 'applied', status: 'decided' },
+      instruction: 'Make the warning more immediate.',
+      lastCompleted: {
+        instruction: 'Make the warning more immediate.',
+        mode: 'revise',
+        value: {
+          assistantMessageId: createMessageId(),
+          citations: [],
+          conversationId: createConversationId(),
+          kind: 'proposal',
+          proposal: {
+            artifactId,
+            artifactTitle: 'Opening',
+            baseVersionId: createArtifactVersionId(),
+            originalText: 'harbor warning',
+            proposalId: createRevisionProposalId(),
+            range: { end: 18, start: 4, unit: 'utf16-code-unit' },
+            rationale: 'The shorter phrase lands faster.',
+            replacementMarkdown: 'harbor alarm',
+            uncertainty: null,
+            status: 'proposed',
+          },
+          runId: createAgentRunId(),
+          status: 'completed',
+          text: 'One revision proposal.',
+        },
+      },
+      mode: 'revise',
+      run: { status: 'completed' },
+    });
+
+    expect(markup).toContain('Accepted proposal');
+    expect(markup).toContain('current immutable artifact version');
+    expect(markup).not.toContain('Stale proposal');
+    expect(markup).not.toContain('Accept all');
+    expect(markup).not.toContain('Reject all');
   });
 
   it('disables Revise when no passage is selected', () => {

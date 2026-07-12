@@ -61,6 +61,7 @@ export function WorkspaceView({
             artifact={artifact}
             onCancel={() => void collaborationController.cancel()}
             onCitationNavigate={navigateToCitation}
+            onDecideProposal={(action) => void collaborationController.decideProposal(action)}
             onInstructionChange={(instruction) =>
               collaborationDispatch({ instruction, type: 'collaboration-instruction-changed' })
             }

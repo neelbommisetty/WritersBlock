@@ -10,15 +10,18 @@ import {
 export interface CollaborationController {
   cancel(): Promise<void>;
   clear(): void;
+  decideProposal(action: 'accept' | 'reject'): Promise<void>;
   run(): Promise<void>;
 }
 
 export interface CollaborationControllerDependencies {
-  readonly api: Pick<DesktopApi, 'cancelAgent' | 'runAgent'>;
+  readonly api: Pick<DesktopApi, 'cancelAgent' | 'runAgent'> &
+    Partial<Pick<DesktopApi, 'decideProposal'>>;
   readonly createRequestId?: () => string;
   readonly dispatch: (action: CollaborationAction) => void;
   readonly getArtifactState: () => ArtifactWorkspaceState;
   readonly getState: () => CollaborationState;
+  readonly reloadAcceptedArtifact?: () => Promise<void>;
 }
 
 interface ActiveRun {
@@ -45,9 +48,102 @@ export function createCollaborationController({
   dispatch,
   getArtifactState,
   getState,
+  reloadAcceptedArtifact = () => Promise.resolve(),
 }: CollaborationControllerDependencies): CollaborationController {
   let latestRequestToken = 0;
   let activeRun: ActiveRun | undefined;
+  let activeDecisionToken: number | undefined;
+
+  const decideProposal = async (action: 'accept' | 'reject'): Promise<void> => {
+    const state = getState();
+    const artifact = getArtifactState();
+    const completed = state.lastCompleted;
+    if (
+      activeDecisionToken !== undefined ||
+      completed?.value.kind !== 'proposal' ||
+      !isSavedActiveArtifact(artifact) ||
+      artifact.artifact.artifactId !== completed.value.proposal.artifactId ||
+      artifact.artifact.versionId !== completed.value.proposal.baseVersionId ||
+      completed.value.proposal.status === 'stale' ||
+      state.decision?.status === 'deciding' ||
+      state.decision?.status === 'decided'
+    ) {
+      return;
+    }
+    latestRequestToken += 1;
+    const requestToken = latestRequestToken;
+    activeDecisionToken = requestToken;
+    dispatch({ action, requestToken, type: 'proposal-decision-started' });
+    const requestId = createRequestId();
+    try {
+      if (api.decideProposal === undefined) throw new Error('Unavailable');
+      const result = await api.decideProposal({
+        action,
+        projectId: artifact.artifact.projectId,
+        proposalId: completed.value.proposal.proposalId,
+        protocolVersion: DESKTOP_PROTOCOL_VERSION,
+        requestId,
+        ...(action === 'reject' ? {} : {}),
+      });
+      if (activeDecisionToken !== requestToken) return;
+      if (result.ok) {
+        if (
+          result.requestId !== requestId ||
+          result.value.action !== action ||
+          result.value.proposalId !== completed.value.proposal.proposalId
+        ) {
+          dispatch({
+            action,
+            reason: 'INVALID_RESPONSE',
+            requestToken,
+            retryable: true,
+            type: 'proposal-decision-failed',
+          });
+          return;
+        }
+        if (action === 'accept') {
+          try {
+            await reloadAcceptedArtifact();
+          } catch {
+            if (activeDecisionToken !== requestToken) return;
+            dispatch({
+              action,
+              reason: 'REFRESH_FAILED',
+              requestToken,
+              retryable: true,
+              type: 'proposal-decision-failed',
+            });
+            return;
+          }
+        }
+        dispatch({
+          action,
+          outcome: result.value.outcome,
+          requestToken,
+          type: 'proposal-decision-succeeded',
+        });
+        return;
+      }
+      dispatch({
+        action,
+        reason: result.error.code,
+        requestToken,
+        retryable: result.error.recoveryAction === 'retry',
+        type: 'proposal-decision-failed',
+      });
+    } catch {
+      if (activeDecisionToken !== requestToken) return;
+      dispatch({
+        action,
+        reason: 'UNEXPECTED_FAILURE',
+        requestToken,
+        retryable: true,
+        type: 'proposal-decision-failed',
+      });
+    } finally {
+      if (activeDecisionToken === requestToken) activeDecisionToken = undefined;
+    }
+  };
 
   const run = async (): Promise<void> => {
     const state = getState();
@@ -188,6 +284,7 @@ export function createCollaborationController({
     const target = activeRun;
     latestRequestToken += 1;
     activeRun = undefined;
+    activeDecisionToken = undefined;
     dispatch({ type: 'collaboration-cleared' });
     if (target !== undefined) {
       void api
@@ -201,5 +298,5 @@ export function createCollaborationController({
     }
   };
 
-  return Object.freeze({ cancel, clear, run });
+  return Object.freeze({ cancel, clear, decideProposal, run });
 }

@@ -132,7 +132,8 @@ hunk must:
 - be ordered and non-overlapping with the other hunks.
 
 The proposal fingerprint must cover all acceptance-relevant immutable content,
-including the base, ranges, text, instruction, constraints, and provenance. An
+including the base, ranges, text, instruction, known uncertainty, constraints,
+and provenance. An
 evaluation records the exact fingerprint it evaluated. Acceptance code must
 still compare `proposal.baseVersionId` with the artifact's current version
 inside the same transaction that writes the Markdown, version, decision, and
@@ -140,12 +141,16 @@ index update. A stored `stale` status or an earlier check is not sufficient.
 
 Use `computeProposalFingerprint` when creating a proposal,
 `completeRevisionProposalEvaluation` to enter `ready` or `blocked`, and
-`acceptRevisionProposal` for the accepted transition. The generic proposal
-transition API intentionally cannot produce `ready`, `blocked`, or `accepted`.
+`acceptRevisionProposal` for the accepted transition, and
+`rejectRevisionProposal` for an explicit whole-proposal rejection. The generic
+proposal transition API intentionally cannot produce `ready`, `blocked`,
+`accepted`, or `rejected`.
 The evaluation-backed transition verifies the exact fingerprint and result;
-the guarded acceptance API then requires a current base, matching passing
-evaluation, valid fingerprint and hunks, and the proposal's pending writer
-decision.
+the guarded acceptance API then requires a current base, valid fingerprint and
+hunks, and the proposal's pending writer decision. The first MVP also permits a
+current `proposed` record whose `evaluationId` is null to be accepted without
+inventing evaluation history. A future `ready` proposal still requires its exact
+passing evaluation.
 
 `applyRevisionProposal` is the canonical deterministic content operation. It
 validates ordered, non-overlapping hunks against the immutable base and applies
@@ -169,8 +174,10 @@ functions additionally enforce the allowed edges:
   `running -> cancel-requested | succeeded | failed | cancelled`; terminal
   states do not transition.
 - Proposal: guarded `completeRevisionProposalEvaluation` moves `proposed` to
-  `ready | blocked`; generic transitions cover `rejected | stale | superseded`;
-  only guarded `acceptRevisionProposal` may move `ready` to `accepted`.
+  `ready | blocked`; generic transitions cover `stale | superseded`; guarded
+  accept/reject functions require matching pending writer decisions. Acceptance
+  permits the current unevaluated MVP `proposed` state or a future evaluated
+  `ready` state.
   Accepted, rejected, stale, and superseded are terminal.
 - Decision: `pending -> committed | aborted`; terminal states do not
   transition. A committed acceptance requires the resulting artifact version.

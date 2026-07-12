@@ -128,8 +128,9 @@ export function WorkspaceStateProvider({
         dispatch: collaborationDispatch,
         getArtifactState: () => artifactRef.current,
         getState: () => collaborationRef.current,
+        reloadAcceptedArtifact: () => artifactController.reload(),
       }),
-    [api],
+    [api, artifactController],
   );
   const projectNavigatorController = useMemo(
     () => createProjectNavigatorController({ api, dispatch: projectNavigatorDispatch }),

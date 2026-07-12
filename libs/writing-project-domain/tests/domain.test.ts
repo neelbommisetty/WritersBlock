@@ -46,6 +46,7 @@ import {
   createRevisionProposalId,
   createToolActivityId,
   parseWritingProjectRecord,
+  rejectRevisionProposal,
   transitionAgentRun,
   transitionDecision,
   transitionEvaluation,
@@ -739,15 +740,54 @@ describe('proposal safety', () => {
     }
   });
 
+  it('accepts a current unevaluated MVP proposal without inventing an evaluation', () => {
+    const fixture = createFixture();
+    const proposed = RevisionProposalSchema.parse({
+      ...fixture.proposal,
+      status: 'proposed',
+      evaluationId: null,
+    });
+    const accepted = acceptRevisionProposal(
+      proposed,
+      fixture.artifact,
+      [fixture.version],
+      undefined,
+      fixture.decision,
+      LATER,
+    );
+
+    expect(accepted).toMatchObject({ status: 'accepted', evaluationId: null });
+    expect(
+      checkProposalAcceptability(
+        RevisionProposalSchema.parse({ ...proposed, status: 'stale' }),
+        fixture.artifact,
+        [fixture.version],
+        undefined,
+      ),
+    ).toMatchObject({ acceptable: false, reasons: ['proposal-not-decidable'] });
+  });
+
+  it('covers known uncertainty in the canonical proposal fingerprint', () => {
+    const fixture = createFixture();
+    const withUncertainty = RevisionProposalSchema.parse({
+      ...fixture.proposal,
+      knownUncertainty: 'The surrounding scene was not consulted.',
+    });
+    expect(computeProposalFingerprint(withUncertainty)).not.toBe(fixture.proposal.fingerprint);
+  });
+
   it('rejects without changing the artifact or creating a version', () => {
     const fixture = createFixture();
     const artifactBefore = structuredClone(fixture.artifact);
     const versions = [fixture.version];
     const versionsBefore = structuredClone(versions);
 
-    const rejected = transitionRevisionProposal(fixture.proposal, 'rejected', LATER, {
-      decisionId: createDecisionId(),
+    const rejectionDecision = DecisionSchema.parse({
+      ...fixture.decision,
+      id: createDecisionId(),
+      decisionType: 'reject-proposal',
     });
+    const rejected = rejectRevisionProposal(fixture.proposal, rejectionDecision, LATER);
 
     expect(rejected.status).toBe('rejected');
     expect(fixture.artifact).toEqual(artifactBefore);
@@ -858,9 +898,7 @@ describe('aggregate invariants', () => {
       decisionType: 'reject-proposal',
     });
     const committedRejection = transitionDecision(rejectionDecision, 'committed', LATER);
-    const rejectedProposal = transitionRevisionProposal(fixture.proposal, 'rejected', LATER, {
-      decisionId: rejectionDecision.id,
-    });
+    const rejectedProposal = rejectRevisionProposal(fixture.proposal, rejectionDecision, LATER);
     const maliciousVersionId = createArtifactVersionId();
     const maliciousVersion = ArtifactVersionSchema.parse({
       schemaVersion: CURRENT_SCHEMA_VERSION,

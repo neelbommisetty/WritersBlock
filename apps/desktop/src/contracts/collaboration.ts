@@ -16,6 +16,7 @@ export const MAX_COLLABORATION_INSTRUCTION_CHARACTERS = 12_000;
 export const MAX_COLLABORATION_RESULT_CHARACTERS = 100_000;
 export const MAX_COLLABORATION_CITATIONS = 100;
 export const MAX_COLLABORATION_REPLACEMENT_CHARACTERS = 20_000;
+export const MAX_PROPOSAL_REJECTION_REASON_CHARACTERS = 4_000;
 
 export const CollaborationModeSchema = z.enum(['ask', 'review', 'revise']);
 
@@ -72,6 +73,23 @@ export const CancelAgentRequestSchema = RequestBaseSchema.extend({
   targetRequestId: RequestIdSchema,
 }).strict();
 
+const ProposalDecisionRequestFields = {
+  projectId: ProjectIdSchema,
+  proposalId: RevisionProposalIdSchema,
+} as const;
+
+export const DecideProposalRequestSchema = z.discriminatedUnion('action', [
+  RequestBaseSchema.extend({
+    ...ProposalDecisionRequestFields,
+    action: z.literal('accept'),
+  }).strict(),
+  RequestBaseSchema.extend({
+    ...ProposalDecisionRequestFields,
+    action: z.literal('reject'),
+    reason: z.string().trim().min(1).max(MAX_PROPOSAL_REJECTION_REASON_CHARACTERS).optional(),
+  }).strict(),
+]);
+
 export const CollaborationCitationSchema = z
   .object({
     artifactId: ArtifactIdSchema,
@@ -108,6 +126,7 @@ export const CollaborationRevisionProposalSchema = z
     rationale: z.string().trim().min(1).max(4_000),
     replacementMarkdown: z.string().max(MAX_COLLABORATION_REPLACEMENT_CHARACTERS),
     status: z.enum(['proposed', 'stale']),
+    uncertainty: z.string().trim().min(1).max(1_000).nullable(),
   })
   .strict();
 
@@ -178,11 +197,66 @@ export const CancelAgentResultSchema = z.discriminatedUnion('ok', [
   z.object({ error: AgentRunErrorSchema, ok: z.literal(false) }).strict(),
 ]);
 
+export const ProposalDecisionErrorSchema = z
+  .object({
+    code: z.enum([
+      'INTERNAL_ERROR',
+      'INVALID_REQUEST',
+      'INVALID_RESPONSE',
+      'NO_ACTIVE_PROJECT',
+      'PROJECT_NEEDS_REVIEW',
+      'PROPOSAL_ALREADY_DECIDED',
+      'PROPOSAL_NOT_ACCEPTABLE',
+      'PROPOSAL_NOT_FOUND',
+      'RECOVERY_REQUIRED',
+      'STALE_PROJECT',
+      'STALE_PROPOSAL',
+      'UNAUTHORIZED_SENDER',
+    ]),
+    recoveryAction: z.enum(['none', 'regenerate-proposal', 'reopen-project', 'retry']),
+    requestId: RequestIdSchema.optional(),
+  })
+  .strict();
+
+const ProposalDecisionValueBase = {
+  outcome: z.enum(['already-applied', 'applied']),
+  proposalId: RevisionProposalIdSchema,
+} as const;
+
+const ProposalDecisionValueSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      ...ProposalDecisionValueBase,
+      action: z.literal('accept'),
+      artifactId: ArtifactIdSchema,
+      proposalStatus: z.literal('accepted'),
+      versionId: ArtifactVersionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      ...ProposalDecisionValueBase,
+      action: z.literal('reject'),
+      proposalStatus: z.literal('rejected'),
+    })
+    .strict(),
+]);
+
+export const DecideProposalResultSchema = z.discriminatedUnion('ok', [
+  z
+    .object({ ok: z.literal(true), requestId: RequestIdSchema, value: ProposalDecisionValueSchema })
+    .strict(),
+  z.object({ error: ProposalDecisionErrorSchema, ok: z.literal(false) }).strict(),
+]);
+
 export type AgentRunError = z.infer<typeof AgentRunErrorSchema>;
 export type CancelAgentRequest = z.infer<typeof CancelAgentRequestSchema>;
 export type CancelAgentResult = z.infer<typeof CancelAgentResultSchema>;
 export type CollaborationCitation = z.infer<typeof CollaborationCitationSchema>;
 export type CollaborationMode = z.infer<typeof CollaborationModeSchema>;
 export type CollaborationRevisionProposal = z.infer<typeof CollaborationRevisionProposalSchema>;
+export type DecideProposalRequest = z.infer<typeof DecideProposalRequestSchema>;
+export type DecideProposalResult = z.infer<typeof DecideProposalResultSchema>;
+export type ProposalDecisionError = z.infer<typeof ProposalDecisionErrorSchema>;
 export type RunAgentRequest = z.infer<typeof RunAgentRequestSchema>;
 export type RunAgentResult = z.infer<typeof RunAgentResultSchema>;

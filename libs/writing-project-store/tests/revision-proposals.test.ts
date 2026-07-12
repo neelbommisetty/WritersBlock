@@ -17,11 +17,13 @@ import {
   createArtifactId,
   createArtifactVersionId,
   createConversationId,
+  createDecisionId,
   createMessageId,
   createProjectId,
   createRevisionHunkId,
   createRevisionProposalId,
   hashContent,
+  validateWritingProjectGraph,
   type Artifact,
   type ArtifactVersion,
   type Project,
@@ -212,6 +214,163 @@ afterEach(() => {
 });
 
 describe('revision proposal persistence', () => {
+  it('accepts one current unevaluated proposal and persists its complete decision graph', async () => {
+    const directory = temporaryDirectory();
+    const value = project();
+    const { artifact, version } = artifactRecords(value);
+    const store = createWritingProjectStore({ projectDirectory: directory, project: value });
+    await store.createArtifact({ artifact, initialVersion: version });
+    const exchange = proposalExchange(value, artifact, version);
+    await store.recordAgentExchange(exchange);
+    const resultVersionId = createArtifactVersionId();
+
+    await store.acceptRevisionProposal({
+      proposalId: exchange.revisionProposal.id,
+      decisionId: createDecisionId(),
+      resultVersionId,
+      decidedAt: REVISED_AT,
+    });
+
+    const graph = store.readGraph();
+    expect(graph.revisionProposals).toEqual([
+      expect.objectContaining({
+        id: exchange.revisionProposal.id,
+        status: 'accepted',
+        evaluationId: null,
+      }),
+    ]);
+    expect(graph.decisions).toEqual([
+      expect.objectContaining({
+        decisionType: 'accept-proposal',
+        status: 'committed',
+        resultVersionId,
+      }),
+    ]);
+    expect(graph.artifactVersions).toHaveLength(2);
+    expect(graph.artifacts[0]?.currentVersionId).toBe(resultVersionId);
+    expect(graph.artifactVersions[1]?.content).toBe('Uneasy harbor.');
+    expect(readFileSync(join(directory, artifact.relativePath), 'utf8')).toBe('Uneasy harbor.');
+    expect(store.artifactSearch.search({ query: 'Uneasy' })).toEqual([
+      { artifactId: artifact.id, versionId: resultVersionId },
+    ]);
+    expect(validateWritingProjectGraph(graph)).toEqual({ valid: true, issues: [] });
+    await expect(
+      store.acceptRevisionProposal({
+        proposalId: exchange.revisionProposal.id,
+        decisionId: createDecisionId(),
+        resultVersionId: createArtifactVersionId(),
+        decidedAt: REVISED_AT,
+      }),
+    ).rejects.toMatchObject({ code: 'write-conflict' });
+    expect(store.readGraph().artifactVersions).toHaveLength(2);
+    expect(store.readGraph().decisions).toHaveLength(1);
+    store.close();
+
+    const reopened = openWritingProjectStore({ projectDirectory: directory });
+    expect(reopened.readGraph()).toMatchObject({
+      revisionProposals: [{ status: 'accepted' }],
+      decisions: [{ status: 'committed', resultVersionId }],
+      artifacts: [{ currentVersionId: resultVersionId }],
+    });
+    reopened.close();
+  });
+
+  it('rejects once without changing Markdown or artifact versions', async () => {
+    const directory = temporaryDirectory();
+    const value = project();
+    const { artifact, version } = artifactRecords(value);
+    const store = createWritingProjectStore({ projectDirectory: directory, project: value });
+    await store.createArtifact({ artifact, initialVersion: version });
+    const exchange = proposalExchange(value, artifact, version);
+    await store.recordAgentExchange(exchange);
+
+    await store.rejectRevisionProposal({
+      proposalId: exchange.revisionProposal.id,
+      decisionId: createDecisionId(),
+      reason: 'The new tone is too strong.',
+      decidedAt: REVISED_AT,
+    });
+
+    expect(store.readGraph()).toMatchObject({
+      artifacts: [{ currentVersionId: version.id }],
+      artifactVersions: [{ id: version.id }],
+      revisionProposals: [{ status: 'rejected' }],
+      decisions: [
+        {
+          decisionType: 'reject-proposal',
+          status: 'committed',
+          reason: 'The new tone is too strong.',
+          resultVersionId: null,
+        },
+      ],
+    });
+    expect(readFileSync(join(directory, artifact.relativePath), 'utf8')).toBe(version.content);
+    await expect(
+      store.rejectRevisionProposal({
+        proposalId: exchange.revisionProposal.id,
+        decisionId: createDecisionId(),
+        reason: null,
+        decidedAt: REVISED_AT,
+      }),
+    ).rejects.toMatchObject({ code: 'write-conflict' });
+    store.close();
+
+    const reopened = openWritingProjectStore({ projectDirectory: directory });
+    expect(reopened.readGraph().decisions).toHaveLength(1);
+    expect(reopened.readGraph().artifactVersions).toHaveLength(1);
+    reopened.close();
+  });
+
+  it('recovers one complete acceptance after Markdown promotion crashes', async () => {
+    const directory = temporaryDirectory();
+    const value = project();
+    const { artifact, version } = artifactRecords(value);
+    let crash = false;
+    const runtime = createProjectStoreRuntime({
+      ...nodeProjectStoreDependencies,
+      completedWritePhase(phase) {
+        if (crash && phase === 'markdown-promoted') {
+          crash = false;
+          throw new Error('injected acceptance crash');
+        }
+      },
+    });
+    const store = runtime.create({ projectDirectory: directory, project: value });
+    await store.createArtifact({ artifact, initialVersion: version });
+    const exchange = proposalExchange(value, artifact, version);
+    await store.recordAgentExchange(exchange);
+    const resultVersionId = createArtifactVersionId();
+    const decisionId = createDecisionId();
+    crash = true;
+
+    await expect(
+      store.acceptRevisionProposal({
+        proposalId: exchange.revisionProposal.id,
+        decisionId,
+        resultVersionId,
+        decidedAt: REVISED_AT,
+      }),
+    ).rejects.toMatchObject({ code: 'store-recovery-required' });
+    store.close();
+
+    const recovered = openWritingProjectStore({ projectDirectory: directory });
+    const graph = recovered.readGraph();
+    expect(
+      graph.artifactVersions.filter((candidate) => candidate.id === resultVersionId),
+    ).toHaveLength(1);
+    expect(graph.decisions).toEqual([
+      expect.objectContaining({ id: decisionId, status: 'committed', resultVersionId }),
+    ]);
+    expect(graph.revisionProposals).toEqual([
+      expect.objectContaining({ status: 'accepted', decisionId }),
+    ]);
+    expect(graph.artifacts[0]?.currentVersionId).toBe(resultVersionId);
+    expect(readFileSync(join(directory, artifact.relativePath), 'utf8')).toBe('Uneasy harbor.');
+    expect(recovered.artifactSearch.search({ query: 'Uneasy' })).toHaveLength(1);
+    expect(validateWritingProjectGraph(graph)).toEqual({ valid: true, issues: [] });
+    recovered.close();
+  });
+
   it('atomically persists and reopens one proposal without changing manuscript content', async () => {
     const directory = temporaryDirectory();
     const value = project();
@@ -293,6 +452,14 @@ describe('revision proposal persistence', () => {
     expect(store.readGraph().revisionProposals).toEqual([
       expect.objectContaining({ id: command.revisionProposal.id, status: 'stale' }),
     ]);
+    await expect(
+      store.acceptRevisionProposal({
+        proposalId: command.revisionProposal.id,
+        decisionId: createDecisionId(),
+        resultVersionId: createArtifactVersionId(),
+        decidedAt: REVISED_AT,
+      }),
+    ).rejects.toMatchObject({ code: 'write-conflict' });
     expect(readFileSync(join(directory, artifact.relativePath), 'utf8')).toBe(
       revisedVersion.content,
     );

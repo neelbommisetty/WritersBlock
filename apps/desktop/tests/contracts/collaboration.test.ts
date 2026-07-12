@@ -7,12 +7,16 @@ import {
   createConversationId,
   createMessageId,
   createProjectId,
+  createRevisionProposalId,
 } from '@writers-block/writing-project-domain';
 import { describe, expect, it } from 'vitest';
 
 import {
   CancelAgentRequestSchema,
   CancelAgentResultSchema,
+  DecideProposalRequestSchema,
+  DecideProposalResultSchema,
+  MAX_PROPOSAL_REJECTION_REASON_CHARACTERS,
   MAX_COLLABORATION_INSTRUCTION_CHARACTERS,
   RunAgentRequestSchema,
   RunAgentResultSchema,
@@ -151,5 +155,51 @@ describe('collaboration IPC contracts', () => {
         }).success,
       ).toBe(false);
     }
+  });
+
+  it('accepts only strict bounded whole-proposal decisions', () => {
+    const base = {
+      projectId: createProjectId(),
+      proposalId: createRevisionProposalId(),
+      protocolVersion: 1,
+      requestId: randomUUID(),
+    };
+    expect(DecideProposalRequestSchema.parse({ ...base, action: 'accept' })).toEqual({
+      ...base,
+      action: 'accept',
+    });
+    expect(
+      DecideProposalRequestSchema.safeParse({ ...base, action: 'reject', reason: 'Too blunt.' })
+        .success,
+    ).toBe(true);
+    expect(
+      DecideProposalRequestSchema.safeParse({
+        ...base,
+        action: 'reject',
+        reason: 'x'.repeat(MAX_PROPOSAL_REJECTION_REASON_CHARACTERS + 1),
+      }).success,
+    ).toBe(false);
+    for (const authority of ['content', 'artifactId', 'baseVersionId', 'hunkIds']) {
+      expect(
+        DecideProposalRequestSchema.safeParse({
+          ...base,
+          action: 'accept',
+          [authority]: 'renderer-controlled',
+        }).success,
+      ).toBe(false);
+    }
+
+    expect(
+      DecideProposalResultSchema.safeParse({
+        ok: true,
+        requestId: base.requestId,
+        value: {
+          action: 'reject',
+          outcome: 'applied',
+          proposalId: base.proposalId,
+          proposalStatus: 'rejected',
+        },
+      }).success,
+    ).toBe(true);
   });
 });

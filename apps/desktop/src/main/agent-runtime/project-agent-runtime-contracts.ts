@@ -88,6 +88,7 @@ export const ProjectRevisionProposalProjectionSchema = z
     rationale: z.string().trim().min(1).max(4_000),
     replacementMarkdown: z.string().max(MAX_COLLABORATION_REPLACEMENT_CHARACTERS),
     status: z.literal('proposed'),
+    uncertainty: z.string().trim().min(1).max(1_000).nullable(),
   })
   .strict();
 

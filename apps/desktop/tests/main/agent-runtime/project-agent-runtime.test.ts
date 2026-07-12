@@ -200,6 +200,7 @@ describe('project-scoped AI SDK runtime', () => {
       structuredResponse({
         rationale: 'The shorter line makes the warning immediate.',
         replacementMarkdown: 'Run from the harbor.',
+        uncertainty: null,
       }),
     );
     const tools = projectTools();
@@ -239,6 +240,7 @@ describe('project-scoped AI SDK runtime', () => {
         range: { end: 4, start: 0, unit: 'utf16-code-unit' },
         rationale: 'The shorter line makes the warning immediate.',
         replacementMarkdown: 'Run from the harbor.',
+        uncertainty: null,
         status: 'proposed',
       },
     });
@@ -271,7 +273,11 @@ describe('project-scoped AI SDK runtime', () => {
 
   it('rejects stale, missing-selection, and unchanged revisions without persistence', async () => {
     const model = modelWithResponses(
-      structuredResponse({ rationale: 'No effective change.', replacementMarkdown: 'café' }),
+      structuredResponse({
+        rationale: 'No effective change.',
+        replacementMarkdown: 'café',
+        uncertainty: null,
+      }),
     );
     const tools = projectTools();
     const recordAgentExchange = exchangeRecorder();
@@ -330,6 +336,7 @@ describe('project-scoped AI SDK runtime', () => {
       structuredResponse({
         rationale: 'Increase urgency.',
         replacementMarkdown: 'Run from the harbor.',
+        uncertainty: null,
       }),
     );
     const recordAgentExchange = vi

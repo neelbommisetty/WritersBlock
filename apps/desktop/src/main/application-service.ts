@@ -17,10 +17,13 @@ import {
 import {
   AgentRunErrorSchema,
   CancelAgentResultSchema,
+  DecideProposalResultSchema,
   RunAgentResultSchema,
   type AgentRunError,
   type CancelAgentRequest,
   type CancelAgentResult,
+  type DecideProposalRequest,
+  type DecideProposalResult,
   type RunAgentRequest,
   type RunAgentResult,
 } from '../contracts/collaboration.js';
@@ -36,6 +39,7 @@ import {
 
 export interface ApplicationService {
   cancelAgent: (request: CancelAgentRequest) => Promise<CancelAgentResult>;
+  decideProposal: (request: DecideProposalRequest) => Promise<DecideProposalResult>;
   health: (request: HealthRequest) => Promise<HealthResponse>;
   listProjectArtifacts: (
     request: ListProjectArtifactsRequest,
@@ -62,7 +66,8 @@ interface ActiveAgentRun {
 export interface ApplicationServiceDependencies {
   getAppVersion(): string;
   readonly agentRuntime: ProjectAgentRuntime;
-  readonly session: Pick<ProjectSession, 'listProjectArtifacts' | 'readArtifact' | 'saveArtifact'>;
+  readonly session: Pick<ProjectSession, 'listProjectArtifacts' | 'readArtifact' | 'saveArtifact'> &
+    Partial<Pick<ProjectSession, 'decideProposal'>>;
 }
 
 function recoveryAction(code: ProjectSessionArtifactError['code']) {
@@ -101,6 +106,39 @@ function agentFailure(
   };
 }
 
+function proposalDecisionRecoveryAction(code: ProjectSessionArtifactError['code']) {
+  if (code === 'STALE_PROPOSAL') return 'regenerate-proposal' as const;
+  if (
+    code === 'NO_ACTIVE_PROJECT' ||
+    code === 'PROJECT_NEEDS_REVIEW' ||
+    code === 'RECOVERY_REQUIRED' ||
+    code === 'STALE_PROJECT'
+  ) {
+    return 'reopen-project' as const;
+  }
+  if (code === 'PROPOSAL_ALREADY_DECIDED' || code === 'PROPOSAL_NOT_ACCEPTABLE') {
+    return 'none' as const;
+  }
+  return 'retry' as const;
+}
+
+function proposalDecisionErrorCode(error: unknown) {
+  if (!(error instanceof ProjectSessionArtifactError)) return 'INTERNAL_ERROR' as const;
+  switch (error.code) {
+    case 'NO_ACTIVE_PROJECT':
+    case 'PROJECT_NEEDS_REVIEW':
+    case 'PROPOSAL_ALREADY_DECIDED':
+    case 'PROPOSAL_NOT_ACCEPTABLE':
+    case 'PROPOSAL_NOT_FOUND':
+    case 'RECOVERY_REQUIRED':
+    case 'STALE_PROJECT':
+    case 'STALE_PROPOSAL':
+      return error.code;
+    default:
+      return 'INTERNAL_ERROR' as const;
+  }
+}
+
 export function createApplicationService(
   dependencies: ApplicationServiceDependencies,
 ): MainApplicationService {
@@ -127,6 +165,31 @@ export function createApplicationService(
           },
         }),
       );
+    },
+    async decideProposal(request) {
+      try {
+        if (dependencies.session.decideProposal === undefined) throw new Error('Unavailable');
+        return DecideProposalResultSchema.parse({
+          ok: true,
+          requestId: request.requestId,
+          value: await dependencies.session.decideProposal({
+            action: request.action,
+            projectId: request.projectId,
+            proposalId: request.proposalId,
+            ...(request.action === 'reject' ? { reason: request.reason } : {}),
+          }),
+        });
+      } catch (error) {
+        const code = proposalDecisionErrorCode(error);
+        return DecideProposalResultSchema.parse({
+          error: {
+            code,
+            recoveryAction: proposalDecisionRecoveryAction(code),
+            requestId: request.requestId,
+          },
+          ok: false,
+        });
+      }
     },
     health(request) {
       return Promise.resolve({

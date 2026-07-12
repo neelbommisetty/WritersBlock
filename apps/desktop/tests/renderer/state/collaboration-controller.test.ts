@@ -10,7 +10,7 @@ import {
 } from '@writers-block/writing-project-domain';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { RunAgentResult } from '../../../src/contracts/collaboration.js';
+import type { DecideProposalResult, RunAgentResult } from '../../../src/contracts/collaboration.js';
 import { createCollaborationController } from '../../../src/renderer/state/collaboration-controller.js';
 import {
   collaborationReducer,
@@ -267,7 +267,12 @@ describe('collaboration controller', () => {
     expect(api.cancelAgent).toHaveBeenCalledWith(
       expect.objectContaining({ targetRequestId: runRequestId }),
     );
-    expect(state).toEqual({ instruction: '', mode: 'ask', run: { status: 'idle' } });
+    expect(state).toEqual({
+      decision: { status: 'idle' },
+      instruction: '',
+      mode: 'ask',
+      run: { status: 'idle' },
+    });
   });
 
   it('submits Revise only for a non-empty saved selection and retains the proposal', async () => {
@@ -296,6 +301,7 @@ describe('collaboration controller', () => {
             range: { end: 18, start: 4, unit: 'utf16-code-unit' },
             rationale: 'The shorter warning lands faster.',
             replacementMarkdown: 'harbor alarm',
+            uncertainty: null,
             status: 'proposed',
           },
           runId: createAgentRunId(),
@@ -348,5 +354,162 @@ describe('collaboration controller', () => {
     });
     await blocked.run();
     expect(api.runAgent).toHaveBeenCalledOnce();
+  });
+
+  it('guards duplicate whole-proposal decisions and reloads only after acceptance', async () => {
+    const proposalId = createRevisionProposalId();
+    let state: CollaborationState = {
+      decision: { status: 'idle' },
+      instruction: 'Tighten it.',
+      lastCompleted: {
+        instruction: 'Tighten it.',
+        mode: 'revise',
+        value: {
+          assistantMessageId: createMessageId(),
+          citations: [],
+          conversationId: createConversationId(),
+          kind: 'proposal',
+          proposal: {
+            artifactId,
+            artifactTitle: 'Opening',
+            baseVersionId: versionId,
+            originalText: 'harbor warning',
+            proposalId,
+            range: { end: 18, start: 4, unit: 'utf16-code-unit' },
+            rationale: 'It lands faster.',
+            replacementMarkdown: 'harbor alarm',
+            uncertainty: null,
+            status: 'proposed',
+          },
+          runId: createAgentRunId(),
+          status: 'completed',
+          text: 'One proposal.',
+        },
+      },
+      mode: 'revise',
+      run: { status: 'completed' },
+    };
+    const requestId = '00000000-0000-4000-8000-000000000050';
+    const pending = deferred<DecideProposalResult>();
+    const api = {
+      cancelAgent: vi.fn(),
+      decideProposal: vi.fn(() => pending.promise),
+      runAgent: vi.fn(),
+    };
+    const reloadAcceptedArtifact = vi.fn(() => Promise.resolve());
+    const controller = createCollaborationController({
+      api,
+      createRequestId: () => requestId,
+      dispatch: (action) => {
+        state = collaborationReducer(state, action);
+      },
+      getArtifactState: () => artifact,
+      getState: () => state,
+      reloadAcceptedArtifact,
+    });
+
+    const first = controller.decideProposal('accept');
+    await controller.decideProposal('accept');
+    expect(api.decideProposal).toHaveBeenCalledOnce();
+    pending.resolve({
+      ok: true,
+      requestId,
+      value: {
+        action: 'accept',
+        artifactId,
+        outcome: 'applied',
+        proposalId,
+        proposalStatus: 'accepted',
+        versionId: createArtifactVersionId(),
+      },
+    });
+    await first;
+
+    expect(reloadAcceptedArtifact).toHaveBeenCalledOnce();
+    expect(state.decision).toEqual({ action: 'accept', outcome: 'applied', status: 'decided' });
+  });
+
+  it('keeps a committed acceptance retryable when the canonical artifact reload fails', async () => {
+    const proposalId = createRevisionProposalId();
+    let state: CollaborationState = {
+      decision: { status: 'idle' },
+      instruction: 'Tighten it.',
+      lastCompleted: {
+        instruction: 'Tighten it.',
+        mode: 'revise',
+        value: {
+          assistantMessageId: createMessageId(),
+          citations: [],
+          conversationId: createConversationId(),
+          kind: 'proposal',
+          proposal: {
+            artifactId,
+            artifactTitle: 'Opening',
+            baseVersionId: versionId,
+            originalText: 'harbor warning',
+            proposalId,
+            range: { end: 18, start: 4, unit: 'utf16-code-unit' },
+            rationale: 'It lands faster.',
+            replacementMarkdown: 'harbor alarm',
+            uncertainty: null,
+            status: 'proposed',
+          },
+          runId: createAgentRunId(),
+          status: 'completed',
+          text: 'One proposal.',
+        },
+      },
+      mode: 'revise',
+      run: { status: 'completed' },
+    };
+    const requestId = '00000000-0000-4000-8000-000000000051';
+    const api = {
+      cancelAgent: vi.fn(),
+      decideProposal: vi.fn().mockResolvedValue({
+        ok: true,
+        requestId,
+        value: {
+          action: 'accept',
+          artifactId,
+          outcome: 'already-applied',
+          proposalId,
+          proposalStatus: 'accepted',
+          versionId: createArtifactVersionId(),
+        },
+      } satisfies DecideProposalResult),
+      runAgent: vi.fn(),
+    };
+    const reloadAcceptedArtifact = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error('refresh failed'))
+      .mockResolvedValueOnce(undefined);
+    const controller = createCollaborationController({
+      api,
+      createRequestId: () => requestId,
+      dispatch: (action) => {
+        state = collaborationReducer(state, action);
+      },
+      getArtifactState: () => artifact,
+      getState: () => state,
+      reloadAcceptedArtifact,
+    });
+
+    await controller.decideProposal('accept');
+    expect(state.decision).toEqual({
+      action: 'accept',
+      reason: 'REFRESH_FAILED',
+      requestToken: 1,
+      retryable: true,
+      status: 'failed',
+    });
+
+    await controller.decideProposal('accept');
+    expect(api.decideProposal).toHaveBeenCalledTimes(2);
+    expect(reloadAcceptedArtifact).toHaveBeenCalledTimes(2);
+    expect(state.decision).toEqual({
+      action: 'accept',
+      outcome: 'already-applied',
+      status: 'decided',
+    });
   });
 });

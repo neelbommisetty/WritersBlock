@@ -2,6 +2,7 @@ import type {
   AgentRunError,
   CollaborationMode,
   RunAgentResult,
+  DecideProposalResult,
 } from '../../contracts/collaboration.js';
 
 export type CompletedAgentRunValue = Extract<RunAgentResult, { ok: true }>['value'];
@@ -31,11 +32,36 @@ export type CollaborationRunState =
     };
 
 export interface CollaborationState {
+  readonly decision?: ProposalDecisionState;
   readonly instruction: string;
   readonly lastCompleted?: CompletedCollaborationResult;
   readonly mode: CollaborationMode;
   readonly run: CollaborationRunState;
 }
+
+export type ProposalDecisionFailureReason =
+  | Extract<DecideProposalResult, { ok: false }>['error']['code']
+  | 'REFRESH_FAILED'
+  | 'UNEXPECTED_FAILURE';
+export type ProposalDecisionState =
+  | { readonly status: 'idle' }
+  | {
+      readonly action: 'accept' | 'reject';
+      readonly requestToken: number;
+      readonly status: 'deciding';
+    }
+  | {
+      readonly action: 'accept' | 'reject';
+      readonly outcome: 'already-applied' | 'applied';
+      readonly status: 'decided';
+    }
+  | {
+      readonly action: 'accept' | 'reject';
+      readonly reason: ProposalDecisionFailureReason;
+      readonly requestToken: number;
+      readonly retryable: boolean;
+      readonly status: 'failed';
+    };
 
 export type CollaborationAction =
   | { readonly instruction: string; readonly type: 'collaboration-instruction-changed' }
@@ -59,9 +85,28 @@ export type CollaborationAction =
       readonly retryable: boolean;
       readonly type: 'collaboration-run-failed';
     }
-  | { readonly type: 'collaboration-cleared' };
+  | { readonly type: 'collaboration-cleared' }
+  | {
+      readonly action: 'accept' | 'reject';
+      readonly requestToken: number;
+      readonly type: 'proposal-decision-started';
+    }
+  | {
+      readonly action: 'accept' | 'reject';
+      readonly outcome: 'already-applied' | 'applied';
+      readonly requestToken: number;
+      readonly type: 'proposal-decision-succeeded';
+    }
+  | {
+      readonly action: 'accept' | 'reject';
+      readonly reason: ProposalDecisionFailureReason;
+      readonly requestToken: number;
+      readonly retryable: boolean;
+      readonly type: 'proposal-decision-failed';
+    };
 
 export const INITIAL_COLLABORATION_STATE: CollaborationState = {
+  decision: { status: 'idle' },
   instruction: '',
   mode: 'ask',
   run: { status: 'idle' },
@@ -116,6 +161,7 @@ export function collaborationReducer(
           mode: state.run.submittedMode,
           value: action.value,
         },
+        decision: action.value.kind === 'proposal' ? { status: 'idle' } : state.decision,
         run: { status: 'completed' },
       };
     case 'collaboration-run-cancelled':
@@ -129,6 +175,41 @@ export function collaborationReducer(
       };
     case 'collaboration-cleared':
       return INITIAL_COLLABORATION_STATE;
+    case 'proposal-decision-started':
+      if (state.decision?.status === 'deciding' || state.lastCompleted?.value.kind !== 'proposal')
+        return state;
+      return {
+        ...state,
+        decision: { action: action.action, requestToken: action.requestToken, status: 'deciding' },
+      };
+    case 'proposal-decision-succeeded':
+      if (
+        state.decision?.status !== 'deciding' ||
+        state.decision.requestToken !== action.requestToken ||
+        state.decision.action !== action.action
+      )
+        return state;
+      return {
+        ...state,
+        decision: { action: action.action, outcome: action.outcome, status: 'decided' },
+      };
+    case 'proposal-decision-failed':
+      if (
+        state.decision?.status !== 'deciding' ||
+        state.decision.requestToken !== action.requestToken ||
+        state.decision.action !== action.action
+      )
+        return state;
+      return {
+        ...state,
+        decision: {
+          action: action.action,
+          reason: action.reason,
+          requestToken: action.requestToken,
+          retryable: action.retryable,
+          status: 'failed',
+        },
+      };
   }
 }
 

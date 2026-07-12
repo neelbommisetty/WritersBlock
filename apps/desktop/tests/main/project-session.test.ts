@@ -11,6 +11,7 @@ import {
   createArtifactId,
   createArtifactVersionId,
   createProjectId,
+  createRevisionProposalId,
   hashContent,
 } from '@writers-block/writing-project-domain';
 import {
@@ -71,6 +72,55 @@ describe('project session', () => {
       updatedAt,
     });
     expect(JSON.stringify(session.current())).not.toContain('/');
+  });
+
+  it('returns an idempotent result when an overlapping acceptance wins the store race', async () => {
+    const active = store('Northbound');
+    const projectId = active.projects.get().id;
+    const proposalId = createRevisionProposalId();
+    const artifactId = createArtifactId();
+    const baseVersionId = createArtifactVersionId();
+    const acceptedVersionId = createArtifactVersionId();
+    const initialProposal = {
+      baseVersionId,
+      id: proposalId,
+      projectId,
+      status: 'proposed',
+      targetArtifactId: artifactId,
+      updatedAt,
+    };
+    const acceptedProposal = { ...initialProposal, status: 'accepted' };
+    const readGraph = vi
+      .fn()
+      .mockReturnValueOnce({ artifactVersions: [], revisionProposals: [initialProposal] })
+      .mockReturnValue({
+        artifactVersions: [
+          {
+            id: acceptedVersionId,
+            origin: { proposalId, type: 'proposal-acceptance' },
+          },
+        ],
+        revisionProposals: [acceptedProposal],
+      });
+    (active as unknown as { readGraph: typeof readGraph }).readGraph = readGraph;
+    (
+      active as unknown as {
+        acceptRevisionProposal: ReturnType<typeof vi.fn>;
+      }
+    ).acceptRevisionProposal = vi.fn().mockRejectedValue(new ProjectStoreError('write-conflict'));
+    const session = createProjectSession({ now: () => updatedAt });
+    session.activate(active);
+
+    await expect(
+      session.decideProposal({ action: 'accept', projectId, proposalId }),
+    ).resolves.toEqual({
+      action: 'accept',
+      artifactId,
+      outcome: 'already-applied',
+      proposalId,
+      proposalStatus: 'accepted',
+      versionId: acceptedVersionId,
+    });
   });
 
   it('lists active artifacts sorted by type, title, and id without exposing private metadata', () => {

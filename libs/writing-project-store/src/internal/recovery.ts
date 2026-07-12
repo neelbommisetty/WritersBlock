@@ -19,6 +19,8 @@ import {
   transaction,
   validateArtifactWrite,
   type ArtifactWriteOperation,
+  type ProposalDecisionWrite,
+  parseProposalDecisionWrite,
 } from './writes.js';
 
 interface RecoveryRequest {
@@ -37,6 +39,7 @@ interface WriteIntent {
   readonly state: 'staged' | 'promoted';
   readonly artifact: ReturnType<typeof ArtifactSchema.parse>;
   readonly version: ReturnType<typeof ArtifactVersionSchema.parse>;
+  readonly proposalDecision?: ProposalDecisionWrite;
 }
 
 function recoveryRequired(): never {
@@ -52,6 +55,14 @@ function parseIntent(row: Record<string, unknown>, request: RecoveryRequest): Wr
     const baseVersionId = row.base_version_id;
     const stagedRelativePath = row.staged_relative_path;
     const id = row.id;
+    const serializedProposalDecision = row.proposal_decision_json;
+    if (serializedProposalDecision !== null && typeof serializedProposalDecision !== 'string') {
+      recoveryRequired();
+    }
+    const proposalDecision =
+      serializedProposalDecision === null
+        ? undefined
+        : parseProposalDecisionWrite(JSON.parse(serializedProposalDecision));
     if (
       (operation !== 'create-artifact' && operation !== 'commit-version') ||
       (state !== 'staged' && state !== 'promoted') ||
@@ -78,9 +89,19 @@ function parseIntent(row: Record<string, unknown>, request: RecoveryRequest): Wr
       fileSystem: request.fileSystem,
       projectRoot: request.projectRoot,
       stagingDirectory: request.stagingDirectory,
+      proposalDecision,
     });
     if ((currentVersion?.id ?? null) !== baseVersionId) recoveryRequired();
-    return { id, operation, baseVersionId, stagedRelativePath, state, artifact, version };
+    return {
+      id,
+      operation,
+      baseVersionId,
+      stagedRelativePath,
+      state,
+      artifact,
+      version,
+      proposalDecision,
+    };
   } catch (error) {
     if (error instanceof ProjectStoreError && error.code === 'store-recovery-required') throw error;
     recoveryRequired();
@@ -153,6 +174,7 @@ export function recoverArtifactWrite(request: RecoveryRequest): void {
         intent.artifact,
         intent.version,
         intent.baseVersionId,
+        intent.proposalDecision,
       );
       return;
     }
@@ -170,6 +192,7 @@ export function recoverArtifactWrite(request: RecoveryRequest): void {
         intent.artifact,
         intent.version,
         intent.baseVersionId,
+        intent.proposalDecision,
       );
       return;
     }

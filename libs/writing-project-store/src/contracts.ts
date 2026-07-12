@@ -3,12 +3,14 @@ import type {
   ArtifactId,
   ArtifactVersion,
   ArtifactVersionId,
+  DecisionId,
   AgentRun,
   Conversation,
   Message,
   ProjectRelativeMarkdownPath,
   Project,
   RevisionProposal,
+  RevisionProposalId,
   Timestamp,
   WritingProjectGraph,
 } from '@writers-block/writing-project-domain';
@@ -182,6 +184,8 @@ export interface WritingProjectStore {
   createArtifact(command: CreateArtifactCommand): Promise<void>;
   commitArtifactVersion(command: CommitArtifactVersionCommand): Promise<void>;
   recordAgentExchange(command: RecordAgentExchangeCommand): Promise<void>;
+  acceptRevisionProposal(command: AcceptRevisionProposalCommand): Promise<void>;
+  rejectRevisionProposal(command: RejectRevisionProposalCommand): Promise<void>;
   close(): void;
 }
 
@@ -205,6 +209,20 @@ export interface RecordAgentExchangeCommand {
   readonly run: AgentRun;
   readonly assistantMessage: Message;
   readonly revisionProposal?: RevisionProposal;
+}
+
+export interface AcceptRevisionProposalCommand {
+  readonly proposalId: RevisionProposalId;
+  readonly decisionId: DecisionId;
+  readonly resultVersionId: ArtifactVersionId;
+  readonly decidedAt: Timestamp;
+}
+
+export interface RejectRevisionProposalCommand {
+  readonly proposalId: RevisionProposalId;
+  readonly decisionId: DecisionId;
+  readonly reason: string | null;
+  readonly decidedAt: Timestamp;
 }
 
 export interface CreateWritingProjectStoreInput {

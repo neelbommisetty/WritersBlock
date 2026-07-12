@@ -131,6 +131,15 @@ export class InvalidAcceptanceDecisionError extends Error {
   }
 }
 
+export class InvalidRejectionDecisionError extends Error {
+  readonly code = 'invalid-rejection-decision' as const;
+
+  constructor() {
+    super('Proposal rejection requires its pending explicit writer decision');
+    this.name = 'InvalidRejectionDecisionError';
+  }
+}
+
 export class InvalidProposalEvaluationError extends Error {
   readonly code = 'invalid-proposal-evaluation' as const;
 
@@ -195,6 +204,7 @@ export function acceptRevisionProposal(
   }
   if (
     decision.status !== 'pending' ||
+    decision.projectId !== proposal.projectId ||
     decision.decisionType !== 'accept-proposal' ||
     decision.target.type !== 'proposal' ||
     decision.target.proposalId !== proposal.id
@@ -210,13 +220,42 @@ export function acceptRevisionProposal(
   });
 }
 
+export function rejectRevisionProposal(
+  proposal: RevisionProposal,
+  decision: Decision,
+  at: Timestamp,
+): RevisionProposal {
+  assertTransition('revision-proposal', PROPOSAL_TRANSITIONS, proposal.status, 'rejected');
+  if (
+    decision.status !== 'pending' ||
+    decision.projectId !== proposal.projectId ||
+    decision.decisionType !== 'reject-proposal' ||
+    decision.target.type !== 'proposal' ||
+    decision.target.proposalId !== proposal.id
+  ) {
+    throw new InvalidRejectionDecisionError();
+  }
+
+  return RevisionProposalSchema.parse({
+    ...proposal,
+    status: 'rejected',
+    decisionId: decision.id,
+    updatedAt: at,
+  });
+}
+
 export function transitionRevisionProposal(
   proposal: RevisionProposal,
   status: RevisionProposalStatus,
   at: Timestamp,
   options: ProposalTransitionOptions = {},
 ): RevisionProposal {
-  if (status === 'ready' || status === 'blocked' || status === 'accepted') {
+  if (
+    status === 'ready' ||
+    status === 'blocked' ||
+    status === 'accepted' ||
+    status === 'rejected'
+  ) {
     throw new InvalidStateTransitionError('revision-proposal', proposal.status, status);
   }
   assertTransition('revision-proposal', PROPOSAL_TRANSITIONS, proposal.status, status);
@@ -226,7 +265,7 @@ export function transitionRevisionProposal(
     status,
     updatedAt: at,
     evaluationId: proposal.evaluationId,
-    decisionId: status === 'rejected' ? (options.decisionId ?? proposal.decisionId) : null,
+    decisionId: null,
     supersededByProposalId:
       status === 'superseded'
         ? (options.supersededByProposalId ?? proposal.supersededByProposalId)
