@@ -8,7 +8,17 @@ export {
 export type {
   ArtifactWritePhase,
   ProjectDatabaseFactory,
+  ProjectFileScanner,
+  ProjectFileScanLimits,
+  ProjectFileScanResult,
   ProjectFileSystem,
+  ProjectMarkdownObservation,
   ReconciliationDependencies,
   ProjectStoreDependencies,
 } from './internal/ports.js';
+export {
+  DEFAULT_PROJECT_FILE_SCAN_LIMITS,
+  findPortablePathCollisions,
+  nodeProjectFileScanner,
+  validateProjectObservedPath,
+} from './internal/scanner.js';

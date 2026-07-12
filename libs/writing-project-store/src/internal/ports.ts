@@ -3,8 +3,12 @@ import type { DatabaseSync } from 'node:sqlite';
 import type {
   ArtifactId,
   ArtifactVersionId,
+  ContentHash,
+  ProjectRelativeMarkdownPath,
   Timestamp,
 } from '@writers-block/writing-project-domain';
+
+import type { ProjectObservedRelativePath, ProjectReconciliationIssue } from '../contracts.js';
 
 export interface ProjectFileSystem {
   entryKind(path: string): 'directory' | 'file' | 'missing' | 'other';
@@ -30,6 +34,30 @@ export interface ProjectDatabaseFactory {
   open(path: string): DatabaseSync;
 }
 
+export interface ProjectFileScanLimits {
+  readonly maxDepth: number;
+  readonly maxEntries: number;
+  readonly maxFileBytes: number;
+  readonly maxTotalBytes: number;
+}
+
+export interface ProjectMarkdownObservation {
+  readonly relativePath: ProjectRelativeMarkdownPath;
+  readonly observedPath: ProjectObservedRelativePath;
+  readonly content: string;
+  readonly contentHash: ContentHash;
+  readonly byteLength: number;
+}
+
+export interface ProjectFileScanResult {
+  readonly markdownFiles: readonly ProjectMarkdownObservation[];
+  readonly issues: readonly ProjectReconciliationIssue[];
+}
+
+export interface ProjectFileScanner {
+  scan(projectRoot: string, limits?: Partial<ProjectFileScanLimits>): ProjectFileScanResult;
+}
+
 export interface ReconciliationDependencies {
   readonly now: () => Timestamp;
   readonly createArtifactId: () => ArtifactId;
@@ -38,6 +66,7 @@ export interface ReconciliationDependencies {
 
 export interface ProjectStoreDependencies {
   readonly fileSystem: ProjectFileSystem;
+  readonly projectFiles: ProjectFileScanner;
   readonly databases: ProjectDatabaseFactory;
   readonly reconciliation: ReconciliationDependencies;
   readonly completedWritePhase?: (phase: ArtifactWritePhase) => void;

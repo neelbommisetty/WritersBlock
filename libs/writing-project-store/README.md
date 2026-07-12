@@ -20,8 +20,13 @@ for explicit recovery.
 The store also exposes bounded reconciliation result contracts and a read-only
 artifact-file availability repository. Availability is store-owned metadata
 (`present` or `missing`) and does not change the provider-independent Artifact
-domain record. Scanning, classification, and open-time reconciliation remain
-separate follow-up work.
+domain record. Its main-only scanner recursively inventories Markdown with
+no-follow regular-file reads, strict UTF-8, portable-path checks, deterministic
+ordering, and fixed depth/count/byte limits. Classification and open-time
+reconciliation remain separate follow-up work. The Node adapter fails closed if
+the platform cannot provide `O_NOFOLLOW`; directory identity is revalidated
+around bounded enumeration, while the operating system remains responsible for
+protecting against adversarial path swaps between individual filesystem calls.
 
 The authoritative initial schema is
 `src/schema/initial-schema.ts`. Regenerate the statically bundled migration with:

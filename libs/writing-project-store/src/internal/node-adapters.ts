@@ -24,6 +24,7 @@ import type {
   ProjectFileSystem,
   ProjectStoreDependencies,
 } from './ports.js';
+import { nodeProjectFileScanner } from './scanner.js';
 
 function syncPath(path: string): void {
   const descriptor = openSync(path, 'r');
@@ -80,6 +81,7 @@ export const nodeProjectDatabaseFactory: ProjectDatabaseFactory = {
 
 export const nodeProjectStoreDependencies: ProjectStoreDependencies = {
   fileSystem: nodeProjectFileSystem,
+  projectFiles: nodeProjectFileScanner,
   databases: nodeProjectDatabaseFactory,
   reconciliation: {
     now: () => TimestampSchema.parse(new Date().toISOString()),
