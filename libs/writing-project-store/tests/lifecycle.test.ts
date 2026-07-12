@@ -93,7 +93,9 @@ describe('Writing Project store lifecycle', () => {
     const reopened = openWritingProjectStore({ projectDirectory: directory });
     expect(reopened.projects.get()).toEqual(expectedProject);
     expect(reopened.artifacts.list()).toEqual([]);
+    expect(reopened.artifactFiles.list()).toEqual([]);
     reopened.close();
+    expectStoreCode(() => reopened.artifactFiles.list(), 'store-closed');
   });
 
   it('rejects relative roots, missing projects, and reserved-file overwrite', () => {

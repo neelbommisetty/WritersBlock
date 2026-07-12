@@ -135,6 +135,11 @@ describe('serialized artifact writes', () => {
     const { directory, store } = setup();
     const command = createArtifactCommand(store.manifest.project, 'chapters/one.md', 'Opening');
     await store.createArtifact(command);
+    expect(store.artifactFiles.get(command.artifact.id)).toEqual({
+      artifactId: command.artifact.id,
+      status: 'present',
+      changedAt: command.initialVersion.createdAt,
+    });
 
     const next = nextRecords(
       command.artifact,
@@ -149,6 +154,13 @@ describe('serialized artifact writes', () => {
     expect(store.artifacts.listVersions(command.artifact.id)).toEqual([
       command.initialVersion,
       next.version,
+    ]);
+    expect(store.artifactFiles.list()).toEqual([
+      {
+        artifactId: command.artifact.id,
+        status: 'present',
+        changedAt: command.initialVersion.createdAt,
+      },
     ]);
 
     store.close();
@@ -171,6 +183,11 @@ describe('serialized artifact writes', () => {
       command.initialVersion,
       next.version,
     ]);
+    expect(reopened.artifactFiles.get(command.artifact.id)).toEqual({
+      artifactId: command.artifact.id,
+      status: 'present',
+      changedAt: command.initialVersion.createdAt,
+    });
     expect(readFileSync(join(directory, 'chapters/one.md'), 'utf8')).toBe(next.version.content);
     reopened.close();
   });
@@ -189,6 +206,44 @@ describe('serialized artifact writes', () => {
     expect(completions).toEqual(['first', 'second']);
     expect(store.artifacts.list()).toHaveLength(2);
     store.close();
+  });
+
+  it('rejects incomplete or pre-creation artifact file state on reopen', async () => {
+    const missingState = setup();
+    const missingCommand = createArtifactCommand(
+      missingState.project,
+      'chapters/missing-state.md',
+      'Opening',
+    );
+    await missingState.store.createArtifact(missingCommand);
+    missingState.store.close();
+    const missingDb = new DatabaseSync(
+      join(missingState.directory, '.writersblock/project.sqlite3'),
+    );
+    missingDb
+      .prepare('DELETE FROM artifact_file_states WHERE artifact_id = ?')
+      .run(missingCommand.artifact.id);
+    missingDb.close();
+    expect(() => openWritingProjectStore({ projectDirectory: missingState.directory })).toThrow(
+      expect.objectContaining({ code: 'store-invalid' }),
+    );
+
+    const earlyState = setup();
+    const earlyCommand = createArtifactCommand(
+      earlyState.project,
+      'chapters/early-state.md',
+      'Opening',
+    );
+    await earlyState.store.createArtifact(earlyCommand);
+    earlyState.store.close();
+    const earlyDb = new DatabaseSync(join(earlyState.directory, '.writersblock/project.sqlite3'));
+    earlyDb
+      .prepare('UPDATE artifact_file_states SET changed_at = ? WHERE artifact_id = ?')
+      .run('2026-07-11T11:59:59.000Z', earlyCommand.artifact.id);
+    earlyDb.close();
+    expect(() => openWritingProjectStore({ projectDirectory: earlyState.directory })).toThrow(
+      expect.objectContaining({ code: 'store-invalid' }),
+    );
   });
 
   it('lets the first concurrent edit win and rejects stale or cross-project writes', async () => {

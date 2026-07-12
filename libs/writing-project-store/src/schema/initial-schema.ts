@@ -111,6 +111,14 @@ export const INITIAL_SCHEMA_STATEMENTS = [
       REFERENCES artifact_versions(project_id, artifact_id, id)
       DEFERRABLE INITIALLY DEFERRED
   ) STRICT;`,
+  `CREATE TABLE artifact_file_states (
+    artifact_id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('present', 'missing')),
+    changed_at TEXT NOT NULL,
+    FOREIGN KEY (project_id, artifact_id)
+      REFERENCES artifacts(project_id, id) ON DELETE CASCADE
+  ) STRICT;`,
   `CREATE TABLE write_intents (
     id TEXT PRIMARY KEY,
     write_slot INTEGER NOT NULL UNIQUE CHECK (write_slot = 1),
@@ -184,6 +192,7 @@ export const INITIAL_SCHEMA_STATEMENTS = [
     verified_at TEXT
   ) STRICT;`,
   'CREATE INDEX artifacts_project_id_idx ON artifacts(project_id);',
+  'CREATE INDEX artifact_file_states_project_id_idx ON artifact_file_states(project_id);',
   'CREATE INDEX artifact_versions_artifact_id_idx ON artifact_versions(artifact_id, ordinal);',
   'CREATE INDEX write_intents_project_id_idx ON write_intents(project_id);',
   'CREATE INDEX backup_snapshots_project_id_idx ON backup_snapshots(project_id, created_at);',

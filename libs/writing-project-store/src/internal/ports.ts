@@ -1,5 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 
+import type {
+  ArtifactId,
+  ArtifactVersionId,
+  Timestamp,
+} from '@writers-block/writing-project-domain';
+
 export interface ProjectFileSystem {
   entryKind(path: string): 'directory' | 'file' | 'missing' | 'other';
   exists(path: string): boolean;
@@ -24,8 +30,15 @@ export interface ProjectDatabaseFactory {
   open(path: string): DatabaseSync;
 }
 
+export interface ReconciliationDependencies {
+  readonly now: () => Timestamp;
+  readonly createArtifactId: () => ArtifactId;
+  readonly createArtifactVersionId: () => ArtifactVersionId;
+}
+
 export interface ProjectStoreDependencies {
   readonly fileSystem: ProjectFileSystem;
   readonly databases: ProjectDatabaseFactory;
+  readonly reconciliation: ReconciliationDependencies;
   readonly completedWritePhase?: (phase: ArtifactWritePhase) => void;
 }

@@ -4,10 +4,12 @@ import type { DatabaseSync } from 'node:sqlite';
 
 import {
   ArtifactSchema,
+  ArtifactIdSchema,
   ArtifactVersionSchema,
   hashContent,
   ProjectSchema,
   projectRelativeMarkdownPathKey,
+  TimestampSchema,
   validateWritingProjectGraph,
   type Artifact,
   type ArtifactId,
@@ -20,6 +22,8 @@ import { z } from 'zod';
 
 import type {
   ArtifactRepository,
+  ArtifactFileAvailability,
+  ArtifactFileAvailabilityRepository,
   CommitArtifactVersionCommand,
   CreateWritingProjectStoreInput,
   CreateArtifactCommand,
@@ -133,6 +137,35 @@ function loadArtifactVersions(db: DatabaseSync): ArtifactVersion[] {
     });
 }
 
+function loadArtifactFileAvailabilities(db: DatabaseSync): ArtifactFileAvailability[] {
+  return db
+    .prepare(
+      `SELECT states.artifact_id, states.status, states.changed_at,
+              artifacts.created_at AS artifact_created_at
+       FROM artifact_file_states AS states
+       JOIN artifacts
+         ON artifacts.id = states.artifact_id
+        AND artifacts.project_id = states.project_id
+       ORDER BY states.artifact_id`,
+    )
+    .all()
+    .map((row) => {
+      if (row.status !== 'missing' && row.status !== 'present') {
+        throw new ProjectStoreError('store-invalid');
+      }
+      const changedAt = TimestampSchema.parse(row.changed_at);
+      const artifactCreatedAt = TimestampSchema.parse(row.artifact_created_at);
+      if (Date.parse(changedAt) < Date.parse(artifactCreatedAt)) {
+        throw new ProjectStoreError('store-invalid');
+      }
+      return {
+        artifactId: ArtifactIdSchema.parse(row.artifact_id),
+        status: row.status,
+        changedAt,
+      };
+    });
+}
+
 class SqliteProjectStore implements WritingProjectStore {
   #closed = false;
   #pendingWrites = 0;
@@ -152,6 +185,12 @@ class SqliteProjectStore implements WritingProjectStore {
       this.readGraph().artifactVersions.filter((version) => version.artifactId === artifactId),
   };
 
+  readonly artifactFiles: ArtifactFileAvailabilityRepository = {
+    get: (artifactId: ArtifactId) =>
+      this.readArtifactFileAvailabilities().find((state) => state.artifactId === artifactId),
+    list: () => this.readArtifactFileAvailabilities(),
+  };
+
   constructor(
     readonly manifest: ProjectManifest,
     private readonly db: DatabaseSync,
@@ -164,9 +203,17 @@ class SqliteProjectStore implements WritingProjectStore {
     this.assertOpen();
     try {
       const project = loadProject(this.db);
+      const artifacts = loadArtifacts(this.db);
+      const fileStates = loadArtifactFileAvailabilities(this.db);
+      if (
+        fileStates.length !== artifacts.length ||
+        artifacts.some((artifact) => !fileStates.some((state) => state.artifactId === artifact.id))
+      ) {
+        throw new ProjectStoreError('store-invalid');
+      }
       const graph: WritingProjectGraph = {
         project,
-        artifacts: loadArtifacts(this.db),
+        artifacts,
         artifactVersions: loadArtifactVersions(this.db),
         artifactRelations: [],
         conversations: [],
@@ -269,6 +316,16 @@ class SqliteProjectStore implements WritingProjectStore {
       };
     } catch {
       throw new ProjectStoreError('write-conflict');
+    }
+  }
+
+  private readArtifactFileAvailabilities(): ArtifactFileAvailability[] {
+    this.assertOpen();
+    try {
+      return loadArtifactFileAvailabilities(this.db);
+    } catch (error) {
+      if (error instanceof ProjectStoreError) throw error;
+      throw new ProjectStoreError('store-invalid');
     }
   }
 

@@ -9,5 +9,6 @@ export type {
   ArtifactWritePhase,
   ProjectDatabaseFactory,
   ProjectFileSystem,
+  ReconciliationDependencies,
   ProjectStoreDependencies,
 } from './internal/ports.js';

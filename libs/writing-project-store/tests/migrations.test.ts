@@ -174,6 +174,7 @@ describe('generated project-store migrations', () => {
     expect(schemaNames(db)).toEqual(
       expect.arrayContaining([
         'artifact_search',
+        'artifact_file_states',
         'artifact_versions',
         'artifacts',
         'backup_snapshots',
@@ -201,6 +202,49 @@ describe('generated project-store migrations', () => {
     expect(ArtifactVersionSchema.parse(JSON.parse(versionJson))).toEqual(records.version);
     expect(JSON.parse(projectJson)).toHaveProperty('futureProjectField', 'preserved');
     expect(JSON.parse(versionJson)).toHaveProperty('futureVersionField', 'preserved');
+  });
+
+  it('constrains one projected file-availability state to an owning artifact', () => {
+    const db = openDatabase();
+    migrateProjectDatabase(db);
+    const records = createCoreRecords();
+    insertCoreRecords(db, records);
+
+    db.prepare(
+      `INSERT INTO artifact_file_states (artifact_id, project_id, status, changed_at)
+       VALUES (?, ?, ?, ?)`,
+    ).run(records.artifact.id, records.project.id, 'present', records.version.createdAt);
+    expect(db.prepare('SELECT * FROM artifact_file_states').get()).toEqual({
+      artifact_id: records.artifact.id,
+      project_id: records.project.id,
+      status: 'present',
+      changed_at: records.version.createdAt,
+    });
+    expect(() =>
+      db
+        .prepare(
+          `INSERT INTO artifact_file_states (artifact_id, project_id, status, changed_at)
+         VALUES (?, ?, ?, ?)`,
+        )
+        .run(records.artifact.id, records.project.id, 'missing', records.version.createdAt),
+    ).toThrow();
+    expect(() =>
+      db
+        .prepare(
+          `INSERT INTO artifact_file_states (artifact_id, project_id, status, changed_at)
+         VALUES (?, ?, ?, ?)`,
+        )
+        .run(createArtifactId(), records.project.id, 'present', records.version.createdAt),
+    ).toThrow();
+    db.prepare('DELETE FROM artifact_file_states').run();
+    expect(() =>
+      db
+        .prepare(
+          `INSERT INTO artifact_file_states (artifact_id, project_id, status, changed_at)
+         VALUES (?, ?, ?, ?)`,
+        )
+        .run(records.artifact.id, records.project.id, 'unknown', records.version.createdAt),
+    ).toThrow();
   });
 
   it('rejects projection drift, unsafe SQL paths, and contradictory recovery intents', () => {

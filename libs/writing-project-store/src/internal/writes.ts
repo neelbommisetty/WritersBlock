@@ -198,6 +198,23 @@ function updateArtifact(database: DatabaseSync, artifact: Artifact, baseVersionI
   if (result.changes !== 1) throw new ProjectStoreError('write-conflict');
 }
 
+function markArtifactFilePresent(
+  database: DatabaseSync,
+  artifact: Artifact,
+  changedAt: ArtifactVersion['createdAt'],
+): void {
+  database
+    .prepare(
+      `INSERT INTO artifact_file_states (artifact_id, project_id, status, changed_at)
+       VALUES (?, ?, 'present', ?)
+       ON CONFLICT (artifact_id) DO UPDATE SET
+         status = 'present',
+         changed_at = excluded.changed_at
+       WHERE artifact_file_states.status <> 'present'`,
+    )
+    .run(artifact.id, artifact.projectId, changedAt);
+}
+
 export function promoteWriteIntent(database: DatabaseSync): void {
   transaction(database, () => {
     const result = database
@@ -220,6 +237,7 @@ export function finalizeArtifactWrite(
     if (operation === 'commit-version' && baseVersionId !== null) {
       updateArtifact(database, artifact, baseVersionId);
     }
+    markArtifactFilePresent(database, artifact, version.createdAt);
     database.prepare('DELETE FROM artifact_search WHERE artifact_id = ?').run(artifact.id);
     database
       .prepare('INSERT INTO artifact_search (artifact_id, title, content) VALUES (?, ?, ?)')

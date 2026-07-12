@@ -3,7 +3,9 @@ import type {
   ArtifactId,
   ArtifactVersion,
   ArtifactVersionId,
+  ProjectRelativeMarkdownPath,
   Project,
+  Timestamp,
   WritingProjectGraph,
 } from '@writers-block/writing-project-domain';
 
@@ -20,10 +22,90 @@ export interface ArtifactRepository {
   listVersions(artifactId: ArtifactId): readonly ArtifactVersion[];
 }
 
+export type ArtifactFileAvailabilityStatus = 'missing' | 'present';
+
+export interface ArtifactFileAvailability {
+  readonly artifactId: ArtifactId;
+  readonly status: ArtifactFileAvailabilityStatus;
+  readonly changedAt: Timestamp;
+}
+
+export interface ArtifactFileAvailabilityRepository {
+  get(artifactId: ArtifactId): ArtifactFileAvailability | undefined;
+  list(): readonly ArtifactFileAvailability[];
+}
+
+declare const projectObservedRelativePathBrand: unique symbol;
+
+/** A bounded, normalized project-relative path validated by the store scanner. */
+export type ProjectObservedRelativePath = string & {
+  readonly [projectObservedRelativePathBrand]: true;
+};
+
+export type ProjectReconciliationChange =
+  | {
+      readonly kind: 'addition';
+      readonly artifactId: ArtifactId;
+      readonly relativePath: ProjectRelativeMarkdownPath;
+      readonly versionId: ArtifactVersionId;
+    }
+  | {
+      readonly kind: 'external-edit';
+      readonly artifactId: ArtifactId;
+      readonly relativePath: ProjectRelativeMarkdownPath;
+      readonly previousVersionId: ArtifactVersionId;
+      readonly versionId: ArtifactVersionId;
+    }
+  | {
+      readonly kind: 'became-missing' | 'became-present';
+      readonly artifactId: ArtifactId;
+      readonly relativePath: ProjectRelativeMarkdownPath;
+    }
+  | {
+      readonly kind: 'same-content-rename';
+      readonly artifactId: ArtifactId;
+      readonly previousRelativePath: ProjectRelativeMarkdownPath;
+      readonly relativePath: ProjectRelativeMarkdownPath;
+    };
+
+export type ProjectReconciliationIssueCode =
+  | 'ambiguous-rename'
+  | 'file-inaccessible'
+  | 'invalid-utf8'
+  | 'portable-path-collision'
+  | 'scan-limit-exceeded'
+  | 'plain-text-requires-import'
+  | 'unsafe-entry';
+
+/** Bounded review evidence. Unsafe raw paths and I/O details are intentionally excluded. */
+export interface ProjectReconciliationIssue {
+  readonly code: ProjectReconciliationIssueCode;
+  readonly artifactIds: readonly ArtifactId[];
+  readonly relativePaths: readonly ProjectObservedRelativePath[];
+}
+
+export type ProjectReconciliationResult =
+  | {
+      readonly status: 'clean';
+      readonly changes: readonly [];
+      readonly issues: readonly [];
+    }
+  | {
+      readonly status: 'reconciled';
+      readonly changes: readonly [ProjectReconciliationChange, ...ProjectReconciliationChange[]];
+      readonly issues: readonly [];
+    }
+  | {
+      readonly status: 'needs-review';
+      readonly changes: readonly [];
+      readonly issues: readonly [ProjectReconciliationIssue, ...ProjectReconciliationIssue[]];
+    };
+
 export interface WritingProjectStore {
   readonly manifest: ProjectManifest;
   readonly projects: ProjectRepository;
   readonly artifacts: ArtifactRepository;
+  readonly artifactFiles: ArtifactFileAvailabilityRepository;
   readGraph(): WritingProjectGraph;
   createArtifact(command: CreateArtifactCommand): Promise<void>;
   commitArtifactVersion(command: CommitArtifactVersionCommand): Promise<void>;

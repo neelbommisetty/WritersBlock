@@ -13,6 +13,12 @@ import {
 } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
+import {
+  createArtifactId,
+  createArtifactVersionId,
+  TimestampSchema,
+} from '@writers-block/writing-project-domain';
+
 import type {
   ProjectDatabaseFactory,
   ProjectFileSystem,
@@ -75,4 +81,9 @@ export const nodeProjectDatabaseFactory: ProjectDatabaseFactory = {
 export const nodeProjectStoreDependencies: ProjectStoreDependencies = {
   fileSystem: nodeProjectFileSystem,
   databases: nodeProjectDatabaseFactory,
+  reconciliation: {
+    now: () => TimestampSchema.parse(new Date().toISOString()),
+    createArtifactId,
+    createArtifactVersionId,
+  },
 };

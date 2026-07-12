@@ -17,6 +17,12 @@ intents are replayed or rolled back on reopen only when validated database and
 filesystem hashes prove a complete outcome; contradictory evidence fails closed
 for explicit recovery.
 
+The store also exposes bounded reconciliation result contracts and a read-only
+artifact-file availability repository. Availability is store-owned metadata
+(`present` or `missing`) and does not change the provider-independent Artifact
+domain record. Scanning, classification, and open-time reconciliation remain
+separate follow-up work.
+
 The authoritative initial schema is
 `src/schema/initial-schema.ts`. Regenerate the statically bundled migration with:
 
