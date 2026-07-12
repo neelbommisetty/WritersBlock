@@ -1,0 +1,38 @@
+{
+  "project": {
+    "schemaVersion": 1,
+    "kind": "project",
+    "id": "project_018f2a4b-3c5d-7e6f-8a9b-300000000001",
+    "name": "Portable fixture novel",
+    "description": "A deterministic project used to verify whole-folder portability.",
+    "createdAt": "2026-07-11T12:00:00.000Z",
+    "updatedAt": "2026-07-11T12:00:00.000Z"
+  },
+  "artifact": {
+    "schemaVersion": 1,
+    "kind": "artifact",
+    "id": "artifact_018f2a4b-3c5d-7e6f-8a9b-300000000002",
+    "artifactType": {
+      "key": "manuscript",
+      "label": "Manuscript"
+    },
+    "title": "Opening chapter",
+    "relativePath": "chapters/opening.md",
+    "canonicalStatus": "canonical",
+    "lifecycleStatus": "active",
+    "createdAt": "2026-07-11T12:01:00.000Z",
+    "updatedAt": "2026-07-11T12:01:00.000Z"
+  },
+  "version": {
+    "schemaVersion": 1,
+    "kind": "artifact-version",
+    "id": "artifactVersion_018f2a4b-3c5d-7e6f-8a9b-300000000003",
+    "ordinal": 1,
+    "parentVersionId": null,
+    "content": "# Opening\n\nThe rain arrived before the train.",
+    "origin": {
+      "type": "writer-edit"
+    },
+    "createdAt": "2026-07-11T12:01:00.000Z"
+  }
+}

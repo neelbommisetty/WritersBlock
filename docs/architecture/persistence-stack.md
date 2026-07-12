@@ -25,6 +25,10 @@ This is a portable project-folder design, not a global application database.
 The strict root `writersblock.json` manifest points to the fixed
 `.writersblock/project.sqlite3` store. Markdown, the hidden store database,
 `.writersblock/staging/`, and `.writersblock/backups/` travel together.
+Portability tests copy only closed whole-project folders. Copying a live store
+is unsupported because committed WAL state may still be required beside the
+primary database. The package README is the user-facing source of truth for the
+layout, supported files, safe-copy procedure, and recovery expectations.
 
 The checked initial schema covers only the project, artifacts, immutable
 versions, per-artifact file availability, one serialized write intent,
@@ -50,6 +54,15 @@ rolled-back version. Electron opens the same file and appends another version,
 then Node 22 reopens both the live database and backup and verifies their
 contents and `quick_check` result. This proves the capabilities the design
 depends on without adding a package or native binary.
+
+The store's checked JSON recipe is a stable logical input rather than a frozen
+SQLite binary. Public APIs materialize it with the current checked migrations,
+copy the closed project folder, and reopen it before exercising external edit,
+move, and missing-file reconciliation. Historical schema, interrupted-write,
+and corrupt-primary states stay as deterministic purpose-built integration
+scenarios so their setup remains reviewable and their assertions still pass
+through normal startup. This avoids treating generated SQLite bytes as a source
+format while retaining compatibility coverage for every supported state.
 
 Connections must use these fixed safety defaults:
 

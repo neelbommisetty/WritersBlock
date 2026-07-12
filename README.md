@@ -74,7 +74,10 @@ The exact, machine-checked desktop dependency snapshot is in
 intersections, licenses, Electron bundled-runtime exception, and checked-in
 workspace declarations without relying on live registry state. It also runs a
 temporary cross-runtime SQLite/WAL/FTS5/backup compatibility probe using the
-pinned Node and Electron runtimes.
+pinned Node and Electron runtimes. The store package's deterministic portability
+fixture separately exercises its public create/write/close/copy/reopen contract
+and common external Markdown changes; see its README for the safe-copy rules and
+scenario matrix.
 
 CI workflows, including GitHub Actions, are intentionally deferred. If CI is
 introduced later, it must use this same pinned Node and pnpm baseline and run

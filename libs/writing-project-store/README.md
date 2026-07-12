@@ -117,3 +117,63 @@ SQLite and filesystem capabilities must remain inside this package and the
 Electron main process. Do not import it from preload or renderer code, and do
 not expose SQL, database handles, raw local paths, or migration contents through
 its normal public API.
+
+## Project folder portability
+
+A complete project folder has this shape:
+
+```text
+My Novel/
+├── writersblock.json
+├── chapters/
+│   └── opening.md
+└── .writersblock/
+    ├── project.sqlite3
+    ├── backups/
+    ├── staging/
+    └── recovery/       # only when restore evidence exists
+```
+
+Markdown files are the portable, writer-visible current prose. The manifest and
+hidden `.writersblock/` directory carry stable IDs, immutable version history,
+search data, file availability, and any unfinished recovery evidence. Only
+strict UTF-8 `.md` files are reconciled automatically. Plain-text files require
+an explicit import, while symlinks, unsafe paths, invalid UTF-8, and files that
+exceed the scanner bounds are rejected or returned for review.
+
+To move or copy a project safely:
+
+1. Close the project in WritersBlock so SQLite can finish its close checkpoint.
+2. Copy the entire project directory, including `writersblock.json` and the
+   hidden `.writersblock/` directory. Do not copy only the Markdown files when
+   version history must travel with them.
+3. Open the copied directory normally. WritersBlock validates and migrates the
+   store before importing safe external Markdown edits, moves, additions, or
+   missing-file state.
+
+Do not copy a project while it is open: a live SQLite store may have required
+WAL state beside `project.sqlite3`. Local backup snapshots and retained recovery
+evidence may travel with a whole-folder copy, but backup automation and cloud
+sync are not MVP portability requirements.
+
+The deterministic recipe in `tests/fixtures/portable-project.json` drives the
+public create/write/close/copy/reopen test in `tests/portability.test.ts`.
+Historical migration, interrupted-write, and corrupt-primary states remain
+purpose-built integration scenarios because those on-disk states cannot be
+created through the public API:
+
+| Scenario                                    | Fixture verification                                 |
+| ------------------------------------------- | ---------------------------------------------------- |
+| Current store and whole-folder copy         | `portability.test.ts`                                |
+| Schema-v1 migration                         | `lifecycle.test.ts`                                  |
+| External edit, rename, and missing Markdown | `portability.test.ts`, `reconciliation-open.test.ts` |
+| Interrupted write                           | `recovery.test.ts`                                   |
+| Corrupt or missing primary                  | `startup-recovery.test.ts`                           |
+
+Run the package fixture coverage with
+`pnpm --filter @writers-block/writing-project-store test`. The root
+`pnpm verify:toolchain` gate separately proves that the pinned Node and Electron
+runtimes can exchange SQLite/WAL/FTS data. The root build compiles the package,
+while package and root tests exercise its public entrypoint on real files.
+Store-in-ASAR verification becomes required when the desktop main process first
+integrates project opening; the current desktop does not yet bundle this store.
