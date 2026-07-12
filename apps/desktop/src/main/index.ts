@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, session } from 'electron';
 
 import { DESKTOP_PROTOCOL_VERSION } from '../contracts/desktop-api.js';
-import { createApplicationService } from './application-service.js';
+import { createApplicationService, type ApplicationService } from './application-service.js';
 import { publishLifecycleStatus, registerApplicationIpc } from './application-ipc.js';
 import { runApplicationStartup } from './application-startup.js';
 import { createDesktopOperationalRecorder, createJsonLinesSink } from './instrumentation/index.js';
@@ -13,6 +13,7 @@ import {
 } from './project-lifecycle-service.js';
 import { createProjectOnboardingService } from './project-onboarding-service.js';
 import { createProjectSession } from './project-session.js';
+import type { ProjectSession } from './project-session.js';
 import { createNodeRecentProjectRepository } from './recent-projects.js';
 import {
   createActiveRendererEnvironment,
@@ -42,6 +43,7 @@ async function createMainWindow(
   environment: ActiveRendererEnvironment,
   rendererSession: Electron.Session,
   lifecycle: ProjectLifecycleService,
+  service: ApplicationService,
 ): Promise<BrowserWindow> {
   const window = new BrowserWindow({
     height: 900,
@@ -97,7 +99,7 @@ async function createMainWindow(
       isAuthorizedApplicationSender(event, window.webContents, environment.policy),
     onboarding,
     operationalEvents,
-    service: createApplicationService({ getAppVersion: () => app.getVersion() }),
+    service,
   });
   window.once('closed', () => {
     onboarding.dispose();
@@ -142,10 +144,15 @@ void runApplicationStartup({
     registerWritersBlockSchemePrivileges(protocol);
     app.enableSandbox();
     await app.whenReady();
+    const projectSession: ProjectSession = createProjectSession();
     const lifecycle = createProjectLifecycleService({
       events: operationalEvents,
       recentProjects: createNodeRecentProjectRepository(join(app.getPath('userData'), 'state')),
-      session: createProjectSession(),
+      session: projectSession,
+    });
+    const service = createApplicationService({
+      getAppVersion: () => app.getVersion(),
+      session: projectSession,
     });
     projectLifecycle = lifecycle;
     try {
@@ -183,11 +190,11 @@ void runApplicationStartup({
       contents.once('destroyed', dispose);
     });
 
-    await createMainWindow(environment, rendererSession, lifecycle);
+    await createMainWindow(environment, rendererSession, lifecycle, service);
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
         if (projectLifecycle !== undefined) {
-          void createMainWindow(environment, rendererSession, projectLifecycle).catch(
+          void createMainWindow(environment, rendererSession, projectLifecycle, service).catch(
             () => undefined,
           );
         }

@@ -1,4 +1,8 @@
 import type { DesktopError } from '../../contracts/desktop-api.js';
+import type {
+  ActiveManuscriptState,
+  ManuscriptWorkspaceError,
+} from '../../contracts/manuscript-workspace.js';
 import type { OnboardingError } from '../../contracts/project-onboarding.js';
 import type { ProjectId } from '@writers-block/writing-project-domain';
 import type { DesktopOperationalEvent } from './desktop-events.js';
@@ -12,6 +16,11 @@ export interface OperationalAttempt {
 export interface HealthOperationalAttempt {
   failed(code: DesktopError['code']): void;
   succeeded(): void;
+}
+
+export interface ManuscriptSnapshotOperationalAttempt {
+  failed(code: ManuscriptWorkspaceError['code']): void;
+  succeeded(state: ActiveManuscriptState['status']): void;
 }
 
 export type ProjectOperation = 'create' | 'open' | 'recent';
@@ -52,6 +61,7 @@ export interface ImportCancelOperationalAttempt {
 export interface DesktopOperationalRecorder {
   beginDirectorySelection(purpose: DirectorySelectionPurpose): DirectorySelectionOperationalAttempt;
   beginHealth(): HealthOperationalAttempt;
+  beginManuscriptSnapshot(): ManuscriptSnapshotOperationalAttempt;
   beginImportCancel(): ImportCancelOperationalAttempt;
   beginImportConfirm(): ImportConfirmOperationalAttempt;
   beginImportPreview(): ImportPreviewOperationalAttempt;
@@ -174,6 +184,44 @@ export function createDesktopOperationalRecorder({
               method: 'INVOKE',
               outcome: 'success',
               route: 'app:health',
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+      });
+    },
+    beginManuscriptSnapshot(): ManuscriptSnapshotOperationalAttempt {
+      const startedAt = readNow();
+      let completed = false;
+      return Object.freeze({
+        failed(errorCode: ManuscriptWorkspaceError['code']): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              errorCode,
+              event: 'desktop.manuscript.snapshot.failed',
+              method: 'INVOKE',
+              outcome: 'failure',
+              route: 'workspace:read-active-manuscript',
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+        succeeded(state: ActiveManuscriptState['status']): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              event: 'desktop.manuscript.snapshot.succeeded',
+              method: 'INVOKE',
+              outcome: 'success',
+              route: 'workspace:read-active-manuscript',
+              state,
             });
           } catch {
             // Version or clock adapters are contained like sink failures.

@@ -175,7 +175,12 @@ describe('project lifecycle service', () => {
 });
 
 function emptySession(): ProjectSession {
-  return { activate: vi.fn(), close: vi.fn(), current: vi.fn() };
+  return {
+    activate: vi.fn(),
+    close: vi.fn(),
+    current: vi.fn(),
+    readActiveManuscript: vi.fn(),
+  };
 }
 
 function memoryRecent(initial?: string): RecentProjectRepository {

@@ -10,7 +10,8 @@ MVP. `apps/desktop` now contains the runnable Electron scaffold: an isolated
 main process, a bundled CommonJS preload, and a browser-only React renderer.
 It renders the semantic Project, Work, and Collaboration shell with typed
 desktop health, a writer-facing create/open/import onboarding flow, editable
-import review, honest unavailable states, and generic recovery UI.
+import review, a minimal raw Markdown manuscript editor with stable selection
+ranges, honest unavailable states, and generic recovery UI.
 
 The revision-first product contract is approved, and the provider-, storage-,
 and UI-independent Writing Project model lives in
@@ -27,8 +28,11 @@ desktop shell now runs through a sandboxed, context-isolated process boundary
 with a traversal-safe custom protocol, restrictive CSP, typed preload bridge,
 default-deny navigation and permission policy, and window-scoped native
 directory grants for create, open, and import onboarding. Renderer requests use
-opaque one-shot grants and import item IDs; local paths, manuscript content,
-hashes, SQLite, and raw Electron capabilities remain main-process only. Import
+opaque one-shot grants and import item IDs; import-source content, local paths,
+hashes, SQLite, and raw Electron capabilities remain main-process only. The Work
+space can request one bounded active-manuscript snapshot through a separate
+named bridge; renderer draft edits remain temporary until the immutable save
+slice lands. Import
 destinations use an explicit parent-folder grant plus a validated new directory
 name so atomic publication still targets an absent final directory. New reusable code belongs
 in the workspace layout defined in [AGENTS.md](./AGENTS.md):
@@ -44,6 +48,10 @@ fixed `INVOKE` routes and contain only duration, outcome, bounded error codes,
 directory-import counts, selection state, and a project ID when one exists.
 They never include paths, directory labels, request/grant/preview IDs, hashes,
 project or manuscript prose, raw errors, or credentials.
+
+Active manuscript reads use the separate `desktop.manuscript.snapshot.*` event
+family. It records only duration, outcome, fixed route/method, bounded snapshot
+state, or safe error code—never manuscript identity or content.
 
 The reviewed Electron, build, packaging, IPC, renderer-state, and test choices
 for the desktop scaffold are recorded in the

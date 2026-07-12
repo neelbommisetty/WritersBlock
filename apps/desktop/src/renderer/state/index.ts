@@ -6,6 +6,16 @@ export type {
 } from './health-controller.js';
 export { useWorkspaceState, WorkspaceStateProvider } from './workspace-context.js';
 export type { WorkspaceContextValue, WorkspaceStateProviderProps } from './workspace-context.js';
+export { createManuscriptController } from './manuscript-controller.js';
+export type {
+  ManuscriptController,
+  ManuscriptControllerDependencies,
+} from './manuscript-controller.js';
+export {
+  INITIAL_MANUSCRIPT_WORKSPACE_STATE,
+  manuscriptWorkspaceReducer,
+} from './manuscript-state.js';
+export type { ManuscriptWorkspaceAction, ManuscriptWorkspaceState } from './manuscript-state.js';
 export { createOnboardingController } from './onboarding-controller.js';
 export type {
   ConfirmProjectImportInput,

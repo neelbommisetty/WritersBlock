@@ -8,7 +8,12 @@ import {
   RendererErrorBoundary,
 } from '../../src/renderer/recovery-boundary.js';
 import { INITIAL_ONBOARDING_STATE } from '../../src/renderer/state/index.js';
-import type { OnboardingController, WorkspaceState } from '../../src/renderer/state/index.js';
+import {
+  INITIAL_MANUSCRIPT_WORKSPACE_STATE,
+  type ManuscriptController,
+  type OnboardingController,
+  type WorkspaceState,
+} from '../../src/renderer/state/index.js';
 
 const onboardingController: OnboardingController = {
   beginImport: vi.fn(),
@@ -25,10 +30,18 @@ const onboardingController: OnboardingController = {
   updateImportItem: vi.fn(),
 };
 
+const manuscriptController: ManuscriptController = {
+  clear: vi.fn(),
+  load: vi.fn(),
+};
+
 function renderWorkspace(state: WorkspaceState): string {
   return renderToStaticMarkup(
     <WorkspaceView
       checkHealth={vi.fn()}
+      manuscript={INITIAL_MANUSCRIPT_WORKSPACE_STATE}
+      manuscriptController={manuscriptController}
+      manuscriptDispatch={vi.fn()}
       onboarding={INITIAL_ONBOARDING_STATE}
       onboardingController={onboardingController}
       selectSpace={vi.fn()}

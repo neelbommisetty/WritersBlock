@@ -1,8 +1,8 @@
 # Project onboarding boundary
 
-- Status: Accepted foundation for NEE-10
+- Status: Accepted foundation for NEE-10 and NEE-12
 - Decision owner: NEE-85
-- Last verified: 2026-07-11
+- Last verified: 2026-07-12
 
 Project onboarding is an Electron main-process capability. The renderer may ask
 the main process to show a native folder chooser, but it receives only an opaque,
@@ -34,3 +34,23 @@ invalid recent state, and otherwise continues to onboarding. Preference writes
 are convenience-only: failure never makes an already-open project unusable.
 Every create/open/recent terminal operation emits duration, fixed route/method,
 bounded error code, and project ID when known—never a path or manuscript text.
+
+## Active manuscript read boundary
+
+NEE-12 extends the session with one read-only active-manuscript snapshot. The
+main process deterministically selects the first active manuscript by artifact
+ID and reads its canonical current version from the store. The named
+`workspace:read-active-manuscript` bridge carries only stable project,
+artifact, and version IDs, a bounded title and Markdown body, file availability,
+and whether reconciliation needs review. Paths, hashes, provenance, database
+details, and store handles remain private to main.
+
+The Work renderer uses a dependency-free raw Markdown adapter. Parsing and
+serialization are currently an exact identity boundary, and selection is a
+half-open UTF-16 code-unit range so browser textarea offsets remain stable.
+Draft text and selection live only in the renderer reducer; this slice does not
+write canonical Markdown or advance a version pointer. Missing-file and
+needs-review projects remain readable with honest warnings, while oversized
+content receives a bounded unavailable state. Snapshot operations emit only
+`desktop.manuscript.snapshot.*`, duration, outcome, fixed route/method, bounded
+state, or error code—never manuscript identity or prose.

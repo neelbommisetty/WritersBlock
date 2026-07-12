@@ -24,6 +24,7 @@
 - Preserve the flow `renderer -> typed preload bridge -> validated main IPC handler -> application service`. Do not bypass a layer.
 - Native project onboarding uses window-scoped, purpose-bound, one-shot directory grants. Import sources and destinations are distinct capabilities; an import destination is an existing parent plus a separately validated new directory name so the final project path is absent before atomic publication.
 - Import previews keep source paths, content, hashes, scanner results, and opaque-item mappings in main memory only. The renderer may receive safe basenames, proposed portable Markdown targets, bounded issue codes/counts, and correction IDs.
+- Active manuscript reads remain a named, validated main-owned capability. The renderer may receive one bounded snapshot containing stable project/artifact/version IDs, title, Markdown content, availability, and review state; it never receives paths, hashes, provenance, store handles, or SQL. Draft text and UTF-16 selection ranges remain ephemeral until an explicit store command accepts a new immutable version.
 - Renderer code and renderer-safe contracts must not import Node, Electron, filesystem, process, main, or preload modules. Do not add ambient Node/Electron types to the renderer TypeScript project.
 - Never expose `ipcRenderer`, a generic `send`/`invoke` API, raw Electron events, or arbitrary channels to the renderer.
 - Validate the sender before parsing a privileged request. Validate requests again in main, and validate responses and events at the receiving boundary.
@@ -93,6 +94,7 @@
 - PostHog transport remains owned by the dedicated telemetry foundation work. When it lands, reuse its approved provider helpers and map the already-sanitized event union; feature code must not instantiate third-party analytics clients directly.
 - Document new event families or naming conventions so downstream dashboards remain coherent.
 - Desktop onboarding event families are `desktop.directory.selection.*`, `desktop.import.preview.*`, `desktop.import.confirm.*`, and `desktop.import.cancel.*`; their fixed routes are the matching allowlisted onboarding IPC channels.
+- Active manuscript reads emit `desktop.manuscript.snapshot.*` on the fixed `workspace:read-active-manuscript` route with only the bounded state or error code; never log manuscript identity or content.
 
 ## Packaging and release boundaries
 

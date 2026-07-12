@@ -404,6 +404,130 @@ button {
   text-transform: uppercase;
 }
 
+.manuscript-workspace,
+.selection-context {
+  display: grid;
+  gap: 1rem;
+  margin-top: clamp(2.5rem, 6vh, 5rem);
+}
+
+.manuscript-workspace__header {
+  display: flex;
+  gap: 2rem;
+  align-items: end;
+  justify-content: space-between;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--ink);
+}
+
+.manuscript-workspace__header p,
+.selection-context > p:first-child {
+  margin: 0 0 0.35rem;
+  color: var(--proof);
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.manuscript-workspace__header h3,
+.selection-context h3 {
+  margin: 0;
+  font-family: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, serif;
+  font-size: clamp(1.9rem, 3.5vw, 3.5rem);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.manuscript-workspace__header span {
+  padding: 0.35rem 0.55rem;
+  color: var(--proof);
+  border: 1px solid currentcolor;
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.manuscript-workspace__status {
+  max-width: 34rem;
+  margin: clamp(3rem, 8vh, 7rem) 0 0 auto;
+  color: var(--muted-ink);
+  font-family: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, serif;
+  font-size: 1.4rem;
+  line-height: 1.45;
+}
+
+.manuscript-workspace__warning {
+  padding: 0.75rem 0.9rem;
+  margin: 0;
+  color: #744039;
+  border: 1px solid rgb(173 62 49 / 38%);
+  background: rgb(255 249 239 / 58%);
+  font-size: 0.75rem;
+}
+
+.markdown-editor {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.markdown-editor__label {
+  color: var(--muted-ink);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.markdown-editor__description,
+.manuscript-workspace__note,
+.selection-context p,
+.selection-context small {
+  margin: 0;
+  color: var(--muted-ink);
+  font-size: 0.72rem;
+  line-height: 1.55;
+}
+
+.markdown-editor__surface {
+  width: 100%;
+  min-height: 30rem;
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+  color: var(--ink);
+  resize: vertical;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  outline: none;
+  background: rgb(255 249 239 / 72%);
+  box-shadow: 0.7rem 0.7rem 0 rgb(173 62 49 / 7%);
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 0.93rem;
+  line-height: 1.7;
+  tab-size: 2;
+}
+
+.markdown-editor__surface:focus {
+  border-color: var(--proof);
+  box-shadow: 0.7rem 0.7rem 0 rgb(173 62 49 / 12%);
+}
+
+.selection-context {
+  max-width: 38rem;
+  margin-left: auto;
+  padding: 2rem;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+  background: rgb(255 249 239 / 38%);
+}
+
+.selection-context > p:not(:first-child) {
+  color: var(--ink);
+  font-family: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, serif;
+  font-size: 1.15rem;
+}
+
 .onboarding-screen {
   display: grid;
   gap: 1.5rem;

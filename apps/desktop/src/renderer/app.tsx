@@ -1,6 +1,8 @@
 import React from 'react';
 
 import type { DesktopApi } from '../contracts/desktop-api.js';
+import { ManuscriptWorkspace } from './editor/manuscript-workspace.js';
+import { SelectionContext } from './editor/selection-context.js';
 import { OnboardingScreen } from './onboarding/onboarding-screen.js';
 import { ThreeSpaceShell, type ShellHealthPresentation } from './shell/index.js';
 import {
@@ -36,6 +38,8 @@ export function createHealthPresentation(
 
 export function WorkspaceView({
   checkHealth,
+  manuscript,
+  manuscriptDispatch,
   onboarding,
   onboardingController,
   selectSpace,
@@ -43,10 +47,18 @@ export function WorkspaceView({
 }: WorkspaceContextValue) {
   return (
     <ThreeSpaceShell
+      collaborationContent={
+        onboarding.activeProject === null ? undefined : <SelectionContext state={manuscript} />
+      }
       health={createHealthPresentation(state.health, checkHealth)}
       onSelectSpace={selectSpace}
       projectContent={<OnboardingScreen controller={onboardingController} state={onboarding} />}
       selectedSpace={state.selectedSpace}
+      workContent={
+        onboarding.activeProject === null ? undefined : (
+          <ManuscriptWorkspace dispatch={manuscriptDispatch} state={manuscript} />
+        )
+      }
     />
   );
 }

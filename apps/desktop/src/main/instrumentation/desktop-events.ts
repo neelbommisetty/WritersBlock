@@ -2,6 +2,7 @@ import { ProjectIdSchema } from '@writers-block/writing-project-domain';
 import { z } from 'zod';
 
 import { DesktopErrorSchema } from '../../contracts/desktop-api.js';
+import { ManuscriptWorkspaceErrorSchema } from '../../contracts/manuscript-workspace.js';
 import { OnboardingErrorCodeSchema } from '../../contracts/project-onboarding.js';
 
 const durationMs = z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -62,6 +63,36 @@ const HealthFailedEventSchema = z
     outcome: z.literal('failure'),
     process: z.literal('main'),
     route: z.literal('app:health'),
+    schemaVersion: z.literal(1),
+  })
+  .strict();
+
+const ManuscriptSnapshotSucceededEventSchema = z
+  .object({
+    appVersion,
+    durationMs,
+    event: z.literal('desktop.manuscript.snapshot.succeeded'),
+    method: z.literal('INVOKE'),
+    occurredAt,
+    outcome: z.literal('success'),
+    process: z.literal('main'),
+    route: z.literal('workspace:read-active-manuscript'),
+    schemaVersion: z.literal(1),
+    state: z.enum(['no-project', 'no-manuscript', 'ready', 'too-large']),
+  })
+  .strict();
+
+const ManuscriptSnapshotFailedEventSchema = z
+  .object({
+    appVersion,
+    durationMs,
+    errorCode: ManuscriptWorkspaceErrorSchema.shape.code,
+    event: z.literal('desktop.manuscript.snapshot.failed'),
+    method: z.literal('INVOKE'),
+    occurredAt,
+    outcome: z.literal('failure'),
+    process: z.literal('main'),
+    route: z.literal('workspace:read-active-manuscript'),
     schemaVersion: z.literal(1),
   })
   .strict();
@@ -256,6 +287,8 @@ export const DesktopOperationalEventSchema = z.union([
   StartupFailedEventSchema,
   HealthSucceededEventSchema,
   HealthFailedEventSchema,
+  ManuscriptSnapshotSucceededEventSchema,
+  ManuscriptSnapshotFailedEventSchema,
   ProjectSucceededEventSchema,
   ProjectFailedEventSchema,
   DirectorySelectionSucceededEventSchema,

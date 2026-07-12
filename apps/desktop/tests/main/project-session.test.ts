@@ -1,6 +1,9 @@
 import {
+  BUILTIN_ARTIFACT_TYPES,
   ProjectSchema,
   TimestampSchema,
+  createArtifactId,
+  createArtifactVersionId,
   createProjectId,
 } from '@writers-block/writing-project-domain';
 import type { WritingProjectStore } from '@writers-block/writing-project-store';
@@ -49,6 +52,56 @@ describe('project session', () => {
       updatedAt,
     });
     expect(JSON.stringify(session.current())).not.toContain('/');
+  });
+
+  it('reads the first active manuscript deterministically without exposing privileged metadata', () => {
+    const active = store('Northbound');
+    const firstId = createArtifactId();
+    const secondId = createArtifactId();
+    const firstVersionId = createArtifactVersionId();
+    const secondVersionId = createArtifactVersionId();
+    const first = {
+      artifactType: BUILTIN_ARTIFACT_TYPES.manuscript,
+      currentVersionId: firstVersionId,
+      id: firstId < secondId ? firstId : secondId,
+      lifecycleStatus: 'active',
+      title: 'First chapter',
+    };
+    const second = {
+      artifactType: BUILTIN_ARTIFACT_TYPES.manuscript,
+      currentVersionId: secondVersionId,
+      id: firstId < secondId ? secondId : firstId,
+      lifecycleStatus: 'active',
+      title: 'Second chapter',
+    };
+    const content = '# First\n\nParagraph with **weight**.';
+    (active.artifacts as unknown as { list(): unknown[]; getVersion(id: string): unknown }).list =
+      () => [second, first];
+    (
+      active.artifacts as unknown as { list(): unknown[]; getVersion(id: string): unknown }
+    ).getVersion = (id) => ({ content: id === first.currentVersionId ? content : 'Second', id });
+    (active.artifactFiles as unknown as { list(): unknown[] }).list = () => [
+      { artifactId: first.id, status: 'present' },
+      { artifactId: second.id, status: 'present' },
+    ];
+    const session = createProjectSession();
+    session.activate(active);
+
+    const snapshot = session.readActiveManuscript();
+    expect(snapshot).toMatchObject({
+      artifactId: first.id,
+      content,
+      status: 'ready',
+      title: 'First chapter',
+    });
+    expect(JSON.stringify(snapshot)).not.toMatch(/relativePath|sourcePath|contentHash/iu);
+  });
+
+  it('returns expected empty states for closed projects and projects without manuscripts', () => {
+    const session = createProjectSession();
+    expect(session.readActiveManuscript()).toEqual({ status: 'no-project' });
+    session.activate(store('Empty'));
+    expect(session.readActiveManuscript()).toEqual({ status: 'no-manuscript' });
   });
 
   it('closes the prior store once on replacement and closes idempotently', () => {

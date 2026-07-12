@@ -10,6 +10,12 @@ import {
   type LifecycleStatusEvent,
 } from '../contracts/desktop-api.js';
 import {
+  ActiveManuscriptResultSchema,
+  ManuscriptWorkspaceErrorSchema,
+  ReadActiveManuscriptRequestSchema,
+  type ActiveManuscriptResult,
+} from '../contracts/manuscript-workspace.js';
+import {
   CancelImportRequestSchema,
   ConfirmImportRequestSchema,
   CreateProjectRequestSchema,
@@ -65,6 +71,43 @@ function onboardingFailure(
     error: OnboardingErrorSchema.parse({ code, recoveryAction: 'retry', requestId }),
     ok: false,
   };
+}
+
+function manuscriptFailure(
+  requestId: string,
+  code: 'INTERNAL_ERROR' | 'INVALID_REQUEST' | 'INVALID_RESPONSE',
+): ActiveManuscriptResult {
+  return {
+    error: ManuscriptWorkspaceErrorSchema.parse({ code, requestId }),
+    ok: false,
+  };
+}
+
+async function validateManuscriptInvoke(
+  ipcRenderer: IpcRendererLike,
+  input: unknown,
+): Promise<ActiveManuscriptResult> {
+  const request = ReadActiveManuscriptRequestSchema.safeParse(input);
+  const requestId = requestIdFrom(input);
+  if (!request.success) return manuscriptFailure(requestId, 'INVALID_REQUEST');
+
+  try {
+    const result = ActiveManuscriptResultSchema.safeParse(
+      await ipcRenderer.invoke(DESKTOP_CHANNELS.readActiveManuscript, request.data),
+    );
+    if (!result.success) return manuscriptFailure(requestId, 'INVALID_RESPONSE');
+    const responseRequestId = result.data.ok ? result.data.requestId : result.data.error.requestId;
+    const isUncorrelatedUnauthorized =
+      !result.data.ok &&
+      result.data.error.code === 'UNAUTHORIZED_SENDER' &&
+      responseRequestId === undefined;
+    if (!isUncorrelatedUnauthorized && responseRequestId !== requestId) {
+      return manuscriptFailure(requestId, 'INVALID_RESPONSE');
+    }
+    return result.data;
+  } catch {
+    return manuscriptFailure(requestId, 'INTERNAL_ERROR');
+  }
 }
 
 async function validateOnboardingInvoke<TRequest, TResult extends CorrelatedOnboardingResult>(
@@ -203,6 +246,9 @@ export function createDesktopBridge(ipcRenderer: IpcRendererLike): DesktopApi {
         PreviewImportRequestSchema,
         ImportPreviewResultSchema,
       );
+    },
+    readActiveManuscript(input) {
+      return validateManuscriptInvoke(ipcRenderer, input);
     },
     selectDirectory(input) {
       return validateOnboardingInvoke(

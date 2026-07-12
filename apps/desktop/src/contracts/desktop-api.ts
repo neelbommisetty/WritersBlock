@@ -14,6 +14,10 @@ import type {
   RecentProjectResult,
   SelectDirectoryRequest,
 } from './project-onboarding.js';
+import type {
+  ActiveManuscriptResult,
+  ReadActiveManuscriptRequest,
+} from './manuscript-workspace.js';
 
 export const DESKTOP_PROTOCOL_VERSION = 1 as const;
 
@@ -26,6 +30,7 @@ export const DESKTOP_CHANNELS = {
   openProject: 'project:open',
   openRecentProject: 'project:open-recent',
   previewImport: 'project:preview-import',
+  readActiveManuscript: 'workspace:read-active-manuscript',
   selectDirectory: 'project:select-directory',
 } as const;
 
@@ -93,6 +98,7 @@ export interface DesktopApi {
   openProject(request: OpenProjectRequest): Promise<ProjectOperationResult>;
   openRecentProject(request: OpenRecentProjectRequest): Promise<RecentProjectResult>;
   previewImport(request: PreviewImportRequest): Promise<ImportPreviewResult>;
+  readActiveManuscript(request: ReadActiveManuscriptRequest): Promise<ActiveManuscriptResult>;
   selectDirectory(request: SelectDirectoryRequest): Promise<DirectorySelectionResult>;
   onLifecycleStatus(listener: (event: LifecycleStatusEvent) => void): () => void;
 }

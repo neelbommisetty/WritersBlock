@@ -26,8 +26,7 @@ class FakeIpcMain implements IpcMainLike {
   readonly removeHandler = vi.fn();
 
   handle(channel: string, listener: (event: IpcInvokeEventLike, input: unknown) => unknown): void {
-    expect(channel).toBe(DESKTOP_CHANNELS.health);
-    this.handler = listener;
+    if (channel === DESKTOP_CHANNELS.health) this.handler = listener;
   }
 }
 
@@ -55,6 +54,7 @@ function createService(): ApplicationService {
         status: 'ok' as const,
       }),
     ),
+    readActiveManuscript: vi.fn(),
   };
 }
 
@@ -177,7 +177,7 @@ describe('main application IPC', () => {
     registerApplicationIpc({
       ipcMain,
       isAuthorizedSender: () => true,
-      service: { health },
+      service: { health, readActiveManuscript: vi.fn() },
     });
 
     const invalid = await invoke(ipcMain, { sender: {}, senderFrame: {} }, request);
@@ -232,7 +232,7 @@ describe('main application IPC', () => {
       ipcMain,
       isAuthorizedSender: () => authorized,
       operationalEvents,
-      service: { health },
+      service: { health, readActiveManuscript: vi.fn() },
     });
 
     await invoke(ipcMain, { sender: {}, senderFrame: {} }, request);
@@ -291,6 +291,52 @@ describe('main application IPC', () => {
     ).toThrow();
   });
 
+  it('authorizes, validates, correlates, and instruments active manuscript reads', async () => {
+    const ipcMain = new MultiChannelIpcMain();
+    const request = { protocolVersion: 1 as const, requestId: randomUUID() };
+    const readActiveManuscript = vi.fn<ApplicationService['readActiveManuscript']>((input) =>
+      Promise.resolve({ ok: true, requestId: input.requestId, value: { status: 'no-manuscript' } }),
+    );
+    const events: unknown[] = [];
+    registerApplicationIpc({
+      ipcMain,
+      isAuthorizedSender: () => true,
+      operationalEvents: createDesktopOperationalRecorder({
+        getAppVersion: () => '0.1.0',
+        sink: {
+          write: (event) => {
+            events.push(event);
+            return true;
+          },
+        },
+      }),
+      service: { health: vi.fn(), readActiveManuscript },
+    });
+
+    await expect(
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.readActiveManuscript, request),
+    ).resolves.toEqual({
+      ok: true,
+      requestId: request.requestId,
+      value: { status: 'no-manuscript' },
+    });
+    expect(readActiveManuscript).toHaveBeenCalledWith(request);
+    expect(events).toEqual([
+      expect.objectContaining({
+        event: 'desktop.manuscript.snapshot.succeeded',
+        state: 'no-manuscript',
+      }),
+    ]);
+
+    await expect(
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.readActiveManuscript, {
+        ...request,
+        localPath: '/private/manuscript.md',
+      }),
+    ).resolves.toMatchObject({ error: { code: 'INVALID_REQUEST' }, ok: false });
+    expect(JSON.stringify(events)).not.toContain('/private/manuscript.md');
+  });
+
   it('authorizes and correlates every fixed onboarding handler without exposing generic IPC', async () => {
     const ipcMain = new MultiChannelIpcMain();
     const onboarding = createOnboardingService();
@@ -316,6 +362,7 @@ describe('main application IPC', () => {
         DESKTOP_CHANNELS.openProject,
         DESKTOP_CHANNELS.openRecentProject,
         DESKTOP_CHANNELS.previewImport,
+        DESKTOP_CHANNELS.readActiveManuscript,
         DESKTOP_CHANNELS.selectDirectory,
       ].sort(),
     );
@@ -354,7 +401,7 @@ describe('main application IPC', () => {
     });
 
     dispose();
-    expect(ipcMain.removeHandler).toHaveBeenCalledTimes(8);
+    expect(ipcMain.removeHandler).toHaveBeenCalledTimes(9);
     for (const channel of ipcMain.handlers.keys()) {
       expect(ipcMain.removeHandler).toHaveBeenCalledWith(channel);
     }

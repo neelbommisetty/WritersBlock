@@ -138,6 +138,25 @@ describe('desktop operational recorder', () => {
     expect(JSON.stringify(events)).not.toMatch(/path|content|manuscript|requestId|grantId/iu);
   });
 
+  it('records manuscript snapshot state without manuscript content or identity', () => {
+    const { events, recorder } = createHarness();
+    recorder.beginManuscriptSnapshot().succeeded('ready');
+    recorder.beginManuscriptSnapshot().failed('INVALID_RESPONSE');
+
+    expect(events).toEqual([
+      expect.objectContaining({
+        event: 'desktop.manuscript.snapshot.succeeded',
+        route: 'workspace:read-active-manuscript',
+        state: 'ready',
+      }),
+      expect.objectContaining({
+        errorCode: 'INVALID_RESPONSE',
+        event: 'desktop.manuscript.snapshot.failed',
+      }),
+    ]);
+    expect(JSON.stringify(events)).not.toMatch(/content|artifactId|projectId|versionId/iu);
+  });
+
   it('contains sink, version, and clock adapter failures', () => {
     let clockCalls = 0;
     const recorder = createDesktopOperationalRecorder({

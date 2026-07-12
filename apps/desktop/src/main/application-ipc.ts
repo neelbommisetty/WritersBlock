@@ -9,6 +9,12 @@ import {
   type LifecycleStatusEvent,
 } from '../contracts/desktop-api.js';
 import {
+  ActiveManuscriptResultSchema,
+  ManuscriptWorkspaceErrorSchema,
+  ReadActiveManuscriptRequestSchema,
+  type ActiveManuscriptResult,
+} from '../contracts/manuscript-workspace.js';
+import {
   CancelImportRequestSchema,
   ConfirmImportRequestSchema,
   CreateProjectRequestSchema,
@@ -54,6 +60,8 @@ const NOOP_OPERATIONAL_EVENTS: DesktopOperationalRecorder = Object.freeze({
   beginDirectorySelection: () =>
     Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginHealth: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
+  beginManuscriptSnapshot: () =>
+    Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginImportCancel: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginImportConfirm: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginImportPreview: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
@@ -86,6 +94,19 @@ function onboardingFailure(
       ...(requestId === undefined ? {} : { requestId }),
     }),
     ok: false as const,
+  };
+}
+
+function manuscriptFailure(
+  code: 'INTERNAL_ERROR' | 'INVALID_REQUEST' | 'INVALID_RESPONSE' | 'UNAUTHORIZED_SENDER',
+  requestId?: string,
+): ActiveManuscriptResult {
+  return {
+    error: ManuscriptWorkspaceErrorSchema.parse({
+      code,
+      ...(requestId === undefined ? {} : { requestId }),
+    }),
+    ok: false,
   };
 }
 
@@ -186,6 +207,50 @@ export function registerApplicationIpc(options: RegisterApplicationIpcOptions): 
     }
   });
 
+  options.ipcMain.handle(
+    DESKTOP_CHANNELS.readActiveManuscript,
+    async (event, input): Promise<ActiveManuscriptResult> => {
+      const attempt = (
+        options.operationalEvents ?? NOOP_OPERATIONAL_EVENTS
+      ).beginManuscriptSnapshot();
+      const complete = (result: ActiveManuscriptResult): ActiveManuscriptResult => {
+        if (result.ok) attempt.succeeded(result.value.status);
+        else attempt.failed(result.error.code);
+        return result;
+      };
+      let isAuthorized = false;
+      try {
+        isAuthorized = options.isAuthorizedSender(event);
+      } catch {
+        isAuthorized = false;
+      }
+      if (!isAuthorized) return complete(manuscriptFailure('UNAUTHORIZED_SENDER'));
+
+      const request = ReadActiveManuscriptRequestSchema.safeParse(input);
+      if (!request.success) {
+        return complete(manuscriptFailure('INVALID_REQUEST', safeRequestId(input)));
+      }
+
+      try {
+        const result = ActiveManuscriptResultSchema.safeParse(
+          await options.service.readActiveManuscript(request.data),
+        );
+        if (!result.success) {
+          return complete(manuscriptFailure('INVALID_RESPONSE', request.data.requestId));
+        }
+        const responseRequestId = result.data.ok
+          ? result.data.requestId
+          : result.data.error.requestId;
+        if (responseRequestId !== request.data.requestId) {
+          return complete(manuscriptFailure('INVALID_RESPONSE', request.data.requestId));
+        }
+        return complete(result.data);
+      } catch {
+        return complete(manuscriptFailure('INTERNAL_ERROR', request.data.requestId));
+      }
+    },
+  );
+
   if (options.onboarding !== undefined) {
     registerOnboardingHandler(
       options,
@@ -240,6 +305,7 @@ export function registerApplicationIpc(options: RegisterApplicationIpcOptions): 
 
   return () => {
     options.ipcMain.removeHandler(DESKTOP_CHANNELS.health);
+    options.ipcMain.removeHandler(DESKTOP_CHANNELS.readActiveManuscript);
     if (options.onboarding === undefined) return;
     for (const channel of [
       DESKTOP_CHANNELS.cancelImport,

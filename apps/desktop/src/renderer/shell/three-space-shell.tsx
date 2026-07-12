@@ -44,18 +44,27 @@ export interface ShellHealthPresentation {
 }
 
 export interface ThreeSpaceShellProps {
+  readonly collaborationContent?: ReactNode;
   readonly health: ShellHealthPresentation;
   readonly onSelectSpace: (space: WorkspaceSpace) => void;
   readonly projectContent?: ReactNode;
   readonly selectedSpace: WorkspaceSpace;
+  readonly workContent?: ReactNode;
 }
 
 export function ThreeSpaceShell({
+  collaborationContent,
   health,
   onSelectSpace,
   projectContent,
   selectedSpace,
+  workContent,
 }: ThreeSpaceShellProps) {
+  const contentBySpace: Partial<Record<WorkspaceSpace, ReactNode>> = {
+    collaboration: collaborationContent,
+    project: projectContent,
+    work: workContent,
+  };
   return (
     <div className="manuscript-shell">
       <header className="manuscript-shell__masthead">
@@ -130,8 +139,8 @@ export function ThreeSpaceShell({
                 <h2 id={`workspace-space-${space}-title`}>{detail.label}</h2>
                 <span aria-hidden="true" />
               </div>
-              {space === 'project' && projectContent !== undefined ? (
-                projectContent
+              {contentBySpace[space] !== undefined ? (
+                contentBySpace[space]
               ) : (
                 <div className="workspace-space__empty">
                   <p className="workspace-space__proof-mark" aria-hidden="true">

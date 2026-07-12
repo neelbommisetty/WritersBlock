@@ -64,6 +64,7 @@ describe('preload desktop bridge', () => {
       'openProject',
       'openRecentProject',
       'previewImport',
+      'readActiveManuscript',
       'selectDirectory',
     ]);
     expect(Object.isFrozen(bridge)).toBe(true);
@@ -92,6 +93,31 @@ describe('preload desktop bridge', () => {
     const failed = await bridge.health(request);
     expect(failed).toMatchObject({ ok: false, error: { code: 'INTERNAL_ERROR' } });
     expect(JSON.stringify(failed)).not.toContain('native transport secret');
+  });
+
+  it('validates and correlates the active manuscript invocation', async () => {
+    const ipc = new FakeRenderer();
+    const bridge = createDesktopBridge(ipc);
+    const request = { protocolVersion: 1 as const, requestId: randomUUID() };
+    const value = { status: 'no-manuscript' as const };
+    ipc.invoke.mockResolvedValue({ ok: true, requestId: request.requestId, value });
+
+    await expect(bridge.readActiveManuscript(request)).resolves.toEqual({
+      ok: true,
+      requestId: request.requestId,
+      value,
+    });
+    expect(ipc.invoke).toHaveBeenCalledWith(DESKTOP_CHANNELS.readActiveManuscript, request);
+
+    ipc.invoke.mockResolvedValue({
+      ok: true,
+      requestId: randomUUID(),
+      value,
+    });
+    await expect(bridge.readActiveManuscript(request)).resolves.toMatchObject({
+      error: { code: 'INVALID_RESPONSE', requestId: request.requestId },
+      ok: false,
+    });
   });
 
   it('rejects schema-valid results correlated to another request', async () => {
@@ -336,11 +362,12 @@ describe('preload desktop bridge', () => {
       health(request) {
         return Promise.resolve(validResult(request).value);
       },
+      readActiveManuscript: vi.fn(),
     };
     registerApplicationIpc({
       ipcMain: {
-        handle: (_channel, handler) => {
-          mainHandler = handler;
+        handle: (channel, handler) => {
+          if (channel === DESKTOP_CHANNELS.health) mainHandler = handler;
         },
         removeHandler: () => undefined,
       },

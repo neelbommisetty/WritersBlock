@@ -11,6 +11,13 @@ import {
 
 import type { DesktopApi } from '../../contracts/desktop-api.js';
 import { createHealthController } from './health-controller.js';
+import { createManuscriptController, type ManuscriptController } from './manuscript-controller.js';
+import {
+  INITIAL_MANUSCRIPT_WORKSPACE_STATE,
+  manuscriptWorkspaceReducer,
+  type ManuscriptWorkspaceAction,
+  type ManuscriptWorkspaceState,
+} from './manuscript-state.js';
 import { createOnboardingController, type OnboardingController } from './onboarding-controller.js';
 import {
   INITIAL_ONBOARDING_STATE,
@@ -28,6 +35,9 @@ export interface WorkspaceContextValue {
   readonly checkHealth: () => Promise<void>;
   readonly onboarding: OnboardingState;
   readonly onboardingController: OnboardingController;
+  readonly manuscript: ManuscriptWorkspaceState;
+  readonly manuscriptController: ManuscriptController;
+  readonly manuscriptDispatch: (action: ManuscriptWorkspaceAction) => void;
   readonly selectSpace: (space: WorkspaceSpace) => void;
   readonly state: WorkspaceState;
 }
@@ -44,6 +54,10 @@ export function WorkspaceStateProvider({
 }: WorkspaceStateProviderProps) {
   const [state, dispatch] = useReducer(workspaceReducer, INITIAL_WORKSPACE_STATE);
   const [onboarding, onboardingDispatch] = useReducer(onboardingReducer, INITIAL_ONBOARDING_STATE);
+  const [manuscript, manuscriptDispatch] = useReducer(
+    manuscriptWorkspaceReducer,
+    INITIAL_MANUSCRIPT_WORKSPACE_STATE,
+  );
   const onboardingRef = useRef(onboarding);
   onboardingRef.current = onboarding;
   const healthController = useMemo(() => createHealthController({ api, dispatch }), [api]);
@@ -56,9 +70,21 @@ export function WorkspaceStateProvider({
       }),
     [api],
   );
+  const manuscriptController = useMemo(
+    () => createManuscriptController({ api, dispatch: manuscriptDispatch }),
+    [api],
+  );
 
   useEffect(() => healthController.start(), [healthController]);
   useEffect(() => onboardingController.start(), [onboardingController]);
+  const activeProjectId = onboarding.activeProject?.id;
+  useEffect(() => {
+    if (activeProjectId === undefined) {
+      manuscriptController.clear();
+      return;
+    }
+    void manuscriptController.load();
+  }, [activeProjectId, manuscriptController]);
 
   const selectSpace = useCallback((space: WorkspaceSpace): void => {
     dispatch({ space, type: 'space-selected' });
@@ -68,8 +94,25 @@ export function WorkspaceStateProvider({
     [healthController],
   );
   const value = useMemo(
-    () => ({ checkHealth, onboarding, onboardingController, selectSpace, state }),
-    [checkHealth, onboarding, onboardingController, selectSpace, state],
+    () => ({
+      checkHealth,
+      manuscript,
+      manuscriptController,
+      manuscriptDispatch,
+      onboarding,
+      onboardingController,
+      selectSpace,
+      state,
+    }),
+    [
+      checkHealth,
+      manuscript,
+      manuscriptController,
+      onboarding,
+      onboardingController,
+      selectSpace,
+      state,
+    ],
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
