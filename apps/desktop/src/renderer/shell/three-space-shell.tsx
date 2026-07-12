@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type ReactNode } from 'react';
 
 import type { WorkspaceSpace } from '../state/workspace-state.js';
 
@@ -46,10 +46,16 @@ export interface ShellHealthPresentation {
 export interface ThreeSpaceShellProps {
   readonly health: ShellHealthPresentation;
   readonly onSelectSpace: (space: WorkspaceSpace) => void;
+  readonly projectContent?: ReactNode;
   readonly selectedSpace: WorkspaceSpace;
 }
 
-export function ThreeSpaceShell({ health, onSelectSpace, selectedSpace }: ThreeSpaceShellProps) {
+export function ThreeSpaceShell({
+  health,
+  onSelectSpace,
+  projectContent,
+  selectedSpace,
+}: ThreeSpaceShellProps) {
   return (
     <div className="manuscript-shell">
       <header className="manuscript-shell__masthead">
@@ -124,15 +130,19 @@ export function ThreeSpaceShell({ health, onSelectSpace, selectedSpace }: ThreeS
                 <h2 id={`workspace-space-${space}-title`}>{detail.label}</h2>
                 <span aria-hidden="true" />
               </div>
-              <div className="workspace-space__empty">
-                <p className="workspace-space__proof-mark" aria-hidden="true">
-                  ¶
-                </p>
-                <div>
-                  <h3>{detail.emptyTitle}</h3>
-                  <p>{detail.emptyCopy}</p>
+              {space === 'project' && projectContent !== undefined ? (
+                projectContent
+              ) : (
+                <div className="workspace-space__empty">
+                  <p className="workspace-space__proof-mark" aria-hidden="true">
+                    ¶
+                  </p>
+                  <div>
+                    <h3>{detail.emptyTitle}</h3>
+                    <p>{detail.emptyCopy}</p>
+                  </div>
                 </div>
-              </div>
+              )}
               <p className="workspace-space__footnote">{detail.summary}</p>
             </section>
           );

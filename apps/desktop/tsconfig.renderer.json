@@ -5,6 +5,10 @@
     "jsx": "react-jsx",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/renderer/*"]
+    },
     "typeRoots": ["./node_modules/@types"],
     "types": ["react", "react-dom"]
   },

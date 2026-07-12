@@ -1,6 +1,7 @@
 import React from 'react';
 
 import type { DesktopApi } from '../contracts/desktop-api.js';
+import { OnboardingScreen } from './onboarding/onboarding-screen.js';
 import { ThreeSpaceShell, type ShellHealthPresentation } from './shell/index.js';
 import {
   type DesktopHealthState,
@@ -33,11 +34,18 @@ export function createHealthPresentation(
   }
 }
 
-export function WorkspaceView({ checkHealth, selectSpace, state }: WorkspaceContextValue) {
+export function WorkspaceView({
+  checkHealth,
+  onboarding,
+  onboardingController,
+  selectSpace,
+  state,
+}: WorkspaceContextValue) {
   return (
     <ThreeSpaceShell
       health={createHealthPresentation(state.health, checkHealth)}
       onSelectSpace={selectSpace}
+      projectContent={<OnboardingScreen controller={onboardingController} state={onboarding} />}
       selectedSpace={state.selectedSpace}
     />
   );

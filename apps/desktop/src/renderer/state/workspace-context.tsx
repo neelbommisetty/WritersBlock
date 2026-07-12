@@ -6,10 +6,17 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
 } from 'react';
 
 import type { DesktopApi } from '../../contracts/desktop-api.js';
 import { createHealthController } from './health-controller.js';
+import { createOnboardingController, type OnboardingController } from './onboarding-controller.js';
+import {
+  INITIAL_ONBOARDING_STATE,
+  onboardingReducer,
+  type OnboardingState,
+} from './onboarding-state.js';
 import {
   INITIAL_WORKSPACE_STATE,
   type WorkspaceSpace,
@@ -19,6 +26,8 @@ import {
 
 export interface WorkspaceContextValue {
   readonly checkHealth: () => Promise<void>;
+  readonly onboarding: OnboardingState;
+  readonly onboardingController: OnboardingController;
   readonly selectSpace: (space: WorkspaceSpace) => void;
   readonly state: WorkspaceState;
 }
@@ -34,9 +43,22 @@ export function WorkspaceStateProvider({
   children,
 }: WorkspaceStateProviderProps) {
   const [state, dispatch] = useReducer(workspaceReducer, INITIAL_WORKSPACE_STATE);
+  const [onboarding, onboardingDispatch] = useReducer(onboardingReducer, INITIAL_ONBOARDING_STATE);
+  const onboardingRef = useRef(onboarding);
+  onboardingRef.current = onboarding;
   const healthController = useMemo(() => createHealthController({ api, dispatch }), [api]);
+  const onboardingController = useMemo(
+    () =>
+      createOnboardingController({
+        api,
+        dispatch: onboardingDispatch,
+        getState: () => onboardingRef.current,
+      }),
+    [api],
+  );
 
   useEffect(() => healthController.start(), [healthController]);
+  useEffect(() => onboardingController.start(), [onboardingController]);
 
   const selectSpace = useCallback((space: WorkspaceSpace): void => {
     dispatch({ space, type: 'space-selected' });
@@ -46,8 +68,8 @@ export function WorkspaceStateProvider({
     [healthController],
   );
   const value = useMemo(
-    () => ({ checkHealth, selectSpace, state }),
-    [checkHealth, selectSpace, state],
+    () => ({ checkHealth, onboarding, onboardingController, selectSpace, state }),
+    [checkHealth, onboarding, onboardingController, selectSpace, state],
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

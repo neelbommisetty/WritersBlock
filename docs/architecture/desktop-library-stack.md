@@ -90,14 +90,18 @@ visible in source control rather than relying on packager defaults.
 
 Use the following compatible lines for the initial desktop application:
 
-| Concern                           | Choice                                | Compatible line | Responsibility                                                              | Support and license signal                                              |
-| --------------------------------- | ------------------------------------- | --------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| UI runtime                        | `react` and `react-dom`               | 19.x            | Render the three desktop product spaces                                     | React project; maintained 19.x line; MIT                                |
-| React type declarations           | `@types/react` and `@types/react-dom` | 19.2.x          | Strict React and DOM types without adding runtime capabilities              | DefinitelyTyped; maintained React 19 declarations; MIT                  |
-| React transform                   | `@vitejs/plugin-react`                | 5.x             | Official React integration for Vite                                         | Vite project; compatible with Vite 7; MIT                               |
-| IPC runtime validation            | `zod`                                 | 4.x             | Strict request, response, event, and error DTO validation                   | TypeScript-first, zero-dependency project with active 4.x releases; MIT |
-| Unit and contract tests           | `vitest`                              | 4.1.x           | Schemas, handlers, preload wrappers, reducers, and components               | Vitest's supported 4.x security-fix line; MIT                           |
-| Instrumented Electron smoke tests | `playwright`                          | 1.61.x          | Launch an unpacked test app and exercise the narrow bridge across processes | Microsoft-maintained; Electron API is experimental; Apache-2.0          |
+| Concern                           | Choice                                                   | Compatible line                                       | Responsibility                                                               | Support and license signal                                              |
+| --------------------------------- | -------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| UI runtime                        | `react` and `react-dom`                                  | 19.x                                                  | Render the three desktop product spaces                                      | React project; maintained 19.x line; MIT                                |
+| React type declarations           | `@types/react` and `@types/react-dom`                    | 19.2.x                                                | Strict React and DOM types without adding runtime capabilities               | DefinitelyTyped; maintained React 19 declarations; MIT                  |
+| React transform                   | `@vitejs/plugin-react`                                   | 5.x                                                   | Official React integration for Vite                                          | Vite project; compatible with Vite 7; MIT                               |
+| Utility styling                   | `tailwindcss` and `@tailwindcss/vite`                    | 4.3.x                                                 | Compile renderer-only utility classes and design tokens through Vite         | Tailwind Labs; maintained 4.x line; MIT                                 |
+| Accessible UI primitives          | Four direct `@radix-ui/react-*` packages                 | Checkbox 1.3.x, Label 2.1.x, Select 2.3.x, Slot 1.3.x | Only the browser interaction primitives used by checked-in shadcn components | Radix UI project; React 19-compatible; MIT                              |
+| Component variants and merging    | `class-variance-authority`, `clsx`, and `tailwind-merge` | 0.7.x / 2.1.x / 3.6.x                                 | Compose bounded shadcn component variants without renderer capabilities      | Maintained small TypeScript utilities; Apache-2.0 / MIT / MIT           |
+| Interface icons                   | `lucide-react`                                           | 1.24.x                                                | Consistent accessible decorative and action icons                            | Lucide project; React 19-compatible; ISC                                |
+| IPC runtime validation            | `zod`                                                    | 4.x                                                   | Strict request, response, event, and error DTO validation                    | TypeScript-first, zero-dependency project with active 4.x releases; MIT |
+| Unit and contract tests           | `vitest`                                                 | 4.1.x                                                 | Schemas, handlers, preload wrappers, reducers, and components                | Vitest's supported 4.x security-fix line; MIT                           |
+| Instrumented Electron smoke tests | `playwright`                                             | 1.61.x                                                | Launch an unpacked test app and exercise the narrow bridge across processes  | Microsoft-maintained; Electron API is experimental; Apache-2.0          |
 
 The machine-readable baseline pins the exact patches in
 [`config/desktop-toolchain-baseline.json`](../../config/desktop-toolchain-baseline.json)
@@ -129,20 +133,29 @@ discipline.
 
 The version snapshot evaluated on 2026-07-11 was:
 
-| Package                 | Evaluated version | Reviewed compatible range   |
-| ----------------------- | ----------------- | --------------------------- |
-| `electron`              | 43.1.0            | Exact 43.x patch            |
-| `electron-vite`         | 5.0.0             | Compatible 5.x              |
-| `vite`                  | 7.3.6             | Compatible 7.x only         |
-| `electron-builder`      | 26.15.3           | Compatible stable 26.x      |
-| `@electron/fuses`       | 2.1.3             | Compatible 2.x              |
-| `react` and `react-dom` | 19.2.7            | Matching compatible 19.x    |
-| `@types/react`          | 19.2.17           | Compatible 19.2.x           |
-| `@types/react-dom`      | 19.2.3            | Compatible 19.2.x           |
-| `@vitejs/plugin-react`  | 5.2.0             | Compatible 5.x only         |
-| `zod`                   | 4.4.3             | Compatible 4.x              |
-| `vitest`                | 4.1.10            | Compatible 4.1.x            |
-| `playwright`            | 1.61.1            | Exact reviewed 1.61.x patch |
+| Package                               | Evaluated version | Reviewed compatible range   |
+| ------------------------------------- | ----------------- | --------------------------- |
+| `electron`                            | 43.1.0            | Exact 43.x patch            |
+| `electron-vite`                       | 5.0.0             | Compatible 5.x              |
+| `vite`                                | 7.3.6             | Compatible 7.x only         |
+| `electron-builder`                    | 26.15.3           | Compatible stable 26.x      |
+| `@electron/fuses`                     | 2.1.3             | Compatible 2.x              |
+| `react` and `react-dom`               | 19.2.7            | Matching compatible 19.x    |
+| `@types/react`                        | 19.2.17           | Compatible 19.2.x           |
+| `@types/react-dom`                    | 19.2.3            | Compatible 19.2.x           |
+| `@vitejs/plugin-react`                | 5.2.0             | Compatible 5.x only         |
+| `tailwindcss` and `@tailwindcss/vite` | 4.3.2             | Compatible 4.3.x            |
+| `@radix-ui/react-checkbox`            | 1.3.7             | Compatible 1.3.x            |
+| `@radix-ui/react-label`               | 2.1.11            | Compatible 2.1.x            |
+| `@radix-ui/react-select`              | 2.3.3             | Compatible 2.3.x            |
+| `@radix-ui/react-slot`                | 1.3.0             | Compatible 1.3.x            |
+| `class-variance-authority`            | 0.7.1             | Compatible 0.7.x            |
+| `clsx`                                | 2.1.1             | Compatible 2.1.x            |
+| `tailwind-merge`                      | 3.6.0             | Compatible 3.6.x            |
+| `lucide-react`                        | 1.24.0            | Compatible 1.24.x           |
+| `zod`                                 | 4.4.3             | Compatible 4.x              |
+| `vitest`                              | 4.1.10            | Compatible 4.1.x            |
+| `playwright`                          | 1.61.1            | Exact reviewed 1.61.x patch |
 
 `@vitejs/plugin-react` 6 requires Vite 8, so it is excluded with Vite 8.
 Electron and Playwright are pinned more narrowly because they ship or drive the
@@ -182,6 +195,13 @@ copy. Zustand, Redux Toolkit, XState, and query-cache libraries are deferred
 until a measured rendering or coordination problem justifies one. If selector
 granularity later becomes necessary, Zustand 5 is the first option to reassess,
 not an approved dependency today.
+
+Renderer presentation uses Tailwind 4 through its Vite plugin and a small
+checked-in shadcn component layer backed by Radix primitives. This layer owns
+styling, focus behavior, labeled form controls, and icons only; it does not own
+project state, data fetching, IPC, persistence, or filesystem access. The
+supporting variant and class-merging utilities are intentionally narrow and may
+be replaced without changing renderer state or the durable project model.
 
 ### Test boundary
 

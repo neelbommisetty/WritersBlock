@@ -72,6 +72,84 @@
       "peers": { "vite": "^4.2.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0" },
       "source": "https://github.com/vitejs/vite-plugin-react"
     },
+    "@tailwindcss/vite": {
+      "version": "4.3.2",
+      "allowedRange": ">=4.3.0 <4.4.0",
+      "license": "MIT",
+      "peers": { "vite": "^5.2.0 || ^6 || ^7 || ^8" },
+      "source": "https://github.com/tailwindlabs/tailwindcss/tree/main/packages/@tailwindcss-vite"
+    },
+    "tailwindcss": {
+      "version": "4.3.2",
+      "allowedRange": ">=4.3.0 <4.4.0",
+      "license": "MIT",
+      "source": "https://github.com/tailwindlabs/tailwindcss"
+    },
+    "@radix-ui/react-checkbox": {
+      "version": "1.3.7",
+      "allowedRange": ">=1.3.0 <1.4.0",
+      "license": "MIT",
+      "peers": {
+        "react": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc",
+        "react-dom": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc"
+      },
+      "source": "https://github.com/radix-ui/primitives/tree/main/packages/react/checkbox"
+    },
+    "@radix-ui/react-label": {
+      "version": "2.1.11",
+      "allowedRange": ">=2.1.0 <2.2.0",
+      "license": "MIT",
+      "peers": {
+        "react": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc",
+        "react-dom": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc"
+      },
+      "source": "https://github.com/radix-ui/primitives/tree/main/packages/react/label"
+    },
+    "@radix-ui/react-select": {
+      "version": "2.3.3",
+      "allowedRange": ">=2.3.0 <2.4.0",
+      "license": "MIT",
+      "peers": {
+        "react": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc",
+        "react-dom": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc"
+      },
+      "source": "https://github.com/radix-ui/primitives/tree/main/packages/react/select"
+    },
+    "@radix-ui/react-slot": {
+      "version": "1.3.0",
+      "allowedRange": ">=1.3.0 <1.4.0",
+      "license": "MIT",
+      "peers": {
+        "react": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc"
+      },
+      "source": "https://github.com/radix-ui/primitives/tree/main/packages/react/slot"
+    },
+    "class-variance-authority": {
+      "version": "0.7.1",
+      "allowedRange": ">=0.7.0 <0.8.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/joe-bell/cva"
+    },
+    "clsx": {
+      "version": "2.1.1",
+      "allowedRange": ">=2.1.0 <2.2.0",
+      "license": "MIT",
+      "engines": { "node": ">=6" },
+      "source": "https://github.com/lukeed/clsx"
+    },
+    "tailwind-merge": {
+      "version": "3.6.0",
+      "allowedRange": ">=3.6.0 <3.7.0",
+      "license": "MIT",
+      "source": "https://github.com/dcastil/tailwind-merge"
+    },
+    "lucide-react": {
+      "version": "1.24.0",
+      "allowedRange": ">=1.24.0 <1.25.0",
+      "license": "ISC",
+      "peers": { "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" },
+      "source": "https://github.com/lucide-icons/lucide/tree/main/packages/lucide-react"
+    },
     "@types/react": {
       "version": "19.2.17",
       "allowedRange": ">=19.2.0 <19.3.0",

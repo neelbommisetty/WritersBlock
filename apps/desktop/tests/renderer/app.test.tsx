@@ -7,11 +7,33 @@ import {
   GenericRecoveryView,
   RendererErrorBoundary,
 } from '../../src/renderer/recovery-boundary.js';
-import type { WorkspaceState } from '../../src/renderer/state/index.js';
+import { INITIAL_ONBOARDING_STATE } from '../../src/renderer/state/index.js';
+import type { OnboardingController, WorkspaceState } from '../../src/renderer/state/index.js';
+
+const onboardingController: OnboardingController = {
+  beginImport: vi.fn(),
+  cancelImport: vi.fn(),
+  confirmImport: vi.fn(),
+  createProject: vi.fn(),
+  dismissFailure: vi.fn(),
+  dismissFlow: vi.fn(),
+  moveImportItem: vi.fn(),
+  openProject: vi.fn(),
+  selectCreateDirectory: vi.fn(),
+  selectImportDestination: vi.fn(),
+  start: vi.fn(() => vi.fn()),
+  updateImportItem: vi.fn(),
+};
 
 function renderWorkspace(state: WorkspaceState): string {
   return renderToStaticMarkup(
-    <WorkspaceView checkHealth={vi.fn()} selectSpace={vi.fn()} state={state} />,
+    <WorkspaceView
+      checkHealth={vi.fn()}
+      onboarding={INITIAL_ONBOARDING_STATE}
+      onboardingController={onboardingController}
+      selectSpace={vi.fn()}
+      state={state}
+    />,
   );
 }
 

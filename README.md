@@ -9,7 +9,8 @@ and Story Forge code were removed from `main` in preparation for the desktop
 MVP. `apps/desktop` now contains the runnable Electron scaffold: an isolated
 main process, a bundled CommonJS preload, and a browser-only React renderer.
 It renders the semantic Project, Work, and Collaboration shell with typed
-desktop health, honest empty states, and generic recovery UI.
+desktop health, a writer-facing create/open/import onboarding flow, editable
+import review, honest unavailable states, and generic recovery UI.
 
 The revision-first product contract is approved, and the provider-, storage-,
 and UI-independent Writing Project model lives in
@@ -47,6 +48,8 @@ project or manuscript prose, raw errors, or credentials.
 The reviewed Electron, build, packaging, IPC, renderer-state, and test choices
 for the desktop scaffold are recorded in the
 [desktop library stack decision](./docs/architecture/desktop-library-stack.md).
+That record also owns the renderer-only Tailwind, shadcn/Radix primitive, icon,
+and class-composition dependencies used by onboarding.
 The accepted portable Markdown plus built-in SQLite storage boundary is recorded
 in the [persistence stack decision](./docs/architecture/persistence-stack.md).
 The main-only active-project ownership and opaque renderer grant contract is

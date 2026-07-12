@@ -6,6 +6,25 @@ export type {
 } from './health-controller.js';
 export { useWorkspaceState, WorkspaceStateProvider } from './workspace-context.js';
 export type { WorkspaceContextValue, WorkspaceStateProviderProps } from './workspace-context.js';
+export { createOnboardingController } from './onboarding-controller.js';
+export type {
+  ConfirmProjectImportInput,
+  CreateWriterProjectInput,
+  OnboardingController,
+  OnboardingControllerDependencies,
+} from './onboarding-controller.js';
+export { INITIAL_ONBOARDING_STATE, onboardingReducer } from './onboarding-state.js';
+export type {
+  DirectorySelection,
+  ImportCorrection,
+  ImportCorrectionPatch,
+  OnboardingAction,
+  OnboardingFailure,
+  OnboardingFlow,
+  OnboardingOperationKind,
+  OnboardingState,
+  PendingOnboardingOperation,
+} from './onboarding-state.js';
 export { INITIAL_WORKSPACE_STATE, WORKSPACE_SPACES, workspaceReducer } from './workspace-state.js';
 export type {
   DesktopHealthState,

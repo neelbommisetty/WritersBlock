@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'electron-vite';
 import type { UserConfig } from 'electron-vite';
 import type { ConfigEnv } from 'vite';
@@ -33,7 +34,12 @@ export function createElectronViteConfig({ command }: ConfigEnv): UserConfig {
     },
     renderer: {
       root: resolve(import.meta.dirname, 'src/renderer'),
-      plugins: [react()],
+      plugins: [react(), tailwindcss()],
+      resolve: {
+        alias: {
+          '@': resolve(import.meta.dirname, 'src/renderer'),
+        },
+      },
       ...(command === 'serve' ? { html: { cspNonce: DEVELOPMENT_CSP_NONCE } } : {}),
       build: {
         outDir: resolve(import.meta.dirname, 'dist/renderer'),
