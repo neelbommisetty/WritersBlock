@@ -388,6 +388,9 @@ describe('open-time project file reconciliation', () => {
     await expect(store.commitArtifactVersion(nextCommand(initial, 'Changed'))).rejects.toEqual(
       expect.objectContaining({ code: 'reconciliation-required' }),
     );
+    await expect(store.createBackup()).rejects.toEqual(
+      expect.objectContaining({ code: 'reconciliation-required' }),
+    );
     expect(store.artifacts.listVersions(initial.artifact.id)).toEqual([initial.initialVersion]);
     store.close();
   });

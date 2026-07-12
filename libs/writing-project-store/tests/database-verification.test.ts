@@ -49,7 +49,7 @@ function initializedDatabase() {
     `INSERT INTO store_metadata
       (slot, format, schema_version, project_id, created_at, store_revision)
      VALUES (?, ?, ?, ?, ?, ?)`,
-  ).run(1, 'writersblock-project-store', 2, project.id, project.createdAt, 7);
+  ).run(1, 'writersblock-project-store', 3, project.id, project.createdAt, 7);
   db.exec('COMMIT');
   return { db, manifest: createProjectManifest(project) };
 }

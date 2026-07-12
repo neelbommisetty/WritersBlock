@@ -23,6 +23,13 @@ export const BUNDLED_MIGRATIONS = [
     checksum: "sha256:33428909120bd19b9f7f75ad1c900c3b58d94835f04a519873e14ff9301570be",
     sql: "ALTER TABLE store_metadata\nADD COLUMN store_revision INTEGER NOT NULL DEFAULT 0 CHECK (store_revision >= 0);\n\nUPDATE store_metadata SET schema_version = 2;\n",
   },
+  {
+    sequence: 3,
+    id: "0003-verified-backup-inventory",
+    storeSchemaVersion: 3,
+    checksum: "sha256:13803029253db33d1bc383da60fe388be87534f7cf661780f43d160047578531",
+    sql: "DROP INDEX backup_snapshots_project_id_idx;\n\nDROP TABLE backup_snapshots;\n\nCREATE TABLE backup_snapshots (\n  id TEXT PRIMARY KEY CHECK (\n    length(id) = 32\n    AND id NOT GLOB '*[^0-9a-f]*'\n  ),\n  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,\n  backup_sequence INTEGER NOT NULL UNIQUE,\n  schema_version INTEGER NOT NULL CHECK (schema_version > 0),\n  store_revision INTEGER NOT NULL CHECK (store_revision >= 0),\n  byte_size INTEGER NOT NULL CHECK (byte_size > 0),\n  sha256 TEXT NOT NULL CHECK (\n    length(sha256) = 64\n    AND sha256 NOT GLOB '*[^0-9a-f]*'\n  ),\n  created_at TEXT NOT NULL,\n  verified_at TEXT NOT NULL,\n  UNIQUE (project_id, id)\n) STRICT;\n\nCREATE INDEX backup_snapshots_project_id_idx\nON backup_snapshots(project_id, created_at DESC, id DESC);\n\nUPDATE store_metadata SET schema_version = 3;\n",
+  },
 ] as const satisfies readonly BundledMigration[];
 
-export const GENERATED_DATABASE_VERSION = 2 as const;
+export const GENERATED_DATABASE_VERSION = 3 as const;

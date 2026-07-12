@@ -8,8 +8,31 @@ import type {
   Timestamp,
   WritingProjectGraph,
 } from '@writers-block/writing-project-domain';
+import { TimestampSchema } from '@writers-block/writing-project-domain';
+import { z } from 'zod';
 
 import type { ProjectManifest } from './manifest.js';
+
+export const ProjectBackupIdSchema = z
+  .string()
+  .regex(/^[0-9a-f]{32}$/u)
+  .brand<'ProjectBackupId'>();
+
+export type ProjectBackupId = z.infer<typeof ProjectBackupIdSchema>;
+
+/** Verified backup inventory metadata. Paths and content hashes remain private to the store. */
+export const ProjectBackupSummarySchema = z
+  .object({
+    id: ProjectBackupIdSchema,
+    schemaVersion: z.number().int().positive(),
+    storeRevision: z.number().int().nonnegative(),
+    byteSize: z.number().int().positive(),
+    createdAt: TimestampSchema,
+    verifiedAt: TimestampSchema,
+  })
+  .strict();
+
+export type ProjectBackupSummary = z.infer<typeof ProjectBackupSummarySchema>;
 
 export interface ProjectRepository {
   get(): Project;
@@ -110,6 +133,7 @@ export interface WritingProjectStore {
   readonly artifacts: ArtifactRepository;
   readonly artifactFiles: ArtifactFileAvailabilityRepository;
   readGraph(): WritingProjectGraph;
+  createBackup(): Promise<ProjectBackupSummary>;
   createArtifact(command: CreateArtifactCommand): Promise<void>;
   commitArtifactVersion(command: CommitArtifactVersionCommand): Promise<void>;
   close(): void;

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { INITIAL_SCHEMA_SQL } from '../src/schema/initial-schema.ts';
 import { STORE_REVISION_MIGRATION_SQL } from '../src/schema/store-revision-migration.ts';
+import { VERIFIED_BACKUP_INVENTORY_MIGRATION_SQL } from '../src/schema/verified-backup-inventory-migration.ts';
 
 interface SourceMigration {
   readonly sequence: number;
@@ -33,6 +34,15 @@ function loadMigrations(): SourceMigration[] {
       storeSchemaVersion: 2,
       checksum: `sha256:${createHash('sha256').update(STORE_REVISION_MIGRATION_SQL).digest('hex')}`,
       sql: STORE_REVISION_MIGRATION_SQL,
+    },
+    {
+      sequence: 3,
+      id: '0003-verified-backup-inventory',
+      storeSchemaVersion: 3,
+      checksum: `sha256:${createHash('sha256')
+        .update(VERIFIED_BACKUP_INVENTORY_MIGRATION_SQL)
+        .digest('hex')}`,
+      sql: VERIFIED_BACKUP_INVENTORY_MIGRATION_SQL,
     },
   ];
 

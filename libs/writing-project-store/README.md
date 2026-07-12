@@ -27,6 +27,19 @@ FULL synchronization and a 1,000-page automatic checkpoint. Startup reports
 locked, corrupt, newer-version, invalid, and I/O failures as distinct bounded
 store errors so later recovery policy can act only on recognized corruption.
 
+`createBackup()` is serialized with project writes and produces a local SQLite
+snapshot without touching project Markdown. It checkpoints committed WAL work,
+runs bound `VACUUM INTO`, fsyncs and hashes the temporary regular file through a
+no-follow descriptor, validates the snapshot on an independent read-only
+connection, and publishes it without replacing an existing path. Final names
+contain only an opaque 128-bit ID and the snapshot SHA-256. The public result
+omits paths and checksums. Promoted snapshots are independently discoverable if
+inventory commit is interrupted; verified inventory does not advance
+`storeRevision`. Retention keeps the newest three within a 512 MiB target while
+always preserving the newest verified snapshot. A store-owned monotonic backup
+sequence determines creation order even if the wall clock moves backward;
+discovered orphans sort conservatively behind normally completed snapshots.
+
 The store also exposes bounded reconciliation result contracts and a read-only
 artifact-file availability repository. Availability is store-owned metadata
 (`present` or `missing`) and does not change the provider-independent Artifact
@@ -54,9 +67,11 @@ pnpm --filter @writers-block/writing-project-store generate:migrations
 Never edit `src/migrations/generated.ts` directly. Package build and test gates
 run the generator in check mode and fail on drift.
 
-Schema migrations are append-only. Schema v2 adds the monotonic store revision;
-opening a verified schema-v1 project applies that migration and atomically
-publishes the current manifest before write recovery or file reconciliation.
+Schema migrations are append-only. Schema v2 adds the monotonic store revision,
+and schema v3 replaces the previously unused backup placeholder with strict
+verified inventory. Opening a verified schema-v1 or schema-v2 project applies
+the pending migrations and atomically publishes the current manifest before
+write recovery or file reconciliation.
 
 SQLite and filesystem capabilities must remain inside this package and the
 Electron main process. Do not import it from preload or renderer code, and do

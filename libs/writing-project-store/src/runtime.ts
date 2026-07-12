@@ -29,6 +29,7 @@ import type {
   CreateArtifactCommand,
   OpenWritingProjectStoreInput,
   ProjectRepository,
+  ProjectBackupSummary,
   ProjectReconciliationChange,
   ProjectReconciliationResult,
   WritingProjectStore,
@@ -36,12 +37,22 @@ import type {
 import { ProjectStoreError } from './errors.js';
 import { nodeProjectStoreDependencies } from './internal/node-adapters.js';
 import type { ProjectFileSystem, ProjectStoreDependencies } from './internal/ports.js';
-import type { ArtifactWritePhase } from './internal/ports.js';
+import type {
+  ArtifactWritePhase,
+  ProjectBackupDependencies,
+  ProjectDatabaseFactory,
+} from './internal/ports.js';
 import { executeArtifactWrite } from './internal/writes.js';
 import { recoverArtifactWrite } from './internal/recovery.js';
 import { applyProjectFileReconciliation } from './internal/reconciliation-apply.js';
 import { planProjectFileReconciliation } from './internal/reconciliation.js';
 import { readStoreRevision } from './internal/store-metadata.js';
+import { createProjectBackup } from './internal/backups.js';
+import {
+  configureConnectionSafety,
+  configureDatabaseDurability,
+  configureReadOnlyConnection,
+} from './internal/database-connections.js';
 import {
   classifySqliteFailure,
   verifyProjectDatabaseReadOnly,
@@ -112,41 +123,6 @@ function readJsonRecord<T>(value: unknown, parse: (input: unknown) => T): T {
   try {
     return parse(JSON.parse(value));
   } catch {
-    throw new ProjectStoreError('store-invalid');
-  }
-}
-
-function configureConnectionSafety(db: DatabaseSync): void {
-  db.exec(`
-    PRAGMA foreign_keys = ON;
-    PRAGMA trusted_schema = OFF;
-    PRAGMA busy_timeout = 5000;
-  `);
-  const foreignKeys = db.prepare('PRAGMA foreign_keys').get()?.foreign_keys;
-  const trustedSchema = db.prepare('PRAGMA trusted_schema').get()?.trusted_schema;
-  const busyTimeout = db.prepare('PRAGMA busy_timeout').get()?.timeout;
-  if (foreignKeys !== 1 || trustedSchema !== 0 || busyTimeout !== 5_000) {
-    throw new ProjectStoreError('store-invalid');
-  }
-}
-
-function configureReadOnlyConnection(db: DatabaseSync): void {
-  configureConnectionSafety(db);
-  db.exec('PRAGMA query_only = ON');
-  if (db.prepare('PRAGMA query_only').get()?.query_only !== 1) {
-    throw new ProjectStoreError('store-invalid');
-  }
-}
-
-function configureDatabaseDurability(db: DatabaseSync): void {
-  const journalMode = db.prepare('PRAGMA journal_mode = WAL').get()?.journal_mode;
-  db.exec(`
-    PRAGMA synchronous = FULL;
-    PRAGMA wal_autocheckpoint = 1000;
-  `);
-  const synchronous = db.prepare('PRAGMA synchronous').get()?.synchronous;
-  const autoCheckpoint = db.prepare('PRAGMA wal_autocheckpoint').get()?.wal_autocheckpoint;
-  if (journalMode !== 'wal' || synchronous !== 2 || autoCheckpoint !== 1_000) {
     throw new ProjectStoreError('store-invalid');
   }
 }
@@ -254,6 +230,8 @@ class SqliteProjectStore implements WritingProjectStore {
     private readonly db: DatabaseSync,
     private readonly fileSystem: ProjectFileSystem,
     private readonly paths: ProjectPaths,
+    private readonly databases: ProjectDatabaseFactory,
+    private readonly backupDependencies: ProjectBackupDependencies,
     private readonly completedWritePhase?: (phase: ArtifactWritePhase) => void,
   ) {}
 
@@ -311,7 +289,7 @@ class SqliteProjectStore implements WritingProjectStore {
   async createArtifact(command: CreateArtifactCommand): Promise<void> {
     this.assertWritable();
     const parsed = this.parseWriteRecords(command.artifact, command.initialVersion);
-    await this.enqueueWrite(() => {
+    await this.enqueueOperation(() => {
       executeArtifactWrite({
         operation: 'create-artifact',
         artifact: parsed.artifact,
@@ -329,7 +307,7 @@ class SqliteProjectStore implements WritingProjectStore {
   async commitArtifactVersion(command: CommitArtifactVersionCommand): Promise<void> {
     this.assertWritable();
     const parsed = this.parseWriteRecords(command.artifact, command.version);
-    await this.enqueueWrite(() => {
+    await this.enqueueOperation(() => {
       executeArtifactWrite({
         operation: 'commit-version',
         artifact: parsed.artifact,
@@ -344,12 +322,26 @@ class SqliteProjectStore implements WritingProjectStore {
     });
   }
 
-  private enqueueWrite(write: () => void): Promise<void> {
+  async createBackup(): Promise<ProjectBackupSummary> {
+    this.assertWritable();
+    return await this.enqueueOperation(() =>
+      createProjectBackup({
+        database: this.db,
+        databases: this.databases,
+        fileSystem: this.fileSystem,
+        manifest: this.manifest,
+        backupDirectory: this.paths.backups,
+        dependencies: this.backupDependencies,
+      }),
+    );
+  }
+
+  private enqueueOperation<T>(operation: () => T): Promise<T> {
     this.assertWritable();
     this.#pendingWrites += 1;
     const result = this.#writeTail.then(() => {
       this.assertWritable();
-      write();
+      return operation();
     });
     const guardedResult = result.catch((error: unknown) => {
       if (error instanceof ProjectStoreError && error.code === 'store-recovery-required') {
@@ -357,7 +349,10 @@ class SqliteProjectStore implements WritingProjectStore {
       }
       throw error;
     });
-    this.#writeTail = guardedResult.catch(() => undefined);
+    this.#writeTail = guardedResult.then(
+      () => undefined,
+      () => undefined,
+    );
     return guardedResult.finally(() => {
       this.#pendingWrites -= 1;
     });
@@ -422,7 +417,7 @@ function initializeDatabase(db: DatabaseSync, project: Project): void {
       `INSERT INTO store_metadata
         (slot, format, schema_version, project_id, created_at, store_revision)
        VALUES (?, ?, ?, ?, ?, ?)`,
-    ).run(1, 'writersblock-project-store', 2, project.id, project.createdAt, 0);
+    ).run(1, 'writersblock-project-store', 3, project.id, project.createdAt, 0);
     db.exec('COMMIT');
   } catch {
     if (db.isTransaction) db.exec('ROLLBACK');
@@ -585,6 +580,8 @@ export function createProjectStoreRuntime(
           db,
           dependencies.fileSystem,
           paths,
+          dependencies.databases,
+          dependencies.backup,
           dependencies.completedWritePhase,
         );
       } catch (error) {
@@ -623,6 +620,8 @@ export function createProjectStoreRuntime(
           db,
           dependencies.fileSystem,
           paths,
+          dependencies.databases,
+          dependencies.backup,
           dependencies.completedWritePhase,
         );
         const graph = store.readGraph();

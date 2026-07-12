@@ -8,19 +8,33 @@ import type {
   Timestamp,
 } from '@writers-block/writing-project-domain';
 
-import type { ProjectObservedRelativePath, ProjectReconciliationIssue } from '../contracts.js';
+import type {
+  ProjectBackupId,
+  ProjectObservedRelativePath,
+  ProjectReconciliationIssue,
+} from '../contracts.js';
 
 export interface ProjectFileSystem {
   entryKind(path: string): 'directory' | 'file' | 'missing' | 'other';
   exists(path: string): boolean;
   makeDirectory(path: string): void;
+  makeDirectoryExclusive(path: string): void;
   listDirectory(path: string): readonly string[];
   readUtf8(path: string): string;
   writeUtf8Exclusive(path: string, content: string): void;
   rename(source: string, target: string): void;
+  promoteFileExclusive(source: string, target: string, expected: OwnedFileIdentity): void;
   remove(path: string): void;
+  removeOwnedFile(path: string, expected: OwnedFileIdentity): boolean;
+  removeDirectory(path: string): void;
   syncFile(path: string): void;
   syncDirectory(path: string): void;
+}
+
+export interface OwnedFileIdentity {
+  readonly device: number;
+  readonly inode: number;
+  readonly byteSize: number;
 }
 
 export type ArtifactWritePhase =
@@ -29,6 +43,23 @@ export type ArtifactWritePhase =
   | 'markdown-promoted'
   | 'intent-promoted'
   | 'finalized';
+
+export type ProjectBackupPhase =
+  | 'checkpoint-completed'
+  | 'snapshot-created'
+  | 'snapshot-synced'
+  | 'snapshot-hashed'
+  | 'snapshot-verified'
+  | 'snapshot-promoted'
+  | 'backup-directory-synced'
+  | 'inventory-committed'
+  | 'retention-pruned';
+
+export interface ProjectBackupDependencies {
+  readonly now: () => Timestamp;
+  readonly createBackupId: () => ProjectBackupId;
+  readonly completedPhase?: (phase: ProjectBackupPhase) => void;
+}
 
 export interface ProjectDatabaseFactory {
   open(path: string): DatabaseSync;
@@ -69,6 +100,7 @@ export interface ProjectStoreDependencies {
   readonly fileSystem: ProjectFileSystem;
   readonly projectFiles: ProjectFileScanner;
   readonly databases: ProjectDatabaseFactory;
+  readonly backup: ProjectBackupDependencies;
   readonly reconciliation: ReconciliationDependencies;
   readonly completedWritePhase?: (phase: ArtifactWritePhase) => void;
 }

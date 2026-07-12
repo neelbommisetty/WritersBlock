@@ -9,8 +9,8 @@ export const PROJECT_MANIFEST_FILENAME = 'writersblock.json' as const;
 export const PROJECT_FORMAT = 'writersblock-project' as const;
 export const CURRENT_MANIFEST_VERSION = 1 as const;
 export const PROJECT_STORE_RELATIVE_PATH = '.writersblock/project.sqlite3' as const;
-export const CURRENT_DATABASE_VERSION = 2 as const;
-const SUPPORTED_DATABASE_VERSIONS = [1, CURRENT_DATABASE_VERSION] as const;
+export const CURRENT_DATABASE_VERSION = 3 as const;
+const SUPPORTED_DATABASE_VERSIONS = [1, 2, CURRENT_DATABASE_VERSION] as const;
 
 export const ProjectManifestSchema = z
   .object({
@@ -21,7 +21,7 @@ export const ProjectManifestSchema = z
       .object({
         kind: z.literal('sqlite'),
         relativePath: z.literal(PROJECT_STORE_RELATIVE_PATH),
-        schemaVersion: z.union([z.literal(1), z.literal(CURRENT_DATABASE_VERSION)]),
+        schemaVersion: z.union([z.literal(1), z.literal(2), z.literal(CURRENT_DATABASE_VERSION)]),
       })
       .strict(),
   })
@@ -101,7 +101,9 @@ export function parseProjectManifest(input: unknown): ProjectManifest {
   }
   if (
     storeVersion !== undefined &&
-    !SUPPORTED_DATABASE_VERSIONS.includes(storeVersion as 1 | typeof CURRENT_DATABASE_VERSION)
+    !SUPPORTED_DATABASE_VERSIONS.includes(
+      storeVersion as (typeof SUPPORTED_DATABASE_VERSIONS)[number],
+    )
   ) {
     throw new ProjectManifestError('manifest-store-version-unsupported', [
       { code: 'unsupported_value', path: 'store.schemaVersion' },

@@ -15,7 +15,7 @@ import {
   type WritingProjectGraph,
 } from '@writers-block/writing-project-domain';
 
-import type { ArtifactFileAvailability } from '../contracts.js';
+import { ProjectBackupIdSchema, type ArtifactFileAvailability } from '../contracts.js';
 import { ProjectStoreError } from '../errors.js';
 import { CURRENT_DATABASE_VERSION, type ProjectManifest } from '../manifest.js';
 import { WRITERSBLOCK_APPLICATION_ID } from '../migrations/apply.js';
@@ -183,6 +183,35 @@ function verifyMetadata(
     invalid();
   }
   return storeRevision;
+}
+
+function verifyBackupInventory(db: DatabaseSync, projectId: string, databaseVersion: number): void {
+  if (databaseVersion < 3) return;
+  const inventory = rows(
+    db,
+    `SELECT id, project_id, backup_sequence, schema_version, store_revision, byte_size, sha256,
+            created_at, verified_at
+     FROM backup_snapshots ORDER BY created_at, id`,
+  );
+  inventory.forEach((row) => {
+    const createdAt = TimestampSchema.parse(row.created_at);
+    const verifiedAt = TimestampSchema.parse(row.verified_at);
+    if (
+      ProjectBackupIdSchema.safeParse(row.id).success === false ||
+      row.project_id !== projectId ||
+      typeof row.backup_sequence !== 'number' ||
+      !Number.isSafeInteger(row.backup_sequence) ||
+      integer(row.schema_version) <= 0 ||
+      integer(row.schema_version) > CURRENT_DATABASE_VERSION ||
+      integer(row.store_revision) < 0 ||
+      integer(row.byte_size) <= 0 ||
+      typeof row.sha256 !== 'string' ||
+      !/^[0-9a-f]{64}$/u.test(row.sha256) ||
+      Date.parse(verifiedAt) < Date.parse(createdAt)
+    ) {
+      invalid();
+    }
+  });
 }
 
 function verifyArtifacts(db: DatabaseSync): Artifact[] {
@@ -428,6 +457,7 @@ export function verifyProjectDatabaseReadOnly(
     verifyMigrationLedger(db, databaseVersion);
     const project = verifyProjectRow(db, manifest);
     const storeRevision = verifyMetadata(db, manifest, databaseVersion);
+    verifyBackupInventory(db, project.id, databaseVersion);
     const artifacts = verifyArtifacts(db);
     const versions = verifyArtifactVersions(db);
     const fileStates = verifyFileStates(db, artifacts);

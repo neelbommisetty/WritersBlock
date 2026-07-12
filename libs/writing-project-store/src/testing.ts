@@ -6,6 +6,8 @@ export {
 } from './internal/node-adapters.js';
 export type {
   ArtifactWritePhase,
+  ProjectBackupDependencies,
+  ProjectBackupPhase,
   ProjectDatabaseFactory,
   ProjectFileScanner,
   ProjectFileScanResult,
