@@ -68,6 +68,7 @@ export interface RepositoryState {
 }
 
 const REQUIRED_PACKAGES = [
+  '@ai-sdk/openai',
   '@electron/fuses',
   '@types/node',
   '@types/react',
@@ -76,6 +77,7 @@ const REQUIRED_PACKAGES = [
   'electron',
   'electron-builder',
   'electron-vite',
+  'ai',
   'playwright',
   'react',
   'react-dom',
@@ -86,6 +88,7 @@ const REQUIRED_PACKAGES = [
 ] as const;
 
 const REQUIRED_REPOSITORY_PACKAGES = [
+  '@ai-sdk/openai',
   '@electron/fuses',
   '@types/node',
   '@types/react',
@@ -95,6 +98,7 @@ const REQUIRED_REPOSITORY_PACKAGES = [
   'electron',
   'electron-builder',
   'electron-vite',
+  'ai',
   'playwright',
   'react',
   'react-dom',
@@ -112,7 +116,7 @@ const REQUIRED_WORKSPACES = new Map([
 ]);
 
 const REQUIRED_DESKTOP_DEPENDENCIES = {
-  dependencies: ['react', 'react-dom', 'zod'],
+  dependencies: ['@ai-sdk/openai', 'ai', 'react', 'react-dom', 'zod'],
   devDependencies: [
     '@electron/fuses',
     '@types/node',

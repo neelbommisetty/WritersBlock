@@ -16,6 +16,7 @@
 - `libs/writing-project-domain/` owns provider-, storage-, UI-, Electron-, and filesystem-independent durable Writing Project contracts and invariants.
 - `libs/writing-project-store/` owns the main-only create/open/close lifecycle, filesystem and built-in `node:sqlite` adapters, validated repositories, and durable write coordination. Keep production capabilities behind domain-oriented methods; only the explicit `/testing` subpath may expose injectable port types. Never expose SQL, database handles, or local paths to the domain package, preload, or renderer.
 - Main-only agent tools bind to one active project session and may compose bounded store repositories into validated artifact identities, exact version/range reads, and cited search snippets. Keep this capability out of preload and renderer IPC; provider runtimes receive the narrow facade rather than a store, database, or filesystem handle.
+- The main-only model registry uses AI SDK Core's `LanguageModel` seam with one lazy direct `@ai-sdk/openai` Responses entry for `gpt-5.4-mini`. Keep `OPENAI_API_KEY` main-only, use `store: false`, keep AI SDK telemetry disabled, and add future providers as reviewed adapters and registry entries rather than rewriting the runtime.
 - Put reusable low-level domain or platform-neutral logic in `libs/`. Reserve `packages/` for concrete user-facing modules such as an API or CLI when one is actually introduced.
 - Reference internal workspaces with `workspace:*`. Do not duplicate domain, rendering, validation, or persistence logic across apps.
 - The accepted stack and dependency rationale live in `docs/architecture/desktop-library-stack.md`; exact versions live in `config/desktop-toolchain-baseline.json`.
@@ -50,6 +51,7 @@
 - Without a marker, automatic restore is permitted only for a literally missing primary or a positive SQLite corruption classification and one uniquely newest compatible verified backup. Never restore locked, newer, logical-invalid, I/O-unavailable, wrong-identity, or tied evidence. After intent recovery and reconciliation, run a nonfatal bounded PASSIVE startup checkpoint; at an idle close boundary, require a successful TRUNCATE checkpoint before closing.
 - After intent recovery, reconcile external Markdown only from a bounded no-follow scan. Apply an issue-free stable plan in one SQLite transaction without writing project files; ambiguous, unsafe, or changing evidence must remain readable, block mutations, and require filesystem resolution plus reopen.
 - Project search accepts bounded plain text, treats it as literal Unicode terms, searches only active current artifacts through the store-owned FTS repository, and returns artifact/version identifiers. Main-only callers must revalidate and materialize any prose through the project-bound read-tool facade.
+- Successful MVP model calls persist one new conversation, writer instruction, terminal succeeded run, and assistant message in one store transaction. Failed or cancelled calls do not write partial agent history; durable in-flight run lifecycle, multi-turn updates, tool activities, and usage history remain deferred.
 - When common behavior is already provided by a well-supported reviewed package, depend on it rather than adding a bespoke helper. Any new cross-cutting runtime, storage, state, IPC, analytics, provider, native, build, or test dependency requires an architecture review first.
 
 ## Toolchain and workspace workflow
@@ -93,10 +95,12 @@
 - Every instrumented feature emits explicit success and failure events with `route`, `method`, `durationMs`, outcome, and only relevant allowlisted identifiers or safe error codes.
 - Use the validated main-process operational event schemas and sink. Do not add generic metadata/property bags, free-form log messages, raw `Error` parameters, or renderer-controlled telemetry channels.
 - Manuscripts, prompts, instructions, model output, tool payloads, provider details, credentials, and local paths never enter logs, analytics, crash reports, or error telemetry.
+- AI SDK telemetry remains disabled and provider requests must not opt into remote response storage; operational events continue to use only WritersBlock's sanitized event union.
 - PostHog transport remains owned by the dedicated telemetry foundation work. When it lands, reuse its approved provider helpers and map the already-sanitized event union; feature code must not instantiate third-party analytics clients directly.
 - Document new event families or naming conventions so downstream dashboards remain coherent.
 - Desktop onboarding event families are `desktop.directory.selection.*`, `desktop.import.preview.*`, `desktop.import.confirm.*`, and `desktop.import.cancel.*`; their fixed routes are the matching allowlisted onboarding IPC channels.
 - Artifact inventory, reads, and explicit saves emit `desktop.artifact.list.*`, `desktop.artifact.read.*`, and `desktop.artifact.save.*` on the fixed `workspace:list-artifacts`, `workspace:read-artifact`, and `workspace:save-artifact` routes. Emit only bounded count/state/status or error code; never log content, selection, identity, type, title, or paths.
+- Main-only model runs emit `desktop.agent.run.succeeded`, `desktop.agent.run.failed`, or `desktop.agent.run.cancelled` on the fixed `agent:run` route. Emit only duration, outcome, and a fixed error code; never emit provider/model names, usage, instructions, source manifests, tool input/output, message content, credentials, or paths.
 
 ## Packaging and release boundaries
 

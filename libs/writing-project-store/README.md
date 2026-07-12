@@ -8,7 +8,10 @@ history, file availability, indexes, and recovery metadata.
 The public surface contains strict `writersblock.json` contracts, safe
 project-relative artifact paths, create/open/close lifecycle functions,
 validated read repositories, and serialized artifact create/version-commit
-commands. The `artifactSearch` repository accepts only bounded plain-text terms
+commands. `recordAgentExchange()` atomically appends one new conversation,
+writer instruction, succeeded run, and assistant response after a successful
+MVP provider call; failed and cancelled calls do not create partial history.
+The `artifactSearch` repository accepts only bounded plain-text terms
 and returns active artifact/current-version identities in deterministic FTS5
 rank order; SQL, raw MATCH grammar, prose, paths, and database handles remain
 private. Writes fsync staged Markdown, commit a complete durable intent,
@@ -112,9 +115,10 @@ run the generator in check mode and fail on drift.
 
 Schema migrations are append-only. Schema v2 adds the monotonic store revision,
 and schema v3 replaces the previously unused backup placeholder with strict
-verified inventory. Opening a verified schema-v1 or schema-v2 project applies
-the pending migrations and atomically publishes the current manifest before
-write recovery or file reconciliation.
+verified inventory. Schema v4 adds normalized conversation, message, and agent
+run history for successful exchanges. Opening any verified schema-v1 through
+schema-v3 project applies the pending migrations and atomically publishes the
+current manifest before write recovery or file reconciliation.
 
 SQLite and filesystem capabilities must remain inside this package and the
 Electron main process. Do not import it from preload or renderer code, and do

@@ -139,6 +139,28 @@ const EVENTS = [
     outcome: 'failure',
     route: 'project:cancel-import',
   },
+  {
+    ...BASE_EVENT,
+    event: 'desktop.agent.run.succeeded',
+    method: 'RUN',
+    outcome: 'success',
+    route: 'agent:run',
+  },
+  {
+    ...BASE_EVENT,
+    errorCode: 'PROVIDER_UNAVAILABLE',
+    event: 'desktop.agent.run.failed',
+    method: 'RUN',
+    outcome: 'failure',
+    route: 'agent:run',
+  },
+  {
+    ...BASE_EVENT,
+    event: 'desktop.agent.run.cancelled',
+    method: 'RUN',
+    outcome: 'cancelled',
+    route: 'agent:run',
+  },
 ] as const satisfies readonly DesktopOperationalEvent[];
 
 describe('desktop operational events', () => {
@@ -168,8 +190,14 @@ describe('desktop operational events', () => {
       { ...EVENTS[10], content: 'private artifact prose' },
       { ...EVENTS[8], artifactId: 'private-id' },
       { ...EVENTS[9], errorCode: 'RAW_STORE_ERROR' },
+      { ...EVENTS[15], errorCode: 'RAW_PROVIDER_ERROR' },
+      { ...EVENTS[14], provider: 'openai' },
+      { ...EVENTS[16], tokenCount: 100 },
     ].map((event) => DesktopOperationalEventSchema.safeParse(event).success);
     expect(results).toEqual([
+      false,
+      false,
+      false,
       false,
       false,
       false,

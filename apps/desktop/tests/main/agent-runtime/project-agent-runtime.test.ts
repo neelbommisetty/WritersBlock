@@ -1,0 +1,289 @@
+import { APICallError, type LanguageModel } from 'ai';
+import { MockLanguageModelV3, mockValues } from 'ai/test';
+import {
+  BUILTIN_ARTIFACT_TYPES,
+  createArtifactId,
+  createArtifactVersionId,
+  createProjectId,
+  hashContent,
+} from '@writers-block/writing-project-domain';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  createProjectAgentRuntime,
+  ProjectAgentRunError,
+  type ProjectAgentRuntimeDependencies,
+} from '../../../src/main/agent-runtime/project-agent-runtime.js';
+import type { AgentModelProviderRegistry } from '../../../src/main/agent-runtime/model-provider-registry.js';
+import { createAgentModelProviderRegistry } from '../../../src/main/agent-runtime/model-provider-registry.js';
+import {
+  ProjectReadToolError,
+  type ProjectReadTools,
+} from '../../../src/main/agent-tools/project-read-tools.js';
+
+const projectId = createProjectId();
+const artifactId = createArtifactId();
+const versionId = createArtifactVersionId();
+type MockGenerateResult = Awaited<ReturnType<MockLanguageModelV3['doGenerate']>>;
+
+function usage(input = 11, output = 5) {
+  return {
+    inputTokens: { cacheRead: 0, cacheWrite: 0, noCache: input, total: input },
+    outputTokens: { reasoning: 0, text: output, total: output },
+  };
+}
+
+function textResponse(text: string): MockGenerateResult {
+  return {
+    content: [{ text, type: 'text' as const }],
+    finishReason: { raw: 'stop', unified: 'stop' as const },
+    usage: usage(),
+    warnings: [],
+  };
+}
+
+function modelWithResponses(...responses: MockGenerateResult[]): MockLanguageModelV3 {
+  const next = mockValues<MockGenerateResult>(...responses);
+  return new MockLanguageModelV3({ doGenerate: () => Promise.resolve(next()) });
+}
+
+function modelRegistry(model: LanguageModel): AgentModelProviderRegistry {
+  return {
+    resolve: () => ({
+      languageModel: model,
+      providerOptions: { openai: { parallelToolCalls: false, store: false } },
+      reference: { model: 'gpt-5.4-mini', provider: 'openai' },
+    }),
+  };
+}
+
+function projectTools() {
+  const listArtifacts = vi.fn<ProjectReadTools['listArtifacts']>(() => ({
+    artifacts: [
+      {
+        artifactId,
+        artifactType: BUILTIN_ARTIFACT_TYPES.manuscript,
+        availability: 'present' as const,
+        title: 'Harbor opening',
+        versionId,
+      },
+    ],
+    truncated: false,
+  }));
+  const readArtifact = vi.fn<ProjectReadTools['readArtifact']>(() => ({
+    artifactId,
+    artifactType: BUILTIN_ARTIFACT_TYPES.manuscript,
+    availability: 'present' as const,
+    range: { end: 4, start: 0, unit: 'utf16-code-unit' as const },
+    text: 'café',
+    title: 'Harbor opening',
+    totalUtf16Length: 4,
+    truncated: false,
+    versionId,
+  }));
+  const searchProject = vi.fn<ProjectReadTools['searchProject']>(() => ({
+    results: [],
+    truncated: false,
+  }));
+  return {
+    listArtifacts,
+    readArtifact,
+    searchProject,
+  };
+}
+
+function timestamps() {
+  const values = ['2026-07-12T21:00:00.000Z', '2026-07-12T21:00:01.000Z'];
+  return () => values.shift() ?? '2026-07-12T21:00:01.000Z';
+}
+
+function exchangeRecorder() {
+  return vi.fn<ProjectAgentRuntimeDependencies['recordAgentExchange']>(() => Promise.resolve());
+}
+
+describe('project-scoped AI SDK runtime', () => {
+  it('maps missing main-process credentials without starting provider or persistence work', async () => {
+    const recordAgentExchange = exchangeRecorder();
+    const runtime = createProjectAgentRuntime({
+      createProjectReadTools: () => projectTools(),
+      models: createAgentModelProviderRegistry({ readOpenAIApiKey: () => undefined }),
+      recordAgentExchange,
+    });
+
+    await expect(runtime.run({ instruction: 'Review this.', projectId })).rejects.toEqual(
+      new ProjectAgentRunError('CONFIGURATION_REQUIRED', false),
+    );
+    expect(recordAgentExchange).not.toHaveBeenCalled();
+  });
+
+  it('persists one successful grounded exchange and returns bounded total usage', async () => {
+    const model = new MockLanguageModelV3({ doGenerate: textResponse('Grounded answer.') });
+    const tools = projectTools();
+    const recordAgentExchange = exchangeRecorder();
+    const runtime = createProjectAgentRuntime({
+      createProjectReadTools: () => tools,
+      models: modelRegistry(model),
+      now: timestamps(),
+      recordAgentExchange,
+    });
+
+    const result = await runtime.run({
+      instruction: 'What happens at the harbor?',
+      projectId,
+      sources: [
+        {
+          artifactId,
+          category: 'selected-text',
+          range: { end: 4, start: 0, unit: 'utf16-code-unit' },
+          versionId,
+        },
+      ],
+    });
+
+    expect(result).toMatchObject({
+      text: 'Grounded answer.',
+      usage: { inputTokens: 11, outputTokens: 5, totalTokens: 16 },
+    });
+    expect(recordAgentExchange).toHaveBeenCalledOnce();
+    const command = recordAgentExchange.mock.calls[0]?.[1];
+    if (command === undefined) throw new Error('Expected a recorded exchange.');
+    expect(command?.run.sourceManifest).toEqual([
+      {
+        category: 'selected-text',
+        contentHash: hashContent('café'),
+        source: {
+          artifactId,
+          range: { end: 4, start: 0, unit: 'utf16-code-unit' },
+          versionId,
+        },
+      },
+    ]);
+    expect(command?.assistantMessage.provenance).toMatchObject({
+      model: { model: 'gpt-5.4-mini', provider: 'openai' },
+      runId: command.run.id,
+    });
+    expect(JSON.stringify(result)).not.toMatch(/api|prompt|provider|path|café/iu);
+  });
+
+  it('lets AI SDK own the tool loop and records exact read evidence', async () => {
+    const model = modelWithResponses(
+      {
+        content: [
+          {
+            input: JSON.stringify({ artifactId, versionId }),
+            toolCallId: 'call-1',
+            toolName: 'read_project_artifact',
+            type: 'tool-call',
+          },
+        ],
+        finishReason: { raw: 'tool_calls', unified: 'tool-calls' },
+        usage: usage(7, 2),
+        warnings: [],
+      },
+      textResponse('The harbor opens the scene.'),
+    );
+    const tools = projectTools();
+    const recordAgentExchange = exchangeRecorder();
+    const runtime = createProjectAgentRuntime({
+      createProjectReadTools: () => tools,
+      models: modelRegistry(model),
+      now: timestamps(),
+      recordAgentExchange,
+    });
+
+    const result = await runtime.run({ instruction: 'Summarize the opening.', projectId });
+
+    expect(result.text).toBe('The harbor opens the scene.');
+    expect(tools.readArtifact).toHaveBeenCalledOnce();
+    expect(tools.readArtifact.mock.calls[0]?.[0]).toEqual({ artifactId, versionId });
+    const toolOptions = tools.readArtifact.mock.calls[0]?.[1];
+    expect(toolOptions?.signal).toBeInstanceOf(AbortSignal);
+    const command = recordAgentExchange.mock.calls[0]?.[1];
+    if (command === undefined) throw new Error('Expected a recorded exchange.');
+    expect(command.run.sourceManifest).toEqual([
+      expect.objectContaining({
+        category: 'citation',
+        contentHash: hashContent('café'),
+      }),
+    ]);
+    expect(model.doGenerateCalls).toHaveLength(2);
+  });
+
+  it('maps provider failure safely, writes no history, and permits a fresh retry', async () => {
+    let calls = 0;
+    const model = new MockLanguageModelV3({
+      doGenerate: (): Promise<MockGenerateResult> => {
+        calls += 1;
+        if (calls === 1) {
+          throw new APICallError({
+            isRetryable: false,
+            message: '/private/project provider response body',
+            requestBodyValues: { prompt: 'private' },
+            statusCode: 503,
+            url: 'https://api.openai.com/private',
+          });
+        }
+        return Promise.resolve(textResponse('Retry succeeded.'));
+      },
+    });
+    const recordAgentExchange = exchangeRecorder();
+    const runtime = createProjectAgentRuntime({
+      createProjectReadTools: () => projectTools(),
+      models: modelRegistry(model),
+      now: timestamps(),
+      recordAgentExchange,
+    });
+
+    await expect(runtime.run({ instruction: 'Review this.', projectId })).rejects.toEqual(
+      new ProjectAgentRunError('PROVIDER_UNAVAILABLE', false),
+    );
+    expect(recordAgentExchange).not.toHaveBeenCalled();
+
+    await expect(runtime.run({ instruction: 'Review this.', projectId })).resolves.toMatchObject({
+      text: 'Retry succeeded.',
+    });
+    expect(recordAgentExchange).toHaveBeenCalledOnce();
+  });
+
+  it('cancels before provider work and rejects a project switch during tool execution', async () => {
+    const model = modelWithResponses(
+      {
+        content: [
+          {
+            input: JSON.stringify({ artifactId, versionId }),
+            toolCallId: 'call-stale',
+            toolName: 'read_project_artifact',
+            type: 'tool-call',
+          },
+        ],
+        finishReason: { raw: 'tool_calls', unified: 'tool-calls' },
+        usage: usage(),
+        warnings: [],
+      },
+      textResponse('Should be discarded.'),
+    );
+    const tools = projectTools();
+    tools.readArtifact.mockImplementation(() => {
+      throw new ProjectReadToolError('STALE_PROJECT');
+    });
+    const recordAgentExchange = exchangeRecorder();
+    const runtime = createProjectAgentRuntime({
+      createProjectReadTools: () => tools,
+      models: modelRegistry(model),
+      now: timestamps(),
+      recordAgentExchange,
+    });
+
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      runtime.run({ instruction: 'Review this.', projectId }, { signal: controller.signal }),
+    ).rejects.toEqual(new ProjectAgentRunError('CANCELLED', true));
+    expect(model.doGenerateCalls).toHaveLength(0);
+
+    await expect(runtime.run({ instruction: 'Review this.', projectId })).rejects.toEqual(
+      new ProjectAgentRunError('STALE_PROJECT', true),
+    );
+    expect(recordAgentExchange).not.toHaveBeenCalled();
+  });
+});

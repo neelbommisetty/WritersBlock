@@ -7,10 +7,75 @@ import {
   ArtifactWorkspaceErrorSchema,
 } from '../../contracts/artifact-workspace.js';
 import { OnboardingErrorCodeSchema } from '../../contracts/project-onboarding.js';
+import type { ProjectAgentRunErrorCode } from '../agent-runtime/project-agent-runtime.js';
 
 const durationMs = z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const occurredAt = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const appVersion = z.string().trim().min(1).max(64);
+
+const projectAgentRunErrorCodes = {
+  AUTHENTICATION_FAILED: true,
+  CANCELLED: true,
+  CONFIGURATION_REQUIRED: true,
+  INTERNAL_ERROR: true,
+  INVALID_REQUEST: true,
+  PERSISTENCE_FAILED: true,
+  PROVIDER_RATE_LIMITED: true,
+  PROVIDER_RESPONSE_INVALID: true,
+  PROVIDER_UNAVAILABLE: true,
+  STALE_PROJECT: true,
+  TOOL_FAILED: true,
+} as const satisfies Record<ProjectAgentRunErrorCode, true>;
+
+const ProjectAgentRunErrorCodeSchema = z.enum(
+  Object.keys(projectAgentRunErrorCodes) as [
+    ProjectAgentRunErrorCode,
+    ...ProjectAgentRunErrorCode[],
+  ],
+);
+
+const AgentRunSucceededEventSchema = z
+  .object({
+    appVersion,
+    durationMs,
+    event: z.literal('desktop.agent.run.succeeded'),
+    method: z.literal('RUN'),
+    occurredAt,
+    outcome: z.literal('success'),
+    process: z.literal('main'),
+    route: z.literal('agent:run'),
+    schemaVersion: z.literal(1),
+  })
+  .strict();
+
+const AgentRunFailedEventSchema = z
+  .object({
+    appVersion,
+    durationMs,
+    errorCode: ProjectAgentRunErrorCodeSchema,
+    event: z.literal('desktop.agent.run.failed'),
+    method: z.literal('RUN'),
+    occurredAt,
+    outcome: z.literal('failure'),
+    process: z.literal('main'),
+    route: z.literal('agent:run'),
+    schemaVersion: z.literal(1),
+  })
+  .strict();
+
+const AgentRunCancelledEventSchema = z
+  .object({
+    appVersion,
+    durationMs,
+    event: z.literal('desktop.agent.run.cancelled'),
+    method: z.literal('RUN'),
+    occurredAt,
+    outcome: z.literal('cancelled'),
+    process: z.literal('main'),
+    route: z.literal('agent:run'),
+    schemaVersion: z.literal(1),
+  })
+  .strict();
 
 const StartupSucceededEventSchema = z
   .object({
@@ -347,6 +412,9 @@ const ImportFailedEventSchema = z
   });
 
 export const DesktopOperationalEventSchema = z.union([
+  AgentRunSucceededEventSchema,
+  AgentRunFailedEventSchema,
+  AgentRunCancelledEventSchema,
   StartupSucceededEventSchema,
   StartupFailedEventSchema,
   HealthSucceededEventSchema,

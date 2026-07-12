@@ -4,6 +4,7 @@ export { createJsonLinesSink } from './json-lines-sink.js';
 export type { DesktopEventSink, JsonLinesSinkDependencies } from './json-lines-sink.js';
 export { createDesktopOperationalRecorder } from './operational-recorder.js';
 export type {
+  AgentRunOperationalAttempt,
   ArtifactListOperationalAttempt,
   ArtifactReadOperationalAttempt,
   ArtifactSaveOperationalAttempt,

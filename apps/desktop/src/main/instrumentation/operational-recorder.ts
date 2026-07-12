@@ -8,11 +8,18 @@ import type {
 } from '../../contracts/artifact-workspace.js';
 import type { OnboardingError } from '../../contracts/project-onboarding.js';
 import type { ProjectId } from '@writers-block/writing-project-domain';
+import type { ProjectAgentRunErrorCode } from '../agent-runtime/project-agent-runtime.js';
 import type { DesktopOperationalEvent } from './desktop-events.js';
 import type { DesktopEventSink } from './json-lines-sink.js';
 
 export interface OperationalAttempt {
   failed(): void;
+  succeeded(): void;
+}
+
+export interface AgentRunOperationalAttempt {
+  cancelled(): void;
+  failed(code: ProjectAgentRunErrorCode): void;
   succeeded(): void;
 }
 
@@ -72,6 +79,7 @@ export interface ImportCancelOperationalAttempt {
 }
 
 export interface DesktopOperationalRecorder {
+  beginAgentRun(): AgentRunOperationalAttempt;
   beginDirectorySelection(purpose: DirectorySelectionPurpose): DirectorySelectionOperationalAttempt;
   beginHealth(): HealthOperationalAttempt;
   beginArtifactList(): ArtifactListOperationalAttempt;
@@ -127,6 +135,58 @@ export function createDesktopOperationalRecorder({
   });
 
   return Object.freeze({
+    beginAgentRun(): AgentRunOperationalAttempt {
+      const startedAt = readNow();
+      let completed = false;
+      return Object.freeze({
+        cancelled(): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              event: 'desktop.agent.run.cancelled',
+              method: 'RUN',
+              outcome: 'cancelled',
+              route: 'agent:run',
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+        failed(errorCode: ProjectAgentRunErrorCode): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              errorCode,
+              event: 'desktop.agent.run.failed',
+              method: 'RUN',
+              outcome: 'failure',
+              route: 'agent:run',
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+        succeeded(): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              event: 'desktop.agent.run.succeeded',
+              method: 'RUN',
+              outcome: 'success',
+              route: 'agent:run',
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+      });
+    },
     beginDirectorySelection(
       purpose: DirectorySelectionPurpose,
     ): DirectorySelectionOperationalAttempt {

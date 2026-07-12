@@ -4,6 +4,9 @@ import { app, BrowserWindow, dialog, ipcMain, net, protocol, session } from 'ele
 
 import { DESKTOP_PROTOCOL_VERSION } from '../contracts/desktop-api.js';
 import { createApplicationService, type ApplicationService } from './application-service.js';
+import { loadDevelopmentProviderEnvironment } from './agent-runtime/development-provider-environment.js';
+import { createAgentModelProviderRegistry } from './agent-runtime/model-provider-registry.js';
+import { createProjectAgentRuntime } from './agent-runtime/project-agent-runtime.js';
 import { publishLifecycleStatus, registerApplicationIpc } from './application-ipc.js';
 import { runApplicationStartup } from './application-startup.js';
 import { createDesktopOperationalRecorder, createJsonLinesSink } from './instrumentation/index.js';
@@ -148,13 +151,22 @@ void runApplicationStartup({
     registerWritersBlockSchemePrivileges(protocol);
     app.enableSandbox();
     await app.whenReady();
+    loadDevelopmentProviderEnvironment({ appPath: app.getAppPath(), isPackaged: app.isPackaged });
     const projectSession: ProjectSession = createProjectSession();
     const lifecycle = createProjectLifecycleService({
       events: operationalEvents,
       recentProjects: createNodeRecentProjectRepository(join(app.getPath('userData'), 'state')),
       session: projectSession,
     });
+    const agentRuntime = createProjectAgentRuntime({
+      beginOperationalAttempt: () => operationalEvents.beginAgentRun(),
+      createProjectReadTools: (projectId) => projectSession.createProjectReadTools(projectId),
+      models: createAgentModelProviderRegistry(),
+      recordAgentExchange: (projectId, command) =>
+        projectSession.recordAgentExchange(projectId, command),
+    });
     const service = createApplicationService({
+      agentRuntime,
       getAppVersion: () => app.getVersion(),
       session: projectSession,
     });

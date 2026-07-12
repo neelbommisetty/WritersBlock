@@ -30,11 +30,22 @@ is unsupported because committed WAL state may still be required beside the
 primary database. The package README is the user-facing source of truth for the
 layout, supported files, safe-copy procedure, and recovery expectations.
 
-The checked initial schema covers only the project, artifacts, immutable
-versions, per-artifact file availability, one serialized write intent,
-current-artifact FTS, and backup inventory needed by NEE-65 through NEE-67.
-Later features add their own tables instead of prematurely normalizing every
-durable domain record.
+The checked initial schema covers the project, artifacts, immutable versions,
+per-artifact file availability, one serialized write intent, current-artifact
+FTS, and the original backup inventory needed by NEE-65 through NEE-67. The
+append-only schema-v4 migration adds normalized conversations, messages, and
+agent runs for the first AI revision loop without changing that initial
+migration.
+
+The MVP agent-history write is intentionally one bounded SQLite transaction
+after provider success. It inserts a new conversation, the writer instruction,
+one terminal succeeded run, and the assistant message with matching provenance,
+then advances `storeRevision` once. Domain graph validation runs before the
+transaction and read-only startup verification materializes and validates the
+same records. Provider failure or cancellation makes no history write and never
+changes project Markdown. Durable in-flight/failed run lifecycle, multi-turn
+conversation updates, tool-activity rows, and usage or cost history remain
+deferred.
 
 The main-only store owns project search. Its public `artifactSearch` repository
 accepts bounded plain-text input, converts only literal Unicode terms into a

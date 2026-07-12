@@ -3,10 +3,13 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 
 import {
+  AgentRunSchema,
   ArtifactSchema,
   ArtifactIdSchema,
   ArtifactVersionSchema,
+  ConversationSchema,
   hashContent,
+  MessageSchema,
   ProjectSchema,
   projectRelativeMarkdownPathKey,
   TimestampSchema,
@@ -15,6 +18,9 @@ import {
   type ArtifactId,
   type ArtifactVersion,
   type ArtifactVersionId,
+  type AgentRun,
+  type Conversation,
+  type Message,
   type Project,
   type WritingProjectGraph,
 } from '@writers-block/writing-project-domain';
@@ -31,6 +37,7 @@ import type {
   OpenWritingProjectStoreInput,
   ProjectRepository,
   ProjectBackupSummary,
+  RecordAgentExchangeCommand,
   ProjectStoreStartupStatus,
   ProjectReconciliationChange,
   ProjectReconciliationResult,
@@ -46,6 +53,12 @@ import type {
 } from './internal/ports.js';
 import { executeArtifactWrite } from './internal/writes.js';
 import { searchProjectArtifacts } from './internal/artifact-search.js';
+import {
+  loadAgentRuns,
+  loadConversations,
+  loadMessages,
+  recordAgentExchange,
+} from './internal/agent-history.js';
 import { recoverArtifactWrite } from './internal/recovery.js';
 import { applyProjectFileReconciliation } from './internal/reconciliation-apply.js';
 import { planProjectFileReconciliation } from './internal/reconciliation.js';
@@ -68,6 +81,7 @@ import {
   type VerifiedProjectDatabase,
 } from './internal/database-verification.js';
 import {
+  CURRENT_DATABASE_VERSION,
   createProjectManifest,
   parseProjectManifestJson,
   ProjectManifestError,
@@ -320,9 +334,9 @@ class SqliteProjectStore implements WritingProjectStore {
         artifacts,
         artifactVersions: loadArtifactVersions(this.db),
         artifactRelations: [],
-        conversations: [],
-        messages: [],
-        agentRuns: [],
+        conversations: loadConversations(this.db),
+        messages: loadMessages(this.db),
+        agentRuns: loadAgentRuns(this.db),
         toolActivities: [],
         revisionProposals: [],
         decisions: [],
@@ -398,6 +412,14 @@ class SqliteProjectStore implements WritingProjectStore {
     });
   }
 
+  async recordAgentExchange(command: RecordAgentExchangeCommand): Promise<void> {
+    this.assertWritable();
+    const parsed = this.parseAgentExchange(command);
+    await this.enqueueOperation(() => {
+      recordAgentExchange(this.db, this.readGraph(), parsed);
+    });
+  }
+
   async createBackup(): Promise<ProjectBackupSummary> {
     this.assertWritable();
     return await this.enqueueOperation(() =>
@@ -442,6 +464,24 @@ class SqliteProjectStore implements WritingProjectStore {
       return {
         artifact: ArtifactSchema.parse(artifactInput),
         version: ArtifactVersionSchema.parse(versionInput),
+      };
+    } catch {
+      throw new ProjectStoreError('write-conflict');
+    }
+  }
+
+  private parseAgentExchange(command: RecordAgentExchangeCommand): {
+    conversation: Conversation;
+    instructionMessage: Message;
+    run: AgentRun;
+    assistantMessage: Message;
+  } {
+    try {
+      return {
+        conversation: ConversationSchema.parse(command.conversation),
+        instructionMessage: MessageSchema.parse(command.instructionMessage),
+        run: AgentRunSchema.parse(command.run),
+        assistantMessage: MessageSchema.parse(command.assistantMessage),
       };
     } catch {
       throw new ProjectStoreError('write-conflict');
@@ -493,7 +533,14 @@ function initializeDatabase(db: DatabaseSync, project: Project): void {
       `INSERT INTO store_metadata
         (slot, format, schema_version, project_id, created_at, store_revision)
        VALUES (?, ?, ?, ?, ?, ?)`,
-    ).run(1, 'writersblock-project-store', 3, project.id, project.createdAt, 0);
+    ).run(
+      1,
+      'writersblock-project-store',
+      CURRENT_DATABASE_VERSION,
+      project.id,
+      project.createdAt,
+      0,
+    );
     db.exec('COMMIT');
   } catch {
     if (db.isTransaction) db.exec('ROLLBACK');

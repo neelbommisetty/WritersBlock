@@ -17,6 +17,7 @@ import {
 
 import { ProjectBackupIdSchema, type ArtifactFileAvailability } from '../contracts.js';
 import { ProjectStoreError } from '../errors.js';
+import { loadAgentRuns, loadConversations, loadMessages } from './agent-history.js';
 import { CURRENT_DATABASE_VERSION, type ProjectManifest } from '../manifest.js';
 import { WRITERSBLOCK_APPLICATION_ID } from '../migrations/apply.js';
 import { BUNDLED_MIGRATIONS, GENERATED_DATABASE_VERSION } from '../migrations/generated.js';
@@ -419,15 +420,18 @@ function emptyGraph(
   project: WritingProjectGraph['project'],
   artifacts: Artifact[],
   versions: ArtifactVersion[],
+  conversations: WritingProjectGraph['conversations'] = [],
+  messages: WritingProjectGraph['messages'] = [],
+  agentRuns: WritingProjectGraph['agentRuns'] = [],
 ): WritingProjectGraph {
   return {
     project,
     artifacts,
     artifactVersions: versions,
     artifactRelations: [],
-    conversations: [],
-    messages: [],
-    agentRuns: [],
+    conversations,
+    messages,
+    agentRuns,
     toolActivities: [],
     revisionProposals: [],
     decisions: [],
@@ -461,7 +465,10 @@ export function verifyProjectDatabaseReadOnly(
     const artifacts = verifyArtifacts(db);
     const versions = verifyArtifactVersions(db);
     const fileStates = verifyFileStates(db, artifacts);
-    const graph = emptyGraph(project, artifacts, versions);
+    const conversations = databaseVersion >= 4 ? loadConversations(db) : [];
+    const messages = databaseVersion >= 4 ? loadMessages(db) : [];
+    const agentRuns = databaseVersion >= 4 ? loadAgentRuns(db) : [];
+    const graph = emptyGraph(project, artifacts, versions, conversations, messages, agentRuns);
     if (!validateWritingProjectGraph(graph).valid) invalid();
     verifySearchIndex(db, artifacts, versions);
     const writeIntentCount = verifyWriteIntent(db, graph);

@@ -15,6 +15,11 @@ import {
   type SaveArtifactResult,
 } from '../contracts/artifact-workspace.js';
 import { ProjectSessionArtifactError, type ProjectSession } from './project-session.js';
+import type {
+  ProjectAgentRunInput,
+  ProjectAgentRunResult,
+} from './agent-runtime/project-agent-runtime-contracts.js';
+import type { ProjectAgentRuntime } from './agent-runtime/project-agent-runtime.js';
 
 export interface ApplicationService {
   health: (request: HealthRequest) => Promise<HealthResponse>;
@@ -25,8 +30,16 @@ export interface ApplicationService {
   saveArtifact: (request: SaveArtifactRequest) => Promise<SaveArtifactResult>;
 }
 
+export interface MainApplicationService extends ApplicationService {
+  runProjectAgent: (
+    input: ProjectAgentRunInput,
+    options?: { readonly signal?: AbortSignal },
+  ) => Promise<ProjectAgentRunResult>;
+}
+
 export interface ApplicationServiceDependencies {
   getAppVersion(): string;
+  readonly agentRuntime: ProjectAgentRuntime;
   readonly session: Pick<ProjectSession, 'listProjectArtifacts' | 'readArtifact' | 'saveArtifact'>;
 }
 
@@ -46,7 +59,7 @@ function recoveryAction(code: ProjectSessionArtifactError['code']) {
 
 export function createApplicationService(
   dependencies: ApplicationServiceDependencies,
-): ApplicationService {
+): MainApplicationService {
   return {
     health(request) {
       return Promise.resolve({
@@ -95,6 +108,9 @@ export function createApplicationService(
           }),
         );
       }
+    },
+    runProjectAgent(input, options) {
+      return dependencies.agentRuntime.run(input, options);
     },
     async saveArtifact(request) {
       try {

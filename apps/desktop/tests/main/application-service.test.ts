@@ -1,6 +1,9 @@
 import {
+  createAgentRunId,
   createArtifactId,
   createArtifactVersionId,
+  createConversationId,
+  createMessageId,
   createProjectId,
 } from '@writers-block/writing-project-domain';
 import { describe, expect, it, vi } from 'vitest';
@@ -18,6 +21,30 @@ const request = () => ({
 });
 
 describe('application service artifact workspace', () => {
+  it('keeps the project agent runtime main-only while delegating the product call', async () => {
+    const output = {
+      assistantMessageId: createMessageId(),
+      conversationId: createConversationId(),
+      runId: createAgentRunId(),
+      text: 'Grounded answer.',
+      usage: { inputTokens: 10, outputTokens: 4, totalTokens: 14 },
+    };
+    const run = vi.fn().mockResolvedValue(output);
+    const service = createApplicationService({
+      agentRuntime: { run },
+      getAppVersion: () => '0.1.0',
+      session: {
+        listProjectArtifacts: vi.fn(),
+        readArtifact: vi.fn(),
+        saveArtifact: vi.fn(),
+      },
+    });
+    const input = { instruction: 'Review this.', projectId: createProjectId() };
+
+    await expect(service.runProjectAgent(input)).resolves.toEqual(output);
+    expect(run).toHaveBeenCalledWith(input, undefined);
+  });
+
   it('passes exact artifact read and save commands to the project session', async () => {
     const input = request();
     const versionId = createArtifactVersionId();
@@ -40,6 +67,7 @@ describe('application service artifact workspace', () => {
       versionId,
     });
     const service = createApplicationService({
+      agentRuntime: { run: vi.fn() },
       getAppVersion: () => '0.1.0',
       session: { listProjectArtifacts: vi.fn(), readArtifact, saveArtifact },
     });
@@ -77,6 +105,7 @@ describe('application service artifact workspace', () => {
   ] as const)('maps %s to bounded recovery copy inputs', async (code, recoveryAction) => {
     const input = request();
     const service = createApplicationService({
+      agentRuntime: { run: vi.fn() },
       getAppVersion: () => '0.1.0',
       session: {
         listProjectArtifacts: vi.fn(),

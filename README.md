@@ -14,13 +14,22 @@ import review, a grouped project navigator, and a minimal raw Markdown artifact
 editor with stable cross-space selection, honest unavailable states, and generic
 recovery UI.
 
+The main process also owns a project-scoped AI SDK runtime. It uses AI SDK
+Core's provider-neutral tool loop and registry with one direct OpenAI Responses
+adapter (`gpt-5.4-mini`), exposes only the bounded list/read/search project
+tools, and persists a successful conversation, writer instruction, run, and
+assistant message atomically. It remains outside preload and renderer IPC until
+the Collaboration controls land. Adding a future provider is an adapter and
+registry-entry change rather than a rewrite of project tools or run semantics.
+
 The revision-first product contract is approved, and the provider-, storage-,
 and UI-independent Writing Project model lives in
 [`libs/writing-project-domain`](./libs/writing-project-domain/README.md). The
 strict portable manifest, create/open/close lifecycle, read repositories,
 serialized Markdown/version writes, deterministic external-file reconciliation,
-checked built-in SQLite schema, bounded literal artifact search, verified local
-recovery, and bounded lifecycle checkpoints live in
+checked built-in SQLite schema, bounded literal artifact search, atomic
+successful agent history, verified local recovery, and bounded lifecycle
+checkpoints live in
 [`libs/writing-project-store`](./libs/writing-project-store/README.md). The
 bounded, non-destructive Markdown/plain-text onboarding scanner and conservative
 artifact-type suggestions live in
@@ -56,6 +65,12 @@ Artifact inventory, reads, and saves use the separate `desktop.artifact.list.*`,
 record only duration, outcome, fixed route/method, bounded count/state/status,
 or safe error code—never artifact identity, type, title, path, or content.
 
+Model calls use `desktop.agent.run.succeeded`, `.failed`, and `.cancelled` on
+the fixed main-only `agent:run` route. These events contain duration, outcome,
+and a fixed error code only. AI SDK telemetry is disabled, OpenAI response
+storage is disabled, and credentials, instructions, sources, tool payloads,
+usage, provider/model names, and output never enter operational events.
+
 The reviewed Electron, build, packaging, IPC, renderer-state, and test choices
 for the desktop scaffold are recorded in the
 [desktop library stack decision](./docs/architecture/desktop-library-stack.md).
@@ -70,6 +85,12 @@ Provider-facing project context stays behind a separate main-only,
 active-project-bound facade that lists artifact identities, reads exact retained
 version ranges, and returns bounded search snippets with UTF-16 citation ranges.
 It is not exposed through preload or renderer IPC.
+
+For local development, an ignored repository-root `.env.local` may provide
+`OPENAI_API_KEY`; only the non-packaged Electron main process loads it. Missing
+provider configuration does not affect create, open, edit, save, or other
+offline project workflows. Packaged credential storage and provider onboarding
+UI remain later MVP work.
 
 ## Tooling
 

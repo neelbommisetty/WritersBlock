@@ -3,6 +3,9 @@ import type {
   ArtifactId,
   ArtifactVersion,
   ArtifactVersionId,
+  AgentRun,
+  Conversation,
+  Message,
   ProjectRelativeMarkdownPath,
   Project,
   Timestamp,
@@ -177,6 +180,7 @@ export interface WritingProjectStore {
   createBackup(): Promise<ProjectBackupSummary>;
   createArtifact(command: CreateArtifactCommand): Promise<void>;
   commitArtifactVersion(command: CommitArtifactVersionCommand): Promise<void>;
+  recordAgentExchange(command: RecordAgentExchangeCommand): Promise<void>;
   close(): void;
 }
 
@@ -188,6 +192,17 @@ export interface CreateArtifactCommand {
 export interface CommitArtifactVersionCommand {
   readonly artifact: Artifact;
   readonly version: ArtifactVersion;
+}
+
+/**
+ * Atomically records one completed MVP interaction. Active run lifecycle and
+ * multi-turn conversation updates intentionally remain outside this command.
+ */
+export interface RecordAgentExchangeCommand {
+  readonly conversation: Conversation;
+  readonly instructionMessage: Message;
+  readonly run: AgentRun;
+  readonly assistantMessage: Message;
 }
 
 export interface CreateWritingProjectStoreInput {

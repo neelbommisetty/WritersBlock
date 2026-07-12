@@ -22,6 +22,7 @@
     "node": ">=22.16.0 <23"
   },
   "dependencies": {
+    "@ai-sdk/openai": "3.0.84",
     "@radix-ui/react-checkbox": "1.3.7",
     "@radix-ui/react-label": "2.1.11",
     "@radix-ui/react-select": "2.3.3",
@@ -30,6 +31,7 @@
     "@writers-block/project-import": "workspace:*",
     "@writers-block/writing-project-domain": "workspace:*",
     "@writers-block/writing-project-store": "workspace:*",
+    "ai": "6.0.224",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "1.24.0",

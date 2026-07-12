@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 import { INITIAL_SCHEMA_SQL } from '../src/schema/initial-schema.ts';
+import { AGENT_HISTORY_MIGRATION_SQL } from '../src/schema/agent-history-migration.ts';
 import { STORE_REVISION_MIGRATION_SQL } from '../src/schema/store-revision-migration.ts';
 import { VERIFIED_BACKUP_INVENTORY_MIGRATION_SQL } from '../src/schema/verified-backup-inventory-migration.ts';
 
@@ -43,6 +44,13 @@ function loadMigrations(): SourceMigration[] {
         .update(VERIFIED_BACKUP_INVENTORY_MIGRATION_SQL)
         .digest('hex')}`,
       sql: VERIFIED_BACKUP_INVENTORY_MIGRATION_SQL,
+    },
+    {
+      sequence: 4,
+      id: '0004-agent-history',
+      storeSchemaVersion: 4,
+      checksum: `sha256:${createHash('sha256').update(AGENT_HISTORY_MIGRATION_SQL).digest('hex')}`,
+      sql: AGENT_HISTORY_MIGRATION_SQL,
     },
   ];
 

@@ -150,6 +150,28 @@ describe('desktop toolchain compatibility baseline', () => {
     expectCode(validateToolchainBaseline(candidate, repository), 'required-package-missing');
   });
 
+  it('requires the reviewed AI SDK runtime and direct provider declarations', () => {
+    const missingBaseline = cloneBaseline();
+    delete missingBaseline.packages.ai;
+    delete missingBaseline.packages['@ai-sdk/openai'];
+    const baselineErrors = validateToolchainBaseline(missingBaseline, cloneRepository());
+    expectCode(baselineErrors, 'required-package-missing');
+
+    const missingWorkspaceDependencies = cloneRepository();
+    const desktopManifest = missingWorkspaceDependencies.manifests.find(
+      (entry) => entry.path === 'apps/desktop/package.json',
+    );
+    if (desktopManifest?.manifest.dependencies === undefined) {
+      throw new Error('Expected desktop dependencies fixture');
+    }
+    delete desktopManifest.manifest.dependencies.ai;
+    delete desktopManifest.manifest.dependencies['@ai-sdk/openai'];
+    expectCode(
+      validateToolchainBaseline(baseline, missingWorkspaceDependencies),
+      'workspace-package-missing',
+    );
+  });
+
   it('requires exact React declaration specs when the desktop workspace declares them', () => {
     const candidate = cloneRepository();
     candidate.manifests.push({

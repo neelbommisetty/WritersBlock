@@ -182,6 +182,7 @@ function emptySession(): ProjectSession {
     current: vi.fn(),
     hasPendingSave: vi.fn(() => false),
     listProjectArtifacts: vi.fn(),
+    recordAgentExchange: vi.fn(),
     readArtifact: vi.fn(),
     saveArtifact: vi.fn(),
     waitForPendingSaves: vi.fn(() => Promise.resolve()),

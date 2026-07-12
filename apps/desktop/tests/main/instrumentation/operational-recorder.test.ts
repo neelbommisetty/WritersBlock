@@ -67,6 +67,57 @@ describe('desktop operational recorder', () => {
     });
   });
 
+  it('records one terminal privacy-safe agent run outcome', () => {
+    const { events, recorder } = createHarness();
+
+    const succeeded = recorder.beginAgentRun();
+    succeeded.succeeded();
+    succeeded.failed('INTERNAL_ERROR');
+    succeeded.cancelled();
+    recorder.beginAgentRun().failed('PROVIDER_UNAVAILABLE');
+    recorder.beginAgentRun().cancelled();
+
+    expect(events).toEqual([
+      {
+        appVersion: '0.1.0',
+        durationMs: 7,
+        event: 'desktop.agent.run.succeeded',
+        method: 'RUN',
+        occurredAt: 1_750_000_000_000,
+        outcome: 'success',
+        process: 'main',
+        route: 'agent:run',
+        schemaVersion: 1,
+      },
+      {
+        appVersion: '0.1.0',
+        durationMs: 7,
+        errorCode: 'PROVIDER_UNAVAILABLE',
+        event: 'desktop.agent.run.failed',
+        method: 'RUN',
+        occurredAt: 1_750_000_000_000,
+        outcome: 'failure',
+        process: 'main',
+        route: 'agent:run',
+        schemaVersion: 1,
+      },
+      {
+        appVersion: '0.1.0',
+        durationMs: 7,
+        event: 'desktop.agent.run.cancelled',
+        method: 'RUN',
+        occurredAt: 1_750_000_000_000,
+        outcome: 'cancelled',
+        process: 'main',
+        route: 'agent:run',
+        schemaVersion: 1,
+      },
+    ] satisfies DesktopOperationalEvent[]);
+    expect(JSON.stringify(events)).not.toMatch(
+      /"(?:projectId|provider|model|tokenCount|prompt|tool|content|message|path)":/iu,
+    );
+  });
+
   it('records one bounded project success or failure with no path or prose fields', () => {
     const { events, recorder } = createHarness();
     const projectId = createProjectId();

@@ -164,18 +164,18 @@ describe('Writing Project store lifecycle', () => {
 
     const upgraded = openWritingProjectStore({ projectDirectory: directory });
     expect(upgraded.storeRevision).toBe(0);
-    expect(upgraded.manifest.store.schemaVersion).toBe(3);
+    expect(upgraded.manifest.store.schemaVersion).toBe(4);
     expect(JSON.parse(readFileSync(join(directory, 'writersblock.json'), 'utf8'))).toEqual(
       upgraded.manifest,
     );
     upgraded.close();
 
     const verified = new DatabaseSync(join(hidden, 'project.sqlite3'), { readOnly: true });
-    expect(verified.prepare('PRAGMA user_version').get()?.user_version).toBe(3);
+    expect(verified.prepare('PRAGMA user_version').get()?.user_version).toBe(4);
     expect(
       verified.prepare('SELECT schema_version, store_revision FROM store_metadata').get(),
     ).toEqual({
-      schema_version: 3,
+      schema_version: 4,
       store_revision: 0,
     });
     verified.close();
@@ -360,7 +360,7 @@ describe('Writing Project store lifecycle', () => {
     });
     newerStore.close();
     const newerDatabase = new DatabaseSync(join(newerDirectory, '.writersblock/project.sqlite3'));
-    newerDatabase.exec('PRAGMA user_version = 4');
+    newerDatabase.exec('PRAGMA user_version = 5');
     newerDatabase.close();
     const newerPrimary = join(newerDirectory, '.writersblock/project.sqlite3');
     const newerBefore = readFileSync(newerPrimary);

@@ -2,7 +2,7 @@
 
 - Status: Accepted for the revision-first MVP
 - Decision owner: NEE-30
-- Last verified: 2026-07-11
+- Last verified: 2026-07-12
 
 This record defines the small, reviewed dependency set used by
 `apps/desktop/`. Exact patch versions and the reproducible runtime baseline are
@@ -100,6 +100,8 @@ Use the following compatible lines for the initial desktop application:
 | Component variants and merging    | `class-variance-authority`, `clsx`, and `tailwind-merge` | 0.7.x / 2.1.x / 3.6.x                                 | Compose bounded shadcn component variants without renderer capabilities      | Maintained small TypeScript utilities; Apache-2.0 / MIT / MIT           |
 | Interface icons                   | `lucide-react`                                           | 1.24.x                                                | Consistent accessible decorative and action icons                            | Lucide project; React 19-compatible; ISC                                |
 | IPC runtime validation            | `zod`                                                    | 4.x                                                   | Strict request, response, event, and error DTO validation                    | TypeScript-first, zero-dependency project with active 4.x releases; MIT |
+| Provider-neutral model runtime    | `ai`                                                     | 6.x                                                   | Typed language-model seam, bounded tool loop, cancellation, and usage        | Vercel-maintained TypeScript SDK; Apache-2.0                            |
+| Initial direct model provider     | `@ai-sdk/openai`                                         | 3.x                                                   | Main-only OpenAI Responses transport without gateway routing                 | Vercel-maintained provider adapter; Apache-2.0                          |
 | Unit and contract tests           | `vitest`                                                 | 4.1.x                                                 | Schemas, handlers, preload wrappers, reducers, and components                | Vitest's supported 4.x security-fix line; MIT                           |
 | Instrumented Electron smoke tests | `playwright`                                             | 1.61.x                                                | Launch an unpacked test app and exercise the narrow bridge across processes  | Microsoft-maintained; Electron API is experimental; Apache-2.0          |
 
@@ -153,6 +155,8 @@ The version snapshot evaluated on 2026-07-11 was:
 | `clsx`                                | 2.1.1             | Compatible 2.1.x            |
 | `tailwind-merge`                      | 3.6.0             | Compatible 3.6.x            |
 | `lucide-react`                        | 1.24.0            | Compatible 1.24.x           |
+| `ai`                                  | 6.0.224           | Compatible 6.x              |
+| `@ai-sdk/openai`                      | 3.0.84            | Compatible 3.x              |
 | `zod`                                 | 4.4.3             | Compatible 4.x              |
 | `vitest`                              | 4.1.10            | Compatible 4.1.x            |
 | `playwright`                          | 1.61.1            | Exact reviewed 1.61.x patch |
@@ -169,6 +173,35 @@ The compatibility verifier itself uses `semver` 7.8.5 (ISC) and
 `semver` prevents bespoke or incorrect range parsing, while its official
 DefinitelyTyped declarations keep the strict TypeScript verifier typed. Neither
 is an application dependency or packaged into WritersBlock.
+
+### Main-only model provider boundary
+
+AI SDK Core owns the provider-neutral `LanguageModel` contract and the bounded
+tool-loop primitive used by the desktop main process. The initial registry has
+one reviewed entry: the direct `@ai-sdk/openai` Responses model
+`gpt-5.4-mini`. It does not use AI Gateway, the OpenAI Agents SDK, or a
+renderer-facing AI client. A future provider adds its AI SDK adapter and a
+registry entry without changing project state, tools, or the runtime contract.
+
+Provider construction is lazy. `OPENAI_API_KEY` is read only when a run resolves
+the OpenAI model, remains in the main process, and is never copied into project
+records or renderer contracts. Requests explicitly use `store: false`, disable
+parallel provider tool calls, and leave AI SDK telemetry disabled. The MVP
+profile allows one retry, eight agent steps, 45 seconds per model step, and 90
+seconds total, with at most 4,000 output tokens per step. Streaming, gateway
+routing, multiple providers, model failover, and provider observability remain
+deferred.
+
+AI SDK Core was selected because its maintained `LanguageModel`, provider
+registry, Zod tool execution, cancellation, retry, and usage contracts remove
+the provider-specific loop WritersBlock would otherwise own. Using the OpenAI
+SDK directly would still require a bespoke cross-provider tool loop. The OpenAI
+Agents SDK would make the first runtime and default tracing more OpenAI-specific;
+LangChain and broader agent frameworks add orchestration surface the MVP does
+not need. AI Gateway is also deferred because a second hosted routing and
+credential service adds no capability to the current direct-key, one-provider
+path. Future direct provider adapters can join the same AI SDK registry after
+their own dependency and privacy review.
 
 ### IPC contract shape
 
@@ -278,6 +311,9 @@ baseline.
 - [Electron automated-testing options](https://www.electronjs.org/docs/latest/tutorial/automated-testing)
 - [Playwright Electron API and limitations](https://playwright.dev/docs/api/class-electron)
 - [Playwright system requirements](https://playwright.dev/docs/intro)
+- [AI SDK provider management](https://ai-sdk.dev/docs/ai-sdk-core/provider-management)
+- [AI SDK tool calling and cancellation](https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling)
+- [AI SDK OpenAI Responses provider](https://ai-sdk.dev/providers/ai-sdk-providers/openai)
 
 License files were checked directly for
 [Electron](https://github.com/electron/electron/blob/main/LICENSE),
@@ -289,6 +325,7 @@ License files were checked directly for
 [React](https://github.com/facebook/react/blob/main/LICENSE),
 [React type declarations](https://github.com/DefinitelyTyped/DefinitelyTyped/blob/master/LICENSE),
 [Zod](https://github.com/colinhacks/zod/blob/main/LICENSE),
+[AI SDK Core and OpenAI adapter](https://github.com/vercel/ai/blob/main/LICENSE),
 [Vitest](https://github.com/vitest-dev/vitest/blob/main/LICENSE), and
 [Playwright](https://github.com/microsoft/playwright/blob/main/LICENSE).
 The verifier-only dependencies use the

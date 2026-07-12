@@ -8,7 +8,11 @@ import {
   type ArtifactVersionId,
   type ProjectId,
 } from '@writers-block/writing-project-domain';
-import { ProjectStoreError, type WritingProjectStore } from '@writers-block/writing-project-store';
+import {
+  ProjectStoreError,
+  type RecordAgentExchangeCommand,
+  type WritingProjectStore,
+} from '@writers-block/writing-project-store';
 
 import {
   ArtifactSnapshotSchema,
@@ -28,6 +32,7 @@ export interface ProjectSession {
   current(): ProjectSummary | undefined;
   hasPendingSave(): boolean;
   listProjectArtifacts(): ProjectArtifactInventoryState;
+  recordAgentExchange(projectId: ProjectId, command: RecordAgentExchangeCommand): Promise<void>;
   readArtifact(input: ReadArtifactInput): ArtifactSnapshot;
   saveArtifact(input: SaveArtifactInput): Promise<SaveArtifactValue>;
   waitForPendingSaves(): Promise<void>;
@@ -220,6 +225,20 @@ export function createProjectSession({
       return active === undefined
         ? ProjectArtifactInventoryStateSchema.parse({ status: 'no-project' })
         : listProjectArtifacts(active);
+    },
+    async recordAgentExchange(projectId, command) {
+      const store = active;
+      if (store === undefined) throw new ProjectSessionArtifactError('NO_ACTIVE_PROJECT');
+      if (store.projects.get().id !== projectId) {
+        throw new ProjectSessionArtifactError('STALE_PROJECT');
+      }
+      const write = store.recordAgentExchange(command);
+      pendingSaves.add(write);
+      try {
+        await write;
+      } finally {
+        pendingSaves.delete(write);
+      }
     },
     readArtifact(input) {
       if (active === undefined) throw new ProjectSessionArtifactError('NO_ACTIVE_PROJECT');
