@@ -20,6 +20,13 @@ export const ProjectBackupIdSchema = z
 
 export type ProjectBackupId = z.infer<typeof ProjectBackupIdSchema>;
 
+export const ProjectRecoveryAttemptIdSchema = z
+  .string()
+  .regex(/^[0-9a-f]{32}$/u)
+  .brand<'ProjectRecoveryAttemptId'>();
+
+export type ProjectRecoveryAttemptId = z.infer<typeof ProjectRecoveryAttemptIdSchema>;
+
 /** Verified backup inventory metadata. Paths and content hashes remain private to the store. */
 export const ProjectBackupSummarySchema = z
   .object({
@@ -57,6 +64,13 @@ export type ProjectBackupSelectionResult =
       ];
     }
   | { readonly status: 'invalid' | 'newer' | 'unavailable' };
+
+export interface ProjectBackupRestoreResult {
+  readonly status: 'restored';
+  readonly attemptId: ProjectRecoveryAttemptId;
+  readonly backup: ProjectBackupCandidateSummary;
+  readonly primaryPreserved: true;
+}
 
 export interface ProjectRepository {
   get(): Project;

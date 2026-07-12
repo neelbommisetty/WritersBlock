@@ -55,6 +55,19 @@ candidate, or any unavailable candidate fails closed without using filenames,
 timestamps, checksums, or filesystem order as a tiebreaker. Public summaries
 contain only opaque ID, schema version, store revision, and byte size.
 
+Verified recovery is a forward-only, resumable operation. It copies the private
+candidate through no-follow descriptors into a mode-`0600` staging file,
+fsyncs and fully revalidates that copy, and then durably publishes strict,
+bounded immutable phase markers containing only opaque IDs and fixed recovery metadata. The
+closed primary SQLite family (`project.sqlite3`, WAL, and SHM) is moved into a
+unique mode-`0700` retained quarantine before the staged database is atomically
+installed and verified again. Every retry derives owned paths from the marker's
+validated IDs and resumes from filesystem identity evidence. Contradictory,
+symlinked, hardlinked, malformed, missing, or changed evidence fails closed.
+An immutable completion record makes marker cleanup resumable. Only recovery
+markers are removed; backups, quarantine, abandoned staging,
+and project Markdown are never deleted or rewritten by recovery.
+
 The store also exposes bounded reconciliation result contracts and a read-only
 artifact-file availability repository. Availability is store-owned metadata
 (`present` or `missing`) and does not change the provider-independent Artifact

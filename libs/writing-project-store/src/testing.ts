@@ -13,6 +13,9 @@ export type {
   ProjectFileScanResult,
   ProjectFileSystem,
   ProjectStoreDependencies,
+  OwnedFileIdentity,
+  OwnedFileObservation,
+  OwnedUtf8File,
 } from './internal/ports.js';
 export {
   findPortablePathCollisions,
@@ -26,3 +29,8 @@ export type {
   InspectBackupCandidatesRequest,
   VerifiedBackupCandidate,
 } from './internal/backup-candidates.js';
+export { hasPendingProjectBackupRestore, restoreProjectBackup } from './internal/backup-restore.js';
+export type {
+  ProjectBackupRestorePhase,
+  RestoreProjectBackupRequest,
+} from './internal/backup-restore.js';

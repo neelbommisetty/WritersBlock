@@ -34,6 +34,7 @@ import type {
   ProjectReconciliationResult,
   WritingProjectStore,
 } from './contracts.js';
+import { ProjectRecoveryAttemptIdSchema } from './contracts.js';
 import { ProjectStoreError } from './errors.js';
 import { nodeProjectStoreDependencies } from './internal/node-adapters.js';
 import type { ProjectFileSystem, ProjectStoreDependencies } from './internal/ports.js';
@@ -48,6 +49,7 @@ import { applyProjectFileReconciliation } from './internal/reconciliation-apply.
 import { planProjectFileReconciliation } from './internal/reconciliation.js';
 import { readStoreRevision } from './internal/store-metadata.js';
 import { createProjectBackup } from './internal/backups.js';
+import { hasPendingProjectBackupRestore, restoreProjectBackup } from './internal/backup-restore.js';
 import {
   configureConnectionSafety,
   configureDatabaseDurability,
@@ -115,6 +117,21 @@ function verifyOwnedProjectPaths(paths: ProjectPaths, fileSystem: ProjectFileSys
   for (const companion of [`${paths.database}-wal`, `${paths.database}-shm`]) {
     const kind = fileSystem.entryKind(companion);
     if (kind !== 'missing' && kind !== 'file') throw new ProjectStoreError('store-invalid');
+  }
+}
+
+function verifyOwnedProjectScaffoldPaths(paths: ProjectPaths, fileSystem: ProjectFileSystem): void {
+  const required = [
+    [paths.root, 'directory'],
+    [paths.hidden, 'directory'],
+    [paths.staging, 'directory'],
+    [paths.backups, 'directory'],
+    [paths.manifest, 'file'],
+  ] as const;
+  for (const [path, expected] of required) {
+    const kind = fileSystem.entryKind(path);
+    if (kind === 'missing') throw new ProjectStoreError('project-not-found');
+    if (kind !== expected) throw new ProjectStoreError('store-invalid');
   }
 }
 
@@ -608,8 +625,22 @@ export function createProjectStoreRuntime(
       const paths = projectPaths(input.projectDirectory);
       let db: DatabaseSync | undefined;
       try {
-        verifyOwnedProjectPaths(paths, dependencies.fileSystem);
+        verifyOwnedProjectScaffoldPaths(paths, dependencies.fileSystem);
         let manifest = parseProjectManifestJson(dependencies.fileSystem.readUtf8(paths.manifest));
+        if (hasPendingProjectBackupRestore(paths.hidden, dependencies.fileSystem)) {
+          restoreProjectBackup({
+            hiddenDirectory: paths.hidden,
+            databasePath: paths.database,
+            backupDirectory: paths.backups,
+            manifest,
+            databases: dependencies.databases,
+            fileSystem: dependencies.fileSystem,
+            createAttemptId: () =>
+              ProjectRecoveryAttemptIdSchema.parse(dependencies.backup.createBackupId()),
+          });
+        }
+        verifyOwnedProjectPaths(paths, dependencies.fileSystem);
+        manifest = parseProjectManifestJson(dependencies.fileSystem.readUtf8(paths.manifest));
         const probed = verifyDatabaseBeforeWritableOpen(paths.database, manifest, dependencies);
         verifyOwnedProjectPaths(paths, dependencies.fileSystem);
         db = dependencies.databases.open(paths.database);

@@ -48,7 +48,7 @@ export interface InspectBackupCandidatesRequest {
   readonly manifest: ProjectManifest;
 }
 
-type CandidateInspection =
+export type CandidateInspection =
   | { readonly status: 'valid'; readonly candidate: VerifiedBackupCandidate }
   | { readonly status: 'invalid' | 'newer' | 'unavailable' };
 
@@ -73,11 +73,12 @@ function sameDigest(left: BackupFileDigest, right: BackupFileDigest): boolean {
     left.checksum === right.checksum &&
     left.byteSize === right.byteSize &&
     left.device === right.device &&
-    left.inode === right.inode
+    left.inode === right.inode &&
+    left.modifiedTimeMs === right.modifiedTimeMs
   );
 }
 
-function inspectCandidate(
+export function inspectBackupCandidate(
   request: InspectBackupCandidatesRequest,
   fileName: string,
 ): CandidateInspection {
@@ -191,7 +192,7 @@ export function inspectBackupCandidates(
       return { status: 'invalid' };
     }
     reservedHashBytes += hashBytes;
-    inspections.push(inspectCandidate(request, entry));
+    inspections.push(inspectBackupCandidate(request, entry));
   }
   if (inspections.some((inspection) => inspection.status === 'unavailable')) {
     return { status: 'unavailable' };

@@ -24,22 +24,50 @@ export interface ProjectFileSystem {
     path: string,
     maxEntries: number,
   ): { readonly entries: readonly string[]; readonly overflow: boolean };
+  observeOwnedFile(path: string): OwnedFileObservation;
+  ownedFileIdentity(path: string): OwnedFileIdentity | undefined;
   ownedRegularFileSize(path: string): number | undefined;
+  readOwnedUtf8(path: string, maxBytes: number): OwnedUtf8File;
   readUtf8(path: string): string;
+  copyOwnedFileExclusive(
+    source: string,
+    target: string,
+    expected: OwnedFileIdentity,
+    maxBytes: number,
+  ): OwnedFileIdentity;
   writeUtf8Exclusive(path: string, content: string): void;
   rename(source: string, target: string): void;
+  moveOwnedFileExclusive(
+    source: string,
+    target: string,
+    expected: OwnedFileIdentity,
+  ): OwnedFileIdentity;
+  publishOwnedFileExclusive(source: string, target: string): OwnedFileIdentity;
   promoteFileExclusive(source: string, target: string, expected: OwnedFileIdentity): void;
   remove(path: string): void;
   removeOwnedFile(path: string, expected: OwnedFileIdentity): boolean;
   removeDirectory(path: string): void;
   syncFile(path: string): void;
+  syncOwnedFile(path: string, expected: OwnedFileIdentity): void;
   syncDirectory(path: string): void;
+  unlinkOwnedFile(path: string, expected: OwnedFileIdentity): void;
 }
 
 export interface OwnedFileIdentity {
   readonly device: number;
   readonly inode: number;
   readonly byteSize: number;
+  readonly modifiedTimeMs: number;
+}
+
+export type OwnedFileObservation =
+  | { readonly status: 'missing' }
+  | { readonly status: 'owned'; readonly identity: OwnedFileIdentity }
+  | { readonly status: 'unsafe' };
+
+export interface OwnedUtf8File {
+  readonly identity: OwnedFileIdentity;
+  readonly content: string;
 }
 
 export type ArtifactWritePhase =

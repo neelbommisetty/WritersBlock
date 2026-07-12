@@ -84,7 +84,42 @@ interrupted durable intent blocks further writes until bounded reopen recovery
 uses validated intent records and file hashes to finish the next state or retain
 the prior state. Contradictory filesystem evidence is preserved and fails closed
 instead of being guessed through. Backup selection and corrupt-primary recovery
-remain separate NEE-67 work.
+remain separate from write-intent replay and external Markdown reconciliation.
+
+### Verified snapshot recovery
+
+Recovery is a forward-only main-process protocol over one independently
+verified backup candidate. Before mutating the primary family, the store copies
+the candidate through bounded no-follow descriptors into an exclusive
+mode-`0600` staging file, fsyncs it, and repeats checksum, schema, migration,
+project, integrity, graph, index, and zero-write-intent verification. The source
+backup is never moved or modified. Once the staged copy is verified, recovery
+can finish without the source backup.
+
+The store publishes immutable `staged`, `quarantined`, and `promoted` marker
+files under `.writersblock/recovery/`. Markers are strict, capped JSON containing
+only opaque identifiers, fixed recovery metadata, bounded checksums, and owned
+file evidence; all local paths are reconstructed from fixed names and validated
+IDs. Phase publication uses an exclusive no-replace hard-link/unlink move and
+recognizes the two-link crash intermediate. Phase files are never overwritten.
+
+The closed `project.sqlite3`, WAL, and SHM family is captured with stable
+no-follow identity plus a bounded checksum, then moved into a unique retained
+mode-`0700` quarantine using the same resumable no-replace protocol. Missing,
+unsafe, hardlinked, symlinked, changed, or contradictory entries fail closed.
+The verified staging file is installed only after the complete original family
+is durable in quarantine, then fsynced and fully verified again read-only.
+Recovery never scans, writes, renames, or deletes project Markdown.
+
+Normal startup checks for durable recovery markers before probing the primary
+database and resumes the exact marked attempt from staged, quarantined, or
+installed evidence. A deterministic completion record is published before
+phase-marker cleanup, so cleanup itself is idempotent. Marker files are the only
+recovery artifacts removed: the backup, quarantine, contradictory evidence, and
+abandoned pre-marker staging directories remain preserved. Automatic selection
+and initiation after a newly detected corrupt primary is a separate startup
+integration decision; an already durable restore attempt always takes
+precedence.
 
 External reconciliation is a separate SQLite-only import boundary after intent
 recovery. The main process performs bounded no-follow scans with strict UTF-8,

@@ -8,9 +8,16 @@ export interface BackupFileDigest {
   readonly checksum: `sha256:${string}`;
   readonly device: number;
   readonly inode: number;
+  readonly modifiedTimeMs: number;
 }
 
-export function digestOwnedRegularFile(path: string): BackupFileDigest {
+export function digestOwnedRegularFile(
+  path: string,
+  maxBytes = Number.MAX_SAFE_INTEGER,
+): BackupFileDigest {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
+    throw new ProjectStoreError('store-io-failed');
+  }
   if (!Number.isInteger(constants.O_NOFOLLOW) || constants.O_NOFOLLOW === 0) {
     throw new ProjectStoreError('store-io-failed');
   }
@@ -26,7 +33,8 @@ export function digestOwnedRegularFile(path: string): BackupFileDigest {
       opened.ino !== current.ino ||
       opened.nlink !== 1 ||
       !Number.isSafeInteger(opened.size) ||
-      opened.size < 0
+      opened.size < 0 ||
+      opened.size > maxBytes
     ) {
       throw new ProjectStoreError('store-io-failed');
     }
@@ -38,7 +46,9 @@ export function digestOwnedRegularFile(path: string): BackupFileDigest {
       if (count === 0) break;
       hash.update(buffer.subarray(0, count));
       byteSize += count;
-      if (!Number.isSafeInteger(byteSize)) throw new ProjectStoreError('store-io-failed');
+      if (!Number.isSafeInteger(byteSize) || byteSize > maxBytes) {
+        throw new ProjectStoreError('store-io-failed');
+      }
     }
     const afterRead = fstatSync(descriptor);
     const after = lstatSync(path);
@@ -62,6 +72,7 @@ export function digestOwnedRegularFile(path: string): BackupFileDigest {
       checksum: `sha256:${hash.digest('hex')}`,
       device: opened.dev,
       inode: opened.ino,
+      modifiedTimeMs: afterRead.mtimeMs,
     };
   } catch (error) {
     if (error instanceof ProjectStoreError) throw error;
