@@ -1,3 +1,7 @@
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright';
 import { describe, expect, it } from 'vitest';
 
@@ -28,16 +32,43 @@ async function waitForConnectedHealth(page: Page): Promise<void> {
     .toContain('Desktop connected');
 }
 
+async function selectNextDirectory(
+  application: ElectronApplication,
+  directoryPath: string,
+): Promise<void> {
+  await application.evaluate(({ dialog }, selectedDirectory) => {
+    Reflect.set(dialog, 'showOpenDialog', () =>
+      Promise.resolve({
+        canceled: false,
+        filePaths: [selectedDirectory],
+      }),
+    );
+  }, directoryPath);
+}
+
 describe('instrumented packaged desktop application', () => {
   it('keeps the bridge, renderer, navigation, spaces, and shutdown boundaries intact', async () => {
     const executablePath = await findInstrumentedExecutable();
+    const smokeRoot = await mkdtemp(join(tmpdir(), 'writersblock-onboarding-smoke-'));
+    const userDataDirectory = join(smokeRoot, 'user-data');
+    const createdProjectDirectory = join(smokeRoot, 'created-project');
+    const importSourceDirectory = join(smokeRoot, 'import-source');
+    const importDestinationParent = join(smokeRoot, 'imported-projects');
+    const sourceManuscript = 'The tide turned under a copper sky.';
+    await Promise.all([
+      mkdir(userDataDirectory),
+      mkdir(createdProjectDirectory),
+      mkdir(importSourceDirectory),
+      mkdir(importDestinationParent),
+    ]);
+    await writeFile(join(importSourceDirectory, 'chapter-one.md'), sourceManuscript, 'utf8');
     let application: ElectronApplication | undefined;
     let collector: JsonLinesEventCollector | undefined;
     let closed = false;
 
     try {
       application = await electron.launch({
-        args: ['-r', findPlaywrightElectronLoader()],
+        args: ['-r', findPlaywrightElectronLoader(), `--user-data-dir=${userDataDirectory}`],
         chromiumSandbox: true,
         env: sanitizedLaunchEnvironment(),
         executablePath,
@@ -67,6 +98,10 @@ describe('instrumented packaged desktop application', () => {
         route: 'desktop:startup',
         schemaVersion: 1,
       });
+      const actualUserDataDirectory = await application.evaluate(({ app }) =>
+        app.getPath('userData'),
+      );
+      expect(await realpath(actualUserDataDirectory)).toBe(await realpath(userDataDirectory));
 
       const page = await application.firstWindow();
       await page.evaluate(() => {
@@ -162,6 +197,196 @@ describe('instrumented packaged desktop application', () => {
       });
       await waitForConnectedHealth(page);
 
+      await expect
+        .poll(async () => await page.getByRole('button', { name: 'Create a project' }).isEnabled())
+        .toBe(true);
+      await selectNextDirectory(application, createdProjectDirectory);
+      await page.getByRole('button', { name: 'Create a project' }).click();
+      await page.getByLabel('Project name').fill('Smoke Test Novel');
+      const createEventPromise = collector.waitForEvent(
+        (event) => event.event === 'desktop.project.create.succeeded',
+        10_000,
+      );
+      await page.getByRole('button', { name: 'Create project' }).click();
+      await expect.poll(async () => await page.getByText('Project open').isVisible()).toBe(true);
+      await expect
+        .poll(async () => await page.getByText('Smoke Test Novel').isVisible())
+        .toBe(true);
+      const createEvent = await createEventPromise;
+      if (!('projectId' in createEvent) || createEvent.projectId === undefined) {
+        throw new Error('Packaged create event omitted the project ID.');
+      }
+      expect(await readFile(join(createdProjectDirectory, 'writersblock.json'), 'utf8')).toContain(
+        createEvent.projectId,
+      );
+
+      await selectNextDirectory(application, createdProjectDirectory);
+      const openEventPromise = collector.waitForEvent(
+        (event) => event.event === 'desktop.project.open.succeeded',
+        10_000,
+      );
+      const opened = await page.evaluate(async () => {
+        const selectionRequestId = crypto.randomUUID();
+        const selected = await window.writersBlock.selectDirectory({
+          protocolVersion: 1,
+          purpose: 'open',
+          requestId: selectionRequestId,
+        });
+        if (!selected.ok || selected.value === null) return { opened: null, selected };
+        return {
+          opened: await window.writersBlock.openProject({
+            directoryGrantId: selected.value.grantId,
+            protocolVersion: 1,
+            requestId: crypto.randomUUID(),
+          }),
+          selected,
+        };
+      });
+      expect(opened.opened).toMatchObject({ ok: true, value: { name: 'Smoke Test Novel' } });
+      const openEvent = await openEventPromise;
+
+      const recentEventPromise = collector.waitForEvent(
+        (event) => event.event === 'desktop.project.recent.succeeded',
+        10_000,
+      );
+      const recent = await page.evaluate(async () =>
+        window.writersBlock.openRecentProject({
+          protocolVersion: 1,
+          requestId: crypto.randomUUID(),
+        }),
+      );
+      expect(recent).toMatchObject({ ok: true, value: { name: 'Smoke Test Novel' } });
+      const recentEvent = await recentEventPromise;
+
+      await selectNextDirectory(application, importSourceDirectory);
+      const sourceSelectionEventPromise = collector.waitForEvent(
+        (event) =>
+          event.event === 'desktop.directory.selection.succeeded' && event.purpose === 'import',
+        10_000,
+      );
+      const previewEventPromise = collector.waitForEvent(
+        (event) => event.event === 'desktop.import.preview.succeeded',
+        10_000,
+      );
+      const previewed = await page.evaluate(async () => {
+        const selected = await window.writersBlock.selectDirectory({
+          protocolVersion: 1,
+          purpose: 'import',
+          requestId: crypto.randomUUID(),
+        });
+        if (!selected.ok || selected.value === null) return { preview: null, selected };
+        return {
+          preview: await window.writersBlock.previewImport({
+            directoryGrantId: selected.value.grantId,
+            protocolVersion: 1,
+            requestId: crypto.randomUUID(),
+          }),
+          selected,
+        };
+      });
+      expect(previewed.preview).toMatchObject({
+        ok: true,
+        value: { counts: { included: 1, supported: 1 } },
+      });
+      if (previewed.preview === null || !previewed.preview.ok) {
+        throw new Error('Packaged onboarding preview failed.');
+      }
+      expect(JSON.stringify(previewed.preview)).not.toContain(importSourceDirectory);
+      expect(JSON.stringify(previewed.preview)).not.toContain(sourceManuscript);
+      const sourceSelectionEvent = await sourceSelectionEventPromise;
+      const previewEvent = await previewEventPromise;
+
+      await selectNextDirectory(application, importDestinationParent);
+      const destinationSelectionEventPromise = collector.waitForEvent(
+        (event) =>
+          event.event === 'desktop.directory.selection.succeeded' &&
+          event.purpose === 'import-destination',
+        10_000,
+      );
+      const confirmEventPromise = collector.waitForEvent(
+        (event) => event.event === 'desktop.import.confirm.succeeded',
+        10_000,
+      );
+      const confirmed = await page.evaluate(async (preview) => {
+        const destination = await window.writersBlock.selectDirectory({
+          protocolVersion: 1,
+          purpose: 'import-destination',
+          requestId: crypto.randomUUID(),
+        });
+        if (!destination.ok || destination.value === null) {
+          return { destination, result: null };
+        }
+        return {
+          destination,
+          result: await window.writersBlock.confirmImport({
+            corrections: preview.value.items.map(
+              ({ artifactType, id, included, order, targetRelativePath, title }) => ({
+                artifactType,
+                id,
+                included,
+                order,
+                targetRelativePath,
+                title,
+              }),
+            ),
+            destinationGrantId: destination.value.grantId,
+            destinationName: 'Imported Smoke Novel',
+            previewId: preview.value.previewId,
+            projectDescription: null,
+            projectName: 'Imported Smoke Novel',
+            protocolVersion: 1,
+            requestId: crypto.randomUUID(),
+          }),
+        };
+      }, previewed.preview);
+      expect(confirmed.result).toMatchObject({
+        ok: true,
+        value: { artifactCount: 1, name: 'Imported Smoke Novel' },
+      });
+      const destinationSelectionEvent = await destinationSelectionEventPromise;
+      const confirmEvent = await confirmEventPromise;
+      if (!('projectId' in confirmEvent) || confirmEvent.projectId === undefined) {
+        throw new Error('Packaged import event omitted the project ID.');
+      }
+      expect(await readFile(join(importSourceDirectory, 'chapter-one.md'), 'utf8')).toBe(
+        sourceManuscript,
+      );
+      expect(
+        await readFile(
+          join(importDestinationParent, 'Imported Smoke Novel', 'writersblock.json'),
+          'utf8',
+        ),
+      ).toContain(confirmEvent.projectId);
+
+      const cancelEventPromise = collector.waitForEvent(
+        (event) => event.event === 'desktop.import.cancel.succeeded',
+        10_000,
+      );
+      const cancelled = await page.evaluate(async () =>
+        window.writersBlock.cancelImport({
+          protocolVersion: 1,
+          requestId: crypto.randomUUID(),
+          targetRequestId: crypto.randomUUID(),
+        }),
+      );
+      expect(cancelled).toMatchObject({ ok: true, value: { cancelled: false } });
+      const cancelEvent = await cancelEventPromise;
+
+      const onboardingEvents = [
+        createEvent,
+        openEvent,
+        recentEvent,
+        sourceSelectionEvent,
+        previewEvent,
+        destinationSelectionEvent,
+        confirmEvent,
+        cancelEvent,
+      ];
+      const serializedOnboardingEvents = JSON.stringify(onboardingEvents);
+      expect(serializedOnboardingEvents).not.toContain(smokeRoot);
+      expect(serializedOnboardingEvents).not.toContain(sourceManuscript);
+      expect(serializedOnboardingEvents).not.toMatch(/requestId|grantId|previewId|content|path/iu);
+
       for (const space of ['project', 'work', 'collaboration'] as const) {
         const button = page.locator(`[aria-controls="workspace-space-${space}"]`);
         await button.click();
@@ -211,6 +436,7 @@ describe('instrumented packaged desktop application', () => {
     } finally {
       collector?.close();
       if (application !== undefined && !closed) await application.close().catch(() => undefined);
+      await rm(smokeRoot, { force: true, recursive: true });
     }
   }, 60_000);
 });
