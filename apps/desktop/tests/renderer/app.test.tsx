@@ -47,6 +47,7 @@ const collaborationController: CollaborationController = {
   cancel: vi.fn(() => Promise.resolve()),
   clear: vi.fn(),
   decideProposal: vi.fn(() => Promise.resolve()),
+  dismissStaleProposal: vi.fn(),
   run: vi.fn(() => Promise.resolve()),
 };
 

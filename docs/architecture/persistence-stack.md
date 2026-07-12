@@ -63,6 +63,13 @@ cannot change Markdown or create an artifact version. The initial MVP may accept
 one current unevaluated `proposed` proposal, while future `ready` proposals must
 carry their exact passing persisted evaluation.
 
+Schema v7 generalizes committed decisions to the existing domain's
+artifact-version target and adds a separate validated restoration-decision
+payload to artifact write intents. A restore copies one earlier same-artifact
+ancestor into a new child of the expected current version; recovery publishes
+the new version, pointer, FTS, committed decision, and stale-proposal transitions
+together without rewriting prior acceptance or rejection history.
+
 The main-only store owns project search. Its public `artifactSearch` repository
 accepts bounded plain-text input, converts only literal Unicode terms into a
 bound FTS5 query, optionally filters by artifact type, and returns active

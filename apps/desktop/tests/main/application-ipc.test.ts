@@ -643,6 +643,7 @@ describe('main application IPC', () => {
         DESKTOP_CHANNELS.createProject,
         DESKTOP_CHANNELS.health,
         DESKTOP_CHANNELS.listProjectArtifacts,
+        DESKTOP_CHANNELS.listArtifactVersions,
         DESKTOP_CHANNELS.openProject,
         DESKTOP_CHANNELS.openRecentProject,
         DESKTOP_CHANNELS.previewImport,
@@ -650,6 +651,7 @@ describe('main application IPC', () => {
         DESKTOP_CHANNELS.readArtifact,
         DESKTOP_CHANNELS.runAgent,
         DESKTOP_CHANNELS.saveArtifact,
+        DESKTOP_CHANNELS.restoreArtifactVersion,
         DESKTOP_CHANNELS.selectDirectory,
       ].sort(),
     );
@@ -688,7 +690,7 @@ describe('main application IPC', () => {
     });
 
     dispose();
-    expect(ipcMain.removeHandler).toHaveBeenCalledTimes(14);
+    expect(ipcMain.removeHandler).toHaveBeenCalledTimes(16);
     for (const channel of ipcMain.handlers.keys()) {
       expect(ipcMain.removeHandler).toHaveBeenCalledWith(channel);
     }

@@ -1,4 +1,5 @@
 import {
+  TimestampSchema,
   createAgentRunId,
   createArtifactId,
   createArtifactVersionId,
@@ -26,6 +27,82 @@ const request = () => ({
 });
 
 describe('application service artifact workspace', () => {
+  it('projects safe history metadata and delegates restore race authority', async () => {
+    const projectId = createProjectId();
+    const artifactId = createArtifactId();
+    const currentVersionId = createArtifactVersionId();
+    const sourceVersionId = createArtifactVersionId();
+    const resultVersionId = createArtifactVersionId();
+    const listArtifactVersions = vi.fn().mockReturnValue({
+      artifactId,
+      currentVersionId,
+      projectId,
+      truncated: false,
+      versions: [
+        {
+          createdAt: TimestampSchema.parse('2026-07-12T20:00:00.000Z'),
+          current: true,
+          ordinal: 2,
+          source: { type: 'proposal-acceptance' },
+          versionId: currentVersionId,
+        },
+      ],
+    });
+    const restoreArtifactVersion = vi.fn().mockResolvedValue({
+      artifactId,
+      ordinal: 3,
+      projectId,
+      restoredAt: TimestampSchema.parse('2026-07-12T21:00:00.000Z'),
+      sourceVersionId,
+      status: 'restored',
+      versionId: resultVersionId,
+    });
+    const service = createApplicationService({
+      agentRuntime: { run: vi.fn() },
+      getAppVersion: () => '0.1.0',
+      session: {
+        listArtifactVersions,
+        listProjectArtifacts: vi.fn(),
+        readArtifact: vi.fn(),
+        restoreArtifactVersion,
+        saveArtifact: vi.fn(),
+      },
+    });
+
+    await expect(
+      service.listArtifactVersions?.({
+        artifactId,
+        projectId,
+        protocolVersion: 1,
+        requestId: crypto.randomUUID(),
+      }),
+    ).resolves.toMatchObject({
+      ok: true,
+      value: { versions: [{ source: { type: 'proposal-acceptance' } }] },
+    });
+    const requestId = crypto.randomUUID();
+    await expect(
+      service.restoreArtifactVersion?.({
+        artifactId,
+        expectedCurrentVersionId: currentVersionId,
+        projectId,
+        protocolVersion: 1,
+        requestId,
+        sourceVersionId,
+      }),
+    ).resolves.toMatchObject({
+      ok: true,
+      requestId,
+      value: { ordinal: 3, versionId: resultVersionId },
+    });
+    expect(restoreArtifactVersion).toHaveBeenCalledWith({
+      artifactId,
+      expectedCurrentVersionId: currentVersionId,
+      projectId,
+      sourceVersionId,
+    });
+  });
+
   it('delegates only project, proposal, action, and optional rejection reason', async () => {
     const projectId = createProjectId();
     const proposalId = createRevisionProposalId();

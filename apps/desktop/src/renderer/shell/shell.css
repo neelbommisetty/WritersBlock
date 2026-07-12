@@ -417,6 +417,89 @@ button {
   margin-top: clamp(2.5rem, 6vh, 5rem);
 }
 
+.artifact-history {
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.artifact-history > summary {
+  cursor: pointer;
+  font-family: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.artifact-history > summary:focus-visible,
+.artifact-history button:focus-visible {
+  outline: 2px solid var(--proof);
+  outline-offset: 3px;
+}
+
+.artifact-history__body {
+  display: grid;
+  gap: 0.8rem;
+  padding-top: 0.9rem;
+}
+
+.artifact-history__body > p {
+  margin: 0;
+  color: var(--muted-ink);
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+
+.artifact-history__list {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.artifact-history__list li {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.artifact-history__list li > div {
+  display: grid;
+  min-width: 0;
+}
+
+.artifact-history__list span,
+.artifact-history__list time {
+  color: var(--muted-ink);
+  font-size: 0.7rem;
+}
+
+.artifact-history__list button {
+  min-height: 2.75rem;
+  padding: 0.6rem 0.8rem;
+  color: var(--ink);
+  cursor: pointer;
+  border: 1px solid var(--ink);
+  background: transparent;
+}
+
+.artifact-history__list button:disabled {
+  color: var(--muted-ink);
+  cursor: default;
+  border-color: var(--rule);
+}
+
+.artifact-history__current {
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .collaboration-context,
 .collaboration-result {
   padding: 1.5rem;
@@ -699,6 +782,21 @@ button {
   padding: 0.75rem 0.9rem;
   color: var(--muted-ink);
   border: 1px solid var(--rule);
+}
+
+.collaboration-proposal__dismiss {
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  color: var(--ink);
+  cursor: pointer;
+  border: 1px solid var(--ink);
+  background: transparent;
+}
+
+.collaboration-proposal__dismiss:focus-visible {
+  outline: 2px solid var(--proof);
+  outline-offset: 3px;
 }
 
 .collaboration-result h4 {

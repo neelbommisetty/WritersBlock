@@ -53,4 +53,31 @@ describe('artifact workspace presentation', () => {
       expect(markup).toMatch(/read-only|review/iu);
     }
   });
+
+  it('locks editing and saving while a durable version restore is active', () => {
+    const markup = renderToStaticMarkup(
+      <ArtifactWorkspace
+        dispatch={vi.fn()}
+        history={{
+          artifactId: ready.artifact.artifactId,
+          currentVersionId: ready.artifact.versionId,
+          projectId: ready.artifact.projectId,
+          restore: {
+            requestToken: 1,
+            sourceVersionId: createArtifactVersionId(),
+            status: 'restoring',
+          },
+          status: 'ready',
+          truncated: false,
+          versions: [],
+        }}
+        historyController={{ clear: vi.fn(), load: vi.fn(), restore: vi.fn() }}
+        state={ready}
+      />,
+    );
+
+    expect(markup).toContain('<textarea');
+    expect(markup).toContain(' disabled=""');
+    expect(markup).toContain('Restoring the selected version');
+  });
 });

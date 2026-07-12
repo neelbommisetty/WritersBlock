@@ -21,7 +21,9 @@ of findings with concrete next actions; Revise creates one immutable proposal
 for the saved selected range while leaving the manuscript unchanged. The writer
 can inspect its whole original/proposed comparison, rationale, uncertainty, and
 citations, then accept or reject it. Acceptance creates a new immutable artifact
-version; rejection leaves manuscript history unchanged.
+version; rejection leaves manuscript history unchanged. Work also exposes a
+bounded metadata-only version history where the writer can restore an earlier
+version as a new current version without deleting any intervening history.
 
 The main process also owns a project-scoped AI SDK runtime. It uses AI SDK
 Core's provider-neutral tool loop and registry with one direct OpenAI Responses
@@ -43,7 +45,7 @@ The revision-first product contract is approved, and the provider-, storage-,
 and UI-independent Writing Project model lives in
 [`libs/writing-project-domain`](./libs/writing-project-domain/README.md). The
 strict portable manifest, create/open/close lifecycle, read repositories,
-serialized Markdown/version writes, whole-proposal decisions, deterministic external-file reconciliation,
+serialized Markdown/version writes, whole-proposal decisions, crash-safe version restoration, deterministic external-file reconciliation,
 checked built-in SQLite schema, bounded literal artifact search, atomic
 successful agent history and revision proposals, durable proposal staleness,
 verified local recovery, and bounded lifecycle
@@ -82,6 +84,11 @@ Artifact inventory, reads, and saves use the separate `desktop.artifact.list.*`,
 `desktop.artifact.read.*`, and `desktop.artifact.save.*` event families. They
 record only duration, outcome, fixed route/method, bounded count/state/status,
 or safe error code—never artifact identity, type, title, path, or content.
+
+Artifact history and restoration use `desktop.artifact.history.list.*` and
+`desktop.artifact.version.restore.*`. They record only duration, outcome,
+bounded count/truncation/status, or a safe error code—never version identities,
+source details, content, hashes, paths, or decision and proposal data.
 
 Model calls use `desktop.agent.run.succeeded`, `.failed`, and `.cancelled` on
 the fixed main-only `agent:run` route. These events contain duration, outcome,

@@ -128,9 +128,20 @@ and schema v3 replaces the previously unused backup placeholder with strict
 verified inventory. Schema v4 adds normalized conversation, message, and agent
 run history for successful exchanges. Schema v5 adds immutable revision
 proposals, and schema v6 adds committed whole-proposal decisions plus their
-recoverable acceptance intent payload. Opening any verified schema-v1 through
-schema-v5 project applies the pending migrations and atomically publishes the
+recoverable acceptance intent payload. Schema v7 broadens committed decisions
+to exact artifact-version restores and adds their own validated write-intent
+payload. Opening any verified schema-v1 through
+schema-v6 project applies the pending migrations and atomically publishes the
 current manifest before write recovery or file reconciliation.
+
+`restoreArtifactVersion()` accepts one artifact, one earlier ancestor, the
+expected current version, fresh decision/result IDs, and a timestamp. The store
+copies the immutable source content into a new child of the actual current
+version and derives its hash, `restore` origin, and committed writer decision.
+The version, current pointer, FTS entry, decision, stale proposal transitions,
+and store revision use the same recoverable artifact write intent. Restoring the
+current version, a version from another artifact, a non-ancestor, or a stale
+expected current version fails without writing.
 
 SQLite and filesystem capabilities must remain inside this package and the
 Electron main process. Do not import it from preload or renderer code, and do

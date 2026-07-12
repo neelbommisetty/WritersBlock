@@ -186,6 +186,7 @@ export interface WritingProjectStore {
   recordAgentExchange(command: RecordAgentExchangeCommand): Promise<void>;
   acceptRevisionProposal(command: AcceptRevisionProposalCommand): Promise<void>;
   rejectRevisionProposal(command: RejectRevisionProposalCommand): Promise<void>;
+  restoreArtifactVersion(command: RestoreArtifactVersionCommand): Promise<void>;
   close(): void;
 }
 
@@ -223,6 +224,15 @@ export interface RejectRevisionProposalCommand {
   readonly decisionId: DecisionId;
   readonly reason: string | null;
   readonly decidedAt: Timestamp;
+}
+
+export interface RestoreArtifactVersionCommand {
+  readonly artifactId: ArtifactId;
+  readonly sourceVersionId: ArtifactVersionId;
+  readonly expectedCurrentVersionId: ArtifactVersionId;
+  readonly decisionId: DecisionId;
+  readonly resultVersionId: ArtifactVersionId;
+  readonly restoredAt: Timestamp;
 }
 
 export interface CreateWritingProjectStoreInput {

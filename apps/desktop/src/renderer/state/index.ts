@@ -8,6 +8,20 @@ export { useWorkspaceState, WorkspaceStateProvider } from './workspace-context.j
 export type { WorkspaceContextValue, WorkspaceStateProviderProps } from './workspace-context.js';
 export { createArtifactController } from './artifact-controller.js';
 export type { ArtifactController, ArtifactControllerDependencies } from './artifact-controller.js';
+export { createArtifactHistoryController } from './artifact-history-controller.js';
+export type {
+  ArtifactHistoryController,
+  ArtifactHistoryControllerDependencies,
+} from './artifact-history-controller.js';
+export {
+  artifactHistoryReducer,
+  INITIAL_ARTIFACT_HISTORY_STATE,
+} from './artifact-history-state.js';
+export type {
+  ArtifactHistoryAction,
+  ArtifactHistoryRestoreState,
+  ArtifactHistoryState,
+} from './artifact-history-state.js';
 export { artifactWorkspaceReducer, INITIAL_ARTIFACT_WORKSPACE_STATE } from './artifact-state.js';
 export type {
   ArtifactSaveFailureReason,

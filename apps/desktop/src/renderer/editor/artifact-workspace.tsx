@@ -7,13 +7,23 @@ import {
   type ArtifactWorkspaceState,
 } from '../state/artifact-state.js';
 import { MarkdownEditor } from './markdown-editor.js';
+import type { ArtifactHistoryController } from '../state/artifact-history-controller.js';
+import type { ArtifactHistoryState } from '../state/artifact-history-state.js';
+import { ArtifactVersionHistory } from './artifact-version-history.js';
 
 export interface ArtifactWorkspaceProps {
   readonly dispatch: ArtifactWorkspaceDispatch;
+  readonly history?: ArtifactHistoryState;
+  readonly historyController?: ArtifactHistoryController;
   readonly state: ArtifactWorkspaceState;
 }
 
-export function ArtifactWorkspace({ dispatch, state }: ArtifactWorkspaceProps) {
+export function ArtifactWorkspace({
+  dispatch,
+  history,
+  historyController,
+  state,
+}: ArtifactWorkspaceProps) {
   if (state.status === 'idle') {
     return <p className="manuscript-workspace__status">Select an artifact in Project to begin.</p>;
   }
@@ -36,6 +46,7 @@ export function ArtifactWorkspace({ dispatch, state }: ArtifactWorkspaceProps) {
   }
 
   const editable = canEditArtifact(state);
+  const restoringVersion = history?.status === 'ready' && history.restore.status === 'restoring';
   const warnings = [
     state.artifact.availability === 'missing'
       ? 'The Markdown file is missing. This history copy is read-only; restore the file and reopen the project.'
@@ -93,7 +104,7 @@ export function ArtifactWorkspace({ dispatch, state }: ArtifactWorkspaceProps) {
         </p>
       )}
       <MarkdownEditor
-        disabled={!editable}
+        disabled={!editable || restoringVersion}
         label={`${state.artifact.title} Markdown`}
         onChange={(markdown) => dispatch({ markdown, type: 'artifact-draft-changed' })}
         onSelectionChange={(selection) =>
@@ -107,7 +118,7 @@ export function ArtifactWorkspace({ dispatch, state }: ArtifactWorkspaceProps) {
         </p>
         {requiresProjectReopen ? null : (
           <button
-            disabled={canReloadSavedVersion ? false : !canSaveArtifact(state)}
+            disabled={restoringVersion || (canReloadSavedVersion ? false : !canSaveArtifact(state))}
             onClick={() =>
               dispatch({
                 type: canReloadSavedVersion
@@ -127,6 +138,9 @@ export function ArtifactWorkspace({ dispatch, state }: ArtifactWorkspaceProps) {
           </button>
         )}
       </div>
+      {history === undefined || historyController === undefined ? null : (
+        <ArtifactVersionHistory controller={historyController} history={history} state={state} />
+      )}
     </div>
   );
 }

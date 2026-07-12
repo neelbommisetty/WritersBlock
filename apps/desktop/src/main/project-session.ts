@@ -28,6 +28,11 @@ import {
 } from '../contracts/artifact-workspace.js';
 import { ProjectSummarySchema, type ProjectSummary } from '../contracts/project-onboarding.js';
 import type { DecideProposalResult } from '../contracts/collaboration.js';
+import {
+  MAX_ARTIFACT_VERSION_SUMMARIES,
+  type ArtifactVersionSummary,
+  type RestoreArtifactVersionResult,
+} from '../contracts/artifact-history.js';
 import { createProjectReadTools, type ProjectReadTools } from './agent-tools/project-read-tools.js';
 
 export interface ProjectSession {
@@ -38,9 +43,13 @@ export interface ProjectSession {
   decideProposal(input: DecideProposalInput): Promise<ProjectProposalDecisionValue>;
   hasPendingSave(): boolean;
   listProjectArtifacts(): ProjectArtifactInventoryState;
+  listArtifactVersions?(input: ReadArtifactInput): ProjectArtifactVersionHistory;
   recordAgentExchange(projectId: ProjectId, command: RecordAgentExchangeCommand): Promise<void>;
   readArtifact(input: ReadArtifactInput): ArtifactSnapshot;
   saveArtifact(input: SaveArtifactInput): Promise<SaveArtifactValue>;
+  restoreArtifactVersion?(
+    input: RestoreArtifactVersionInput,
+  ): Promise<ProjectRestoreArtifactVersionValue>;
   waitForPendingSaves(): Promise<void>;
 }
 
@@ -52,6 +61,24 @@ export interface ReadArtifactInput {
 export interface SaveArtifactInput extends ReadArtifactInput {
   readonly baseVersionId: ArtifactVersionId;
   readonly content: string;
+}
+
+export interface RestoreArtifactVersionInput extends ReadArtifactInput {
+  readonly expectedCurrentVersionId: ArtifactVersionId;
+  readonly sourceVersionId: ArtifactVersionId;
+}
+
+export type ProjectRestoreArtifactVersionValue = Extract<
+  RestoreArtifactVersionResult,
+  { ok: true }
+>['value'];
+
+export interface ProjectArtifactVersionHistory {
+  readonly artifactId: ArtifactId;
+  readonly currentVersionId: ArtifactVersionId;
+  readonly projectId: ProjectId;
+  readonly truncated: boolean;
+  readonly versions: readonly ArtifactVersionSummary[];
 }
 
 export interface DecideProposalInput {
@@ -73,6 +100,8 @@ export type ProjectSessionArtifactErrorCode =
   | 'PROPOSAL_NOT_FOUND'
   | 'RECOVERY_REQUIRED'
   | 'SAVE_CONFLICT'
+  | 'SOURCE_IS_CURRENT'
+  | 'SOURCE_VERSION_UNAVAILABLE'
   | 'STALE_PROJECT'
   | 'STALE_PROPOSAL'
   | 'STALE_VERSION';
@@ -202,6 +231,62 @@ function readArtifact(store: WritingProjectStore, input: ReadArtifactInput): Art
     return ArtifactSnapshotSchema.parse({ ...identity, status: 'too-large' });
   }
   return ArtifactSnapshotSchema.parse({ ...identity, content: version.content, status: 'ready' });
+}
+
+function listArtifactVersions(
+  store: WritingProjectStore,
+  input: ReadArtifactInput,
+): ProjectArtifactVersionHistory {
+  const project = store.projects.get();
+  if (project.id !== input.projectId) throw new ProjectSessionArtifactError('STALE_PROJECT');
+  const artifact = store.artifacts.get(input.artifactId);
+  if (artifact === undefined || artifact.lifecycleStatus !== 'active') {
+    throw new ProjectSessionArtifactError('ARTIFACT_UNAVAILABLE');
+  }
+  const allVersions = [...store.artifacts.listVersions(artifact.id)].sort(
+    (left, right) => right.ordinal - left.ordinal,
+  );
+  const ordinalById = new Map(allVersions.map((version) => [version.id, version.ordinal]));
+  const selectedVersions = allVersions.slice(0, MAX_ARTIFACT_VERSION_SUMMARIES);
+  const currentVersion = allVersions.find((version) => version.id === artifact.currentVersionId);
+  if (currentVersion === undefined) throw new ProjectSessionArtifactError('INTERNAL_ERROR');
+  if (!selectedVersions.some((version) => version.id === currentVersion.id)) {
+    selectedVersions[selectedVersions.length - 1] = currentVersion;
+    selectedVersions.sort((left, right) => right.ordinal - left.ordinal);
+  }
+  const versions = selectedVersions.map((version) => {
+    const sourceOrdinal =
+      version.origin.type === 'restore' || version.origin.type === 'undo'
+        ? ordinalById.get(version.origin.sourceVersionId)
+        : undefined;
+    if (
+      (version.origin.type === 'restore' || version.origin.type === 'undo') &&
+      sourceOrdinal === undefined
+    ) {
+      throw new ProjectSessionArtifactError('INTERNAL_ERROR');
+    }
+    const source =
+      version.origin.type === 'restore' || version.origin.type === 'undo'
+        ? {
+            sourceOrdinal: sourceOrdinal!,
+            type: version.origin.type,
+          }
+        : { type: version.origin.type };
+    return {
+      createdAt: version.createdAt,
+      current: version.id === artifact.currentVersionId,
+      ordinal: version.ordinal,
+      source,
+      versionId: version.id,
+    } satisfies ArtifactVersionSummary;
+  });
+  return {
+    artifactId: artifact.id,
+    currentVersionId: artifact.currentVersionId,
+    projectId: project.id,
+    truncated: allVersions.length > versions.length,
+    versions,
+  };
 }
 
 export function createProjectSession({
@@ -374,6 +459,10 @@ export function createProjectSession({
         ? ProjectArtifactInventoryStateSchema.parse({ status: 'no-project' })
         : listProjectArtifacts(active);
     },
+    listArtifactVersions(input) {
+      if (active === undefined) throw new ProjectSessionArtifactError('NO_ACTIVE_PROJECT');
+      return listArtifactVersions(active, input);
+    },
     async recordAgentExchange(projectId, command) {
       const store = active;
       if (store === undefined) throw new ProjectSessionArtifactError('NO_ACTIVE_PROJECT');
@@ -469,6 +558,76 @@ export function createProjectSession({
         savedAt,
         status: 'saved',
         versionId: version.id,
+      };
+    },
+    async restoreArtifactVersion(input) {
+      const store = active;
+      if (store === undefined) throw new ProjectSessionArtifactError('NO_ACTIVE_PROJECT');
+      const project = store.projects.get();
+      if (project.id !== input.projectId) throw new ProjectSessionArtifactError('STALE_PROJECT');
+      if (store.reconciliation.status === 'needs-review') {
+        throw new ProjectSessionArtifactError('PROJECT_NEEDS_REVIEW');
+      }
+      const artifact = store.artifacts.get(input.artifactId);
+      if (artifact === undefined || artifact.lifecycleStatus !== 'active') {
+        throw new ProjectSessionArtifactError('ARTIFACT_UNAVAILABLE');
+      }
+      if (artifact.currentVersionId !== input.expectedCurrentVersionId) {
+        throw new ProjectSessionArtifactError('STALE_VERSION');
+      }
+      const source = store.artifacts.getVersion(input.sourceVersionId);
+      if (source === undefined || source.artifactId !== artifact.id) {
+        throw new ProjectSessionArtifactError('SOURCE_VERSION_UNAVAILABLE');
+      }
+      if (source.id === artifact.currentVersionId) {
+        throw new ProjectSessionArtifactError('SOURCE_IS_CURRENT');
+      }
+      const currentVersion = store.artifacts.getVersion(artifact.currentVersionId);
+      if (currentVersion === undefined) throw new ProjectSessionArtifactError('INTERNAL_ERROR');
+      const candidate = TimestampSchema.parse(now());
+      const restoredAt = candidate < artifact.updatedAt ? artifact.updatedAt : candidate;
+      const versionId = nextVersionId();
+      const write = store.restoreArtifactVersion({
+        artifactId: artifact.id,
+        decisionId: createDecisionId(),
+        expectedCurrentVersionId: artifact.currentVersionId,
+        restoredAt,
+        resultVersionId: versionId,
+        sourceVersionId: source.id,
+      });
+      pendingSaves.add(write);
+      try {
+        await write;
+      } catch (error) {
+        if (error instanceof ProjectStoreError) {
+          if (error.code === 'store-recovery-required') {
+            throw new ProjectSessionArtifactError('RECOVERY_REQUIRED');
+          }
+          if (error.code === 'reconciliation-required') {
+            throw new ProjectSessionArtifactError('PROJECT_NEEDS_REVIEW');
+          }
+          if (error.code === 'write-conflict') {
+            if (
+              store.artifacts.get(input.artifactId)?.currentVersionId !==
+              input.expectedCurrentVersionId
+            ) {
+              throw new ProjectSessionArtifactError('STALE_VERSION');
+            }
+            throw new ProjectSessionArtifactError('SAVE_CONFLICT');
+          }
+        }
+        throw new ProjectSessionArtifactError('INTERNAL_ERROR');
+      } finally {
+        pendingSaves.delete(write);
+      }
+      return {
+        artifactId: artifact.id,
+        ordinal: currentVersion.ordinal + 1,
+        projectId: project.id,
+        restoredAt,
+        sourceVersionId: source.id,
+        status: 'restored',
+        versionId,
       };
     },
     async waitForPendingSaves() {

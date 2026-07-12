@@ -13,13 +13,14 @@ export interface ArtifactController {
   load(
     projectId: ArtifactSnapshot['projectId'],
     artifactId: ArtifactSnapshot['artifactId'],
-  ): Promise<void>;
-  reload(): Promise<void>;
+  ): Promise<ArtifactSnapshot | undefined>;
+  reload(): Promise<ArtifactSnapshot | undefined>;
   save(): Promise<void>;
 }
 
 export interface ArtifactControllerDependencies {
   readonly api: Pick<DesktopApi, 'readArtifact' | 'saveArtifact'>;
+  readonly canOperate?: () => boolean;
   readonly createRequestId?: () => string;
   readonly dispatch: (action: ArtifactWorkspaceAction) => void;
   readonly getState: () => ArtifactWorkspaceState;
@@ -27,6 +28,7 @@ export interface ArtifactControllerDependencies {
 
 export function createArtifactController({
   api,
+  canOperate = () => true,
   createRequestId = () => globalThis.crypto.randomUUID(),
   dispatch,
   getState,
@@ -43,10 +45,14 @@ export function createArtifactController({
     projectId: ArtifactSnapshot['projectId'],
     artifactId: ArtifactSnapshot['artifactId'],
     force: boolean,
-  ): Promise<void> => {
+  ): Promise<ArtifactSnapshot | undefined> => {
     const current = getState();
-    if (!canSwitchArtifact(current) || (!force && selectedArtifactId(current) === artifactId)) {
-      return;
+    if (
+      (!force && !canOperate()) ||
+      !canSwitchArtifact(current) ||
+      (!force && selectedArtifactId(current) === artifactId)
+    ) {
+      return undefined;
     }
     latestRequestToken += 1;
     const requestToken = latestRequestToken;
@@ -65,6 +71,7 @@ export function createArtifactController({
           return;
         }
         dispatch({ requestToken, type: 'artifact-load-succeeded', value: result.value });
+        return result.value;
       } else {
         dispatch({ reason: result.error.code, requestToken, type: 'artifact-load-failed' });
       }
@@ -72,22 +79,30 @@ export function createArtifactController({
       if (requestToken !== latestRequestToken) return;
       dispatch({ reason: 'UNEXPECTED_FAILURE', requestToken, type: 'artifact-load-failed' });
     }
+    return undefined;
   };
 
   const load = (
     projectId: ArtifactSnapshot['projectId'],
     artifactId: ArtifactSnapshot['artifactId'],
-  ): Promise<void> => loadArtifact(projectId, artifactId, false);
+  ): Promise<ArtifactSnapshot | undefined> => loadArtifact(projectId, artifactId, false);
 
-  const reload = (): Promise<void> => {
+  const reload = (): Promise<ArtifactSnapshot | undefined> => {
     const state = getState();
-    if (state.status !== 'ready' && state.status !== 'too-large') return Promise.resolve();
+    if (state.status !== 'ready' && state.status !== 'too-large') {
+      return Promise.resolve(undefined);
+    }
     return loadArtifact(state.artifact.projectId, state.artifact.artifactId, true);
   };
 
   const save = async (): Promise<void> => {
     const state = getState();
-    if (!canSaveArtifact(state) || state.status !== 'ready' || pendingSaveToken !== undefined) {
+    if (
+      !canOperate() ||
+      !canSaveArtifact(state) ||
+      state.status !== 'ready' ||
+      pendingSaveToken !== undefined
+    ) {
       return;
     }
     latestRequestToken += 1;

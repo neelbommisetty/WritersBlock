@@ -118,7 +118,7 @@ describe('independent backup candidate discovery', () => {
     const selection = inspect(context);
     expect(selection.status).toBe('selected');
     if (selection.status !== 'selected') throw new Error('selection missing');
-    expect(selection.candidate.summary.schemaVersion).toBe(6);
+    expect(selection.candidate.summary.schemaVersion).toBe(7);
     expect(selection.candidate.summary.storeRevision).toBe(0);
     expect(selection.candidate.summary).not.toHaveProperty('path');
     expect(selection.candidate.summary).not.toHaveProperty('checksum');
@@ -148,7 +148,7 @@ describe('independent backup candidate discovery', () => {
 
   it('blocks selection for newer or unavailable evidence', async () => {
     const newer = await setupBackup();
-    addCandidate(newer, 'c', (database) => database.exec('PRAGMA user_version = 7'));
+    addCandidate(newer, 'c', (database) => database.exec('PRAGMA user_version = 8'));
     expect(inspect(newer)).toEqual({ status: 'newer' });
 
     const unavailable = await setupBackup();

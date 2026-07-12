@@ -15,6 +15,15 @@ import {
   type SaveArtifactResult,
 } from '../contracts/artifact-workspace.js';
 import {
+  ListArtifactVersionsResultSchema,
+  RestoreArtifactVersionResultSchema,
+  type ArtifactHistoryError,
+  type ListArtifactVersionsRequest,
+  type ListArtifactVersionsResult,
+  type RestoreArtifactVersionRequest,
+  type RestoreArtifactVersionResult,
+} from '../contracts/artifact-history.js';
+import {
   AgentRunErrorSchema,
   CancelAgentResultSchema,
   DecideProposalResultSchema,
@@ -44,9 +53,15 @@ export interface ApplicationService {
   listProjectArtifacts: (
     request: ListProjectArtifactsRequest,
   ) => Promise<ListProjectArtifactsResult>;
+  listArtifactVersions?: (
+    request: ListArtifactVersionsRequest,
+  ) => Promise<ListArtifactVersionsResult>;
   readArtifact: (request: ReadArtifactRequest) => Promise<ReadArtifactResult>;
   runAgent: (request: RunAgentRequest) => Promise<RunAgentResult>;
   saveArtifact: (request: SaveArtifactRequest) => Promise<SaveArtifactResult>;
+  restoreArtifactVersion?: (
+    request: RestoreArtifactVersionRequest,
+  ) => Promise<RestoreArtifactVersionResult>;
 }
 
 export interface MainApplicationService extends ApplicationService {
@@ -67,7 +82,9 @@ export interface ApplicationServiceDependencies {
   getAppVersion(): string;
   readonly agentRuntime: ProjectAgentRuntime;
   readonly session: Pick<ProjectSession, 'listProjectArtifacts' | 'readArtifact' | 'saveArtifact'> &
-    Partial<Pick<ProjectSession, 'decideProposal'>>;
+    Partial<
+      Pick<ProjectSession, 'decideProposal' | 'listArtifactVersions' | 'restoreArtifactVersion'>
+    >;
 }
 
 function recoveryAction(code: ProjectSessionArtifactError['code']) {
@@ -136,6 +153,39 @@ function proposalDecisionErrorCode(error: unknown) {
       return error.code;
     default:
       return 'INTERNAL_ERROR' as const;
+  }
+}
+
+function artifactHistoryRecoveryAction(code: ArtifactHistoryError['code']) {
+  if (code === 'PROJECT_NEEDS_REVIEW') return 'review-files-and-reopen' as const;
+  if (
+    code === 'ARTIFACT_UNAVAILABLE' ||
+    code === 'NO_ACTIVE_PROJECT' ||
+    code === 'RECOVERY_REQUIRED' ||
+    code === 'SOURCE_VERSION_UNAVAILABLE' ||
+    code === 'STALE_PROJECT' ||
+    code === 'STALE_VERSION'
+  ) {
+    return 'reopen-project' as const;
+  }
+  return 'retry' as const;
+}
+
+function artifactHistoryErrorCode(error: unknown): ArtifactHistoryError['code'] {
+  if (!(error instanceof ProjectSessionArtifactError)) return 'INTERNAL_ERROR';
+  switch (error.code) {
+    case 'ARTIFACT_UNAVAILABLE':
+    case 'NO_ACTIVE_PROJECT':
+    case 'PROJECT_NEEDS_REVIEW':
+    case 'RECOVERY_REQUIRED':
+    case 'SAVE_CONFLICT':
+    case 'SOURCE_IS_CURRENT':
+    case 'SOURCE_VERSION_UNAVAILABLE':
+    case 'STALE_PROJECT':
+    case 'STALE_VERSION':
+      return error.code;
+    default:
+      return 'INTERNAL_ERROR';
   }
 }
 
@@ -212,6 +262,33 @@ export function createApplicationService(
         return Promise.resolve(
           ListProjectArtifactsResultSchema.parse({
             error: { code: 'INTERNAL_ERROR', requestId: request.requestId },
+            ok: false,
+          }),
+        );
+      }
+    },
+    listArtifactVersions(request) {
+      try {
+        if (dependencies.session.listArtifactVersions === undefined) throw new Error('Unavailable');
+        return Promise.resolve(
+          ListArtifactVersionsResultSchema.parse({
+            ok: true,
+            requestId: request.requestId,
+            value: dependencies.session.listArtifactVersions({
+              artifactId: request.artifactId,
+              projectId: request.projectId,
+            }),
+          }),
+        );
+      } catch (error) {
+        const code = artifactHistoryErrorCode(error);
+        return Promise.resolve(
+          ListArtifactVersionsResultSchema.parse({
+            error: {
+              code,
+              recoveryAction: artifactHistoryRecoveryAction(code),
+              requestId: request.requestId,
+            },
             ok: false,
           }),
         );
@@ -315,6 +392,32 @@ export function createApplicationService(
           error: {
             code,
             recoveryAction: recoveryAction(code),
+            requestId: request.requestId,
+          },
+          ok: false,
+        });
+      }
+    },
+    async restoreArtifactVersion(request) {
+      try {
+        if (dependencies.session.restoreArtifactVersion === undefined)
+          throw new Error('Unavailable');
+        return RestoreArtifactVersionResultSchema.parse({
+          ok: true,
+          requestId: request.requestId,
+          value: await dependencies.session.restoreArtifactVersion({
+            artifactId: request.artifactId,
+            expectedCurrentVersionId: request.expectedCurrentVersionId,
+            projectId: request.projectId,
+            sourceVersionId: request.sourceVersionId,
+          }),
+        });
+      } catch (error) {
+        const code = artifactHistoryErrorCode(error);
+        return RestoreArtifactVersionResultSchema.parse({
+          error: {
+            code,
+            recoveryAction: artifactHistoryRecoveryAction(code),
             requestId: request.requestId,
           },
           ok: false,

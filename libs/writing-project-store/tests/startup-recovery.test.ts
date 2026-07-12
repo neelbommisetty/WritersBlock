@@ -207,7 +207,7 @@ describe('corruption-safe startup integration', () => {
   it('never restores for newer, unavailable, locked, or wrong-identity evidence', async () => {
     const newer = await projectWithBackup();
     const newerDatabase = nodeProjectStoreDependencies.databases.open(newer.backupPath);
-    newerDatabase.exec('PRAGMA user_version = 7');
+    newerDatabase.exec('PRAGMA user_version = 8');
     newerDatabase.close();
     const newerDigest = digestOwnedRegularFile(newer.backupPath);
     const newerPath = join(

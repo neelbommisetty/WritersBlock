@@ -10,6 +10,7 @@ import {
   TimestampSchema,
   createArtifactId,
   createArtifactVersionId,
+  createDecisionId,
   createProjectId,
   createRevisionProposalId,
   hashContent,
@@ -72,6 +73,157 @@ describe('project session', () => {
       updatedAt,
     });
     expect(JSON.stringify(session.current())).not.toContain('/');
+  });
+
+  it('projects bounded version metadata without historical content or private provenance', () => {
+    const active = store('Northbound');
+    const projectId = active.projects.get().id;
+    const artifactId = createArtifactId();
+    const importedVersionId = createArtifactVersionId();
+    const acceptedVersionId = createArtifactVersionId();
+    const restoredVersionId = createArtifactVersionId();
+    const artifact = {
+      currentVersionId: restoredVersionId,
+      id: artifactId,
+      lifecycleStatus: 'active',
+      projectId,
+    };
+    const versions = [
+      {
+        artifactId,
+        content: 'private first draft',
+        contentHash: hashContent('private first draft'),
+        createdAt: updatedAt,
+        id: importedVersionId,
+        ordinal: 1,
+        origin: {
+          sourceContentHash: hashContent('private import'),
+          sourcePath: '/Users/writer/private.md',
+          type: 'import',
+        },
+      },
+      {
+        artifactId,
+        content: 'private accepted draft',
+        contentHash: hashContent('private accepted draft'),
+        createdAt: updatedAt,
+        id: acceptedVersionId,
+        ordinal: 2,
+        origin: {
+          decisionId: createDecisionId(),
+          proposalId: createRevisionProposalId(),
+          type: 'proposal-acceptance',
+        },
+      },
+      {
+        artifactId,
+        content: 'private first draft',
+        contentHash: hashContent('private first draft'),
+        createdAt: updatedAt,
+        id: restoredVersionId,
+        ordinal: 3,
+        origin: {
+          decisionId: createDecisionId(),
+          sourceVersionId: importedVersionId,
+          type: 'restore',
+        },
+      },
+    ];
+    (
+      active as unknown as {
+        artifacts: {
+          get(id: typeof artifactId): typeof artifact | undefined;
+          list(): readonly [];
+          listVersions(id: typeof artifactId): typeof versions;
+        };
+      }
+    ).artifacts = {
+      get: (id) => (id === artifactId ? artifact : undefined),
+      list: () => [],
+      listVersions: () => versions,
+    };
+    const session = createProjectSession();
+    session.activate(active);
+
+    const history = session.listArtifactVersions?.({ artifactId, projectId });
+
+    expect(history?.versions.map(({ ordinal }) => ordinal)).toEqual([3, 2, 1]);
+    expect(history?.versions[0]?.source).toEqual({ sourceOrdinal: 1, type: 'restore' });
+    expect(JSON.stringify(history)).not.toContain('private');
+    expect(JSON.stringify(history)).not.toContain('/Users/');
+    expect(JSON.stringify(history)).not.toContain('decisionId');
+    expect(JSON.stringify(history)).not.toContain('proposalId');
+    expect(JSON.stringify(history)).not.toContain('contentHash');
+  });
+
+  it('maps one restore request to the store while main derives result authority', async () => {
+    const active = store('Northbound');
+    const projectId = active.projects.get().id;
+    const artifactId = createArtifactId();
+    const sourceVersionId = createArtifactVersionId();
+    const currentVersionId = createArtifactVersionId();
+    const resultVersionId = createArtifactVersionId();
+    const artifact = {
+      currentVersionId,
+      id: artifactId,
+      lifecycleStatus: 'active',
+      projectId,
+      updatedAt,
+    };
+    const source = { artifactId, id: sourceVersionId, ordinal: 1 };
+    const current = { artifactId, id: currentVersionId, ordinal: 2 };
+    const restoreArtifactVersion = vi
+      .fn<WritingProjectStore['restoreArtifactVersion']>()
+      .mockResolvedValue(undefined);
+    (
+      active as unknown as {
+        artifacts: {
+          get(id: typeof artifactId): typeof artifact | undefined;
+          getVersion(id: typeof sourceVersionId): typeof source | typeof current | undefined;
+          list(): readonly [];
+        };
+        restoreArtifactVersion: typeof restoreArtifactVersion;
+      }
+    ).artifacts = {
+      get: (id) => (id === artifactId ? artifact : undefined),
+      getVersion: (id) =>
+        id === sourceVersionId ? source : id === currentVersionId ? current : undefined,
+      list: () => [],
+    };
+    (
+      active as unknown as { restoreArtifactVersion: typeof restoreArtifactVersion }
+    ).restoreArtifactVersion = restoreArtifactVersion;
+    const session = createProjectSession({
+      nextVersionId: () => resultVersionId,
+      now: () => '2026-07-12T05:01:00.000Z',
+    });
+    session.activate(active);
+
+    await expect(
+      session.restoreArtifactVersion?.({
+        artifactId,
+        expectedCurrentVersionId: currentVersionId,
+        projectId,
+        sourceVersionId,
+      }),
+    ).resolves.toMatchObject({
+      artifactId,
+      ordinal: 3,
+      projectId,
+      sourceVersionId,
+      status: 'restored',
+      versionId: resultVersionId,
+    });
+    expect(restoreArtifactVersion).toHaveBeenCalledOnce();
+    const submitted = restoreArtifactVersion.mock.calls[0]?.[0];
+    expect(submitted).toMatchObject({
+      artifactId,
+      expectedCurrentVersionId: currentVersionId,
+      restoredAt: '2026-07-12T05:01:00.000Z',
+      resultVersionId,
+      sourceVersionId,
+    });
+    expect(typeof submitted?.decisionId).toBe('string');
   });
 
   it('returns an idempotent result when an overlapping acceptance wins the store race', async () => {

@@ -13,6 +13,7 @@ export interface CollaborationPaneProps {
   readonly onCancel: () => void;
   readonly onCitationNavigate: (citation: CollaborationCitation) => void;
   readonly onDecideProposal?: (action: 'accept' | 'reject') => void;
+  readonly onDismissStaleProposal?: () => void;
   readonly onInstructionChange: (instruction: string) => void;
   readonly onModeChange: (mode: CollaborationMode) => void;
   readonly onRun: () => void;
@@ -76,6 +77,7 @@ export function CollaborationPane({
   onCancel,
   onCitationNavigate,
   onDecideProposal,
+  onDismissStaleProposal,
   onInstructionChange,
   onModeChange,
   onRun,
@@ -96,10 +98,12 @@ export function CollaborationPane({
   const accepted =
     (decision.status === 'decided' && decision.action === 'accept') || acceptedNeedsRefresh;
   const rejected = decision.status === 'decided' && decision.action === 'reject';
+  const serverConfirmedStale = decision.status === 'failed' && decision.reason === 'STALE_PROPOSAL';
   const proposalIsStale =
     proposal !== undefined &&
     !accepted &&
-    (proposal.status === 'stale' ||
+    (serverConfirmedStale ||
+      proposal.status === 'stale' ||
       (artifact.status === 'ready' &&
         artifact.artifact.artifactId === proposal.artifactId &&
         artifact.artifact.versionId !== proposal.baseVersionId));
@@ -124,7 +128,7 @@ export function CollaborationPane({
     : rejected
       ? 'The manuscript is unchanged because this whole proposal was rejected.'
       : proposalIsStale
-        ? 'The artifact has changed since this proposal was created. It cannot be accepted.'
+        ? 'This proposal targets an older version and cannot be accepted. Dismiss it, or return to Work, select the current passage, and run Revise again. WritersBlock will not rebase or force-accept it.'
         : 'The manuscript is unchanged until you accept this whole proposal.';
   const decisionStatusCopy =
     decision.status === 'deciding'
@@ -293,6 +297,15 @@ export function CollaborationPane({
                 <p>{proposal.uncertainty ?? 'None recorded.'}</p>
               </div>
               <p className="collaboration-proposal__note">{proposalNoteCopy}</p>
+              {proposalIsStale ? (
+                <button
+                  className="collaboration-proposal__dismiss"
+                  onClick={onDismissStaleProposal}
+                  type="button"
+                >
+                  Dismiss stale proposal
+                </button>
+              ) : null}
               {decision.status === 'decided' || proposalIsStale ? null : (
                 <fieldset
                   aria-busy={deciding}

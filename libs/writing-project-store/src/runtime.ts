@@ -45,6 +45,7 @@ import type {
   RecordAgentExchangeCommand,
   AcceptRevisionProposalCommand,
   RejectRevisionProposalCommand,
+  RestoreArtifactVersionCommand,
   ProjectStoreStartupStatus,
   ProjectReconciliationChange,
   ProjectReconciliationResult,
@@ -72,6 +73,7 @@ import {
   commitProposalRejection,
   prepareProposalAcceptance,
 } from './internal/proposal-decisions.js';
+import { prepareVersionRestoration } from './internal/version-restoration.js';
 import { recoverArtifactWrite } from './internal/recovery.js';
 import { applyProjectFileReconciliation } from './internal/reconciliation-apply.js';
 import { planProjectFileReconciliation } from './internal/reconciliation.js';
@@ -466,6 +468,27 @@ class SqliteProjectStore implements WritingProjectStore {
     });
   }
 
+  async restoreArtifactVersion(command: RestoreArtifactVersionCommand): Promise<void> {
+    this.assertWritable();
+    const parsed = this.parseRestoreArtifactVersion(command);
+    await this.enqueueOperation(() => {
+      const graph = this.readGraph();
+      const prepared = prepareVersionRestoration(graph, parsed);
+      executeArtifactWrite({
+        operation: 'commit-version',
+        artifact: prepared.artifact,
+        version: prepared.version,
+        graph,
+        database: this.db,
+        fileSystem: this.fileSystem,
+        projectRoot: this.paths.root,
+        stagingDirectory: this.paths.staging,
+        completedPhase: this.completedWritePhase,
+        versionDecision: prepared.decision,
+      });
+    });
+  }
+
   async createBackup(): Promise<ProjectBackupSummary> {
     this.assertWritable();
     return await this.enqueueOperation(() =>
@@ -565,6 +588,23 @@ class SqliteProjectStore implements WritingProjectStore {
         decisionId: DecisionIdSchema.parse(command.decisionId),
         reason: z.string().trim().min(1).max(4_000).nullable().parse(command.reason),
         decidedAt: TimestampSchema.parse(command.decidedAt),
+      };
+    } catch {
+      throw new ProjectStoreError('write-conflict');
+    }
+  }
+
+  private parseRestoreArtifactVersion(
+    command: RestoreArtifactVersionCommand,
+  ): RestoreArtifactVersionCommand {
+    try {
+      return {
+        artifactId: ArtifactIdSchema.parse(command.artifactId),
+        sourceVersionId: ArtifactVersionIdSchema.parse(command.sourceVersionId),
+        expectedCurrentVersionId: ArtifactVersionIdSchema.parse(command.expectedCurrentVersionId),
+        decisionId: DecisionIdSchema.parse(command.decisionId),
+        resultVersionId: ArtifactVersionIdSchema.parse(command.resultVersionId),
+        restoredAt: TimestampSchema.parse(command.restoredAt),
       };
     } catch {
       throw new ProjectStoreError('write-conflict');

@@ -20,7 +20,7 @@ import { ProjectStoreError } from '../errors.js';
 import { loadAgentRuns, loadConversations, loadMessages } from './agent-history.js';
 import { loadRevisionProposals } from './revision-proposals.js';
 import { loadDecisions } from './decisions.js';
-import { parseProposalDecisionWrite } from './writes.js';
+import { parseProposalDecisionWrite, parseVersionDecisionWrite } from './writes.js';
 import { CURRENT_DATABASE_VERSION, type ProjectManifest } from '../manifest.js';
 import { WRITERSBLOCK_APPLICATION_ID } from '../migrations/apply.js';
 import { BUNDLED_MIGRATIONS, GENERATED_DATABASE_VERSION } from '../migrations/generated.js';
@@ -370,6 +370,23 @@ function verifyWriteIntent(db: DatabaseSync, graph: WritingProjectGraph): 0 | 1 
   } catch {
     invalid();
   }
+  let versionDecision: ReturnType<typeof parseVersionDecisionWrite> | undefined;
+  try {
+    const serializedVersionDecision = row.version_decision_json;
+    if (
+      serializedVersionDecision !== null &&
+      serializedVersionDecision !== undefined &&
+      typeof serializedVersionDecision !== 'string'
+    ) {
+      invalid();
+    }
+    versionDecision =
+      serializedVersionDecision === null || serializedVersionDecision === undefined
+        ? undefined
+        : parseVersionDecisionWrite(JSON.parse(serializedVersionDecision));
+  } catch {
+    invalid();
+  }
 
   if (
     row.write_slot !== 1 ||
@@ -439,10 +456,11 @@ function verifyWriteIntent(db: DatabaseSync, graph: WritingProjectGraph): 0 | 1 
               ? proposalDecision.proposal
               : candidate,
           ),
-    decisions:
-      proposalDecision === undefined
-        ? graph.decisions
-        : [...graph.decisions, proposalDecision.decision],
+    decisions: [
+      ...graph.decisions,
+      ...(proposalDecision === undefined ? [] : [proposalDecision.decision]),
+      ...(versionDecision === undefined ? [] : [versionDecision]),
+    ],
   };
   if (
     (version.origin.type === 'proposal-acceptance') !== (proposalDecision !== undefined) ||
@@ -456,6 +474,21 @@ function verifyWriteIntent(db: DatabaseSync, graph: WritingProjectGraph): 0 | 1 
         proposalDecision.proposal.status !== 'accepted' ||
         proposalDecision.decision.status !== 'committed' ||
         proposalDecision.decision.resultVersionId !== version.id))
+  ) {
+    invalid();
+  }
+  if (
+    (version.origin.type === 'restore') !== (versionDecision !== undefined) ||
+    (versionDecision !== undefined &&
+      (proposalDecision !== undefined ||
+        versionDecision.status !== 'committed' ||
+        versionDecision.decisionType !== 'restore-version' ||
+        versionDecision.target.type !== 'artifact-version' ||
+        versionDecision.target.artifactId !== version.artifactId ||
+        version.origin.type !== 'restore' ||
+        versionDecision.target.sourceVersionId !== version.origin.sourceVersionId ||
+        versionDecision.id !== version.origin.decisionId ||
+        versionDecision.resultVersionId !== version.id))
   ) {
     invalid();
   }
@@ -518,7 +551,7 @@ export function verifyProjectDatabaseReadOnly(
     const messages = databaseVersion >= 4 ? loadMessages(db) : [];
     const agentRuns = databaseVersion >= 4 ? loadAgentRuns(db) : [];
     const revisionProposals = databaseVersion >= 5 ? loadRevisionProposals(db) : [];
-    const decisions = databaseVersion >= 6 ? loadDecisions(db) : [];
+    const decisions = databaseVersion >= 6 ? loadDecisions(db, databaseVersion) : [];
     const graph = emptyGraph(
       project,
       artifacts,

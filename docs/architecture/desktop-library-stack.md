@@ -251,6 +251,18 @@ stale and opposite decisions return bounded errors, acceptance reloads the
 canonical artifact, and rejection leaves it unchanged. Revise itself never
 changes canonical Markdown.
 
+Work version history uses the separate fixed
+`workspace:list-artifact-versions` and `workspace:restore-artifact-version`
+channels. Listing projects at most 1,000 newest safe summaries with version ID,
+ordinal, timestamp, current marker, and fixed source/source-ordinal data; it
+never returns historical content or raw provenance. Restore requests carry only
+project, artifact, source version, and exact expected current version. Main
+generates IDs and time, and the store derives content, hash, origin, decision,
+and result. Renderer state is identity-bound and ephemeral; a successful restore
+reloads the canonical artifact and refetches history, while stale tokens cannot
+refresh another selection. Historical preview, visual comparison, generic
+version IPC, branching, and automatic rebase remain deferred.
+
 The preload validates renderer arguments for fast feedback. The main process
 then validates the request again after validating the sender, because the main
 process is the authoritative security boundary. The receiver validates response

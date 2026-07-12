@@ -13,6 +13,15 @@ import type { DesktopApi } from '../../contracts/desktop-api.js';
 import type { CollaborationCitation } from '../../contracts/collaboration.js';
 import { createArtifactController, type ArtifactController } from './artifact-controller.js';
 import {
+  createArtifactHistoryController,
+  type ArtifactHistoryController,
+} from './artifact-history-controller.js';
+import {
+  artifactHistoryReducer,
+  INITIAL_ARTIFACT_HISTORY_STATE,
+  type ArtifactHistoryState,
+} from './artifact-history-state.js';
+import {
   artifactWorkspaceReducer,
   canSwitchArtifact,
   INITIAL_ARTIFACT_WORKSPACE_STATE,
@@ -58,6 +67,8 @@ export interface WorkspaceContextValue {
   readonly artifact: ArtifactWorkspaceState;
   readonly artifactController: ArtifactController;
   readonly artifactDispatch: ArtifactWorkspaceDispatch;
+  readonly artifactHistory?: ArtifactHistoryState;
+  readonly artifactHistoryController?: ArtifactHistoryController;
   readonly checkHealth: () => Promise<void>;
   readonly collaboration: CollaborationState;
   readonly collaborationController: CollaborationController;
@@ -88,6 +99,10 @@ export function WorkspaceStateProvider({
     artifactWorkspaceReducer,
     INITIAL_ARTIFACT_WORKSPACE_STATE,
   );
+  const [artifactHistory, artifactHistoryDispatch] = useReducer(
+    artifactHistoryReducer,
+    INITIAL_ARTIFACT_HISTORY_STATE,
+  );
   const [collaboration, collaborationDispatch] = useReducer(
     collaborationReducer,
     INITIAL_COLLABORATION_STATE,
@@ -98,6 +113,8 @@ export function WorkspaceStateProvider({
   );
   const artifactRef = useRef(artifact);
   artifactRef.current = artifact;
+  const artifactHistoryRef = useRef(artifactHistory);
+  artifactHistoryRef.current = artifactHistory;
   const onboardingRef = useRef(onboarding);
   onboardingRef.current = onboarding;
   const collaborationRef = useRef(collaboration);
@@ -116,6 +133,11 @@ export function WorkspaceStateProvider({
     () =>
       createArtifactController({
         api,
+        canOperate: () =>
+          !(
+            artifactHistoryRef.current.status === 'ready' &&
+            artifactHistoryRef.current.restore.status === 'restoring'
+          ),
         dispatch: artifactReducerDispatch,
         getState: () => artifactRef.current,
       }),
@@ -128,7 +150,21 @@ export function WorkspaceStateProvider({
         dispatch: collaborationDispatch,
         getArtifactState: () => artifactRef.current,
         getState: () => collaborationRef.current,
-        reloadAcceptedArtifact: () => artifactController.reload(),
+        reloadAcceptedArtifact: async () => {
+          const refreshed = await artifactController.reload();
+          if (refreshed === undefined) throw new Error('Artifact refresh failed.');
+        },
+      }),
+    [api, artifactController],
+  );
+  const artifactHistoryController = useMemo(
+    () =>
+      createArtifactHistoryController({
+        api,
+        dispatch: artifactHistoryDispatch,
+        getArtifactState: () => artifactRef.current,
+        getState: () => artifactHistoryRef.current,
+        reloadArtifact: () => artifactController.reload(),
       }),
     [api, artifactController],
   );
@@ -161,14 +197,42 @@ export function WorkspaceStateProvider({
   useEffect(() => {
     if (activeProjectId === undefined) {
       artifactController.clear();
+      artifactHistoryController.clear();
       collaborationController.clear();
       projectNavigatorController.clear();
       return;
     }
     artifactController.clear();
+    artifactHistoryController.clear();
     collaborationController.clear();
     void projectNavigatorController.load();
-  }, [activeProjectId, artifactController, collaborationController, projectNavigatorController]);
+  }, [
+    activeProjectId,
+    artifactController,
+    artifactHistoryController,
+    collaborationController,
+    projectNavigatorController,
+  ]);
+
+  const activeArtifactIdentity =
+    artifact.status === 'ready'
+      ? `${artifact.artifact.projectId}:${artifact.artifact.artifactId}`
+      : undefined;
+  useEffect(() => {
+    artifactHistoryController.clear();
+  }, [activeArtifactIdentity, artifactHistoryController]);
+  const activeArtifactVersionId =
+    artifact.status === 'ready' ? artifact.artifact.versionId : undefined;
+  useEffect(() => {
+    if (
+      activeArtifactVersionId !== undefined &&
+      artifactHistory.status === 'ready' &&
+      artifactHistory.currentVersionId !== activeArtifactVersionId &&
+      artifactHistory.restore.status !== 'restoring'
+    ) {
+      void artifactHistoryController.load();
+    }
+  }, [activeArtifactVersionId, artifactHistory, artifactHistoryController]);
 
   useEffect(() => {
     if (
@@ -205,6 +269,8 @@ export function WorkspaceStateProvider({
       artifact,
       artifactController,
       artifactDispatch,
+      artifactHistory,
+      artifactHistoryController,
       checkHealth,
       collaboration,
       collaborationController,
@@ -225,6 +291,8 @@ export function WorkspaceStateProvider({
       artifact,
       artifactController,
       artifactDispatch,
+      artifactHistory,
+      artifactHistoryController,
       onboarding,
       onboardingController,
       projectNavigator,

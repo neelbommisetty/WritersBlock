@@ -5,9 +5,12 @@ import {
   ArtifactSchema,
   ArtifactVersionSchema,
   BUILTIN_ARTIFACT_TYPES,
+  DecisionSchema,
   createArtifactId,
   createArtifactVersionId,
+  createDecisionId,
   createProjectId,
+  createRevisionProposalId,
   hashContent,
   ProjectSchema,
   projectRelativeMarkdownPathKey,
@@ -150,6 +153,104 @@ afterEach(() => {
 });
 
 describe('generated project-store migrations', () => {
+  it('upgrades schema v6 without losing an existing proposal decision', () => {
+    const db = openDatabase();
+    const migrations = BUNDLED_MIGRATIONS.slice(0, 6);
+    for (const migration of migrations) {
+      db.exec(migration.sql);
+      db.prepare(
+        `INSERT INTO store_migrations
+          (sequence, id, checksum, store_schema_version, applied_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      ).run(
+        migration.sequence,
+        migration.id,
+        migration.checksum,
+        migration.storeSchemaVersion,
+        '2026-07-11T12:00:00.000Z',
+      );
+    }
+    db.exec('PRAGMA user_version = 6; PRAGMA foreign_keys = OFF;');
+    const records = createCoreRecords();
+    insertCoreRecords(db, records);
+    db.prepare('UPDATE store_metadata SET schema_version = 6').run();
+    const proposalId = createRevisionProposalId();
+    const decision = DecisionSchema.parse({
+      schemaVersion: 1,
+      kind: 'decision',
+      id: createDecisionId(),
+      projectId: records.project.id,
+      decisionType: 'reject-proposal',
+      target: { type: 'proposal', proposalId },
+      status: 'committed',
+      actor: { type: 'writer' },
+      reason: 'Keep the original.',
+      resultVersionId: null,
+      createdAt: records.project.createdAt,
+      updatedAt: records.project.updatedAt,
+    });
+    const fingerprint = `sha256:${'a'.repeat(64)}`;
+    const proposalJson = {
+      kind: 'revision-proposal',
+      id: proposalId,
+      projectId: records.project.id,
+      targetArtifactId: records.artifact.id,
+      baseVersionId: records.version.id,
+      provenance: { runId: 'run-v6', instructionMessageId: 'message-v6' },
+      schemaVersion: 1,
+      status: 'rejected',
+      fingerprint,
+      createdAt: records.project.createdAt,
+      updatedAt: records.project.updatedAt,
+    };
+    db.prepare(
+      `INSERT INTO revision_proposals
+        (id, project_id, target_artifact_id, base_version_id, provenance_run_id,
+         provenance_instruction_message_id, schema_version, status, fingerprint, record_json,
+         created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      proposalId,
+      records.project.id,
+      records.artifact.id,
+      records.version.id,
+      'run-v6',
+      'message-v6',
+      1,
+      'rejected',
+      fingerprint,
+      JSON.stringify(proposalJson),
+      records.project.createdAt,
+      records.project.updatedAt,
+    );
+    db.prepare(
+      `INSERT INTO decisions
+        (id, project_id, proposal_id, schema_version, decision_type, status, result_version_id,
+         record_json, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      decision.id,
+      decision.projectId,
+      proposalId,
+      decision.schemaVersion,
+      decision.decisionType,
+      decision.status,
+      null,
+      JSON.stringify(decision),
+      decision.createdAt,
+      decision.updatedAt,
+    );
+
+    expect(migrateProjectDatabase(db)).toMatchObject({
+      previousVersion: 6,
+      currentVersion: 7,
+      appliedMigrationIds: ['0007-version-decisions'],
+    });
+    expect(db.prepare('SELECT record_json FROM decisions').get()?.record_json).toBe(
+      JSON.stringify(decision),
+    );
+  });
+
   it('bundles deterministic checksums and applies the migration chain once', () => {
     BUNDLED_MIGRATIONS.forEach((migration) => {
       expect(migration.checksum).toBe(
@@ -164,7 +265,7 @@ describe('generated project-store migrations', () => {
     ]);
     expect(migrateProjectDatabase(db, '2026-07-11T12:00:00.000Z')).toEqual({
       previousVersion: 0,
-      currentVersion: 6,
+      currentVersion: 7,
       appliedMigrationIds: [
         '0001-initial',
         '0002-store-revision',
@@ -172,15 +273,16 @@ describe('generated project-store migrations', () => {
         '0004-agent-history',
         '0005-revision-proposals',
         '0006-proposal-decisions',
+        '0007-version-decisions',
       ],
     });
     expect(migrateProjectDatabase(db, '2026-07-11T13:00:00.000Z')).toEqual({
-      previousVersion: 6,
-      currentVersion: 6,
+      previousVersion: 7,
+      currentVersion: 7,
       appliedMigrationIds: [],
     });
     expect(pragma(db, 'application_id')).toBe(1_463_962_699);
-    expect(pragma(db, 'user_version')).toBe(6);
+    expect(pragma(db, 'user_version')).toBe(7);
     expect(schemaNames(db)).toEqual(
       expect.arrayContaining([
         'artifact_search',
@@ -236,17 +338,18 @@ describe('generated project-store migrations', () => {
 
     expect(migrateProjectDatabase(db, '2026-07-11T13:00:00.000Z')).toEqual({
       previousVersion: 1,
-      currentVersion: 6,
+      currentVersion: 7,
       appliedMigrationIds: [
         '0002-store-revision',
         '0003-verified-backup-inventory',
         '0004-agent-history',
         '0005-revision-proposals',
         '0006-proposal-decisions',
+        '0007-version-decisions',
       ],
     });
     expect(db.prepare('SELECT schema_version, store_revision FROM store_metadata').get()).toEqual({
-      schema_version: 6,
+      schema_version: 7,
       store_revision: 0,
     });
   });
@@ -273,12 +376,13 @@ describe('generated project-store migrations', () => {
 
     expect(migrateProjectDatabase(db, '2026-07-11T13:00:00.000Z')).toEqual({
       previousVersion: 2,
-      currentVersion: 6,
+      currentVersion: 7,
       appliedMigrationIds: [
         '0003-verified-backup-inventory',
         '0004-agent-history',
         '0005-revision-proposals',
         '0006-proposal-decisions',
+        '0007-version-decisions',
       ],
     });
     expect(
@@ -334,15 +438,16 @@ describe('generated project-store migrations', () => {
 
     expect(migrateProjectDatabase(db, '2026-07-11T13:00:00.000Z')).toEqual({
       previousVersion: 3,
-      currentVersion: 6,
+      currentVersion: 7,
       appliedMigrationIds: [
         '0004-agent-history',
         '0005-revision-proposals',
         '0006-proposal-decisions',
+        '0007-version-decisions',
       ],
     });
     expect(db.prepare('SELECT schema_version FROM store_metadata').get()).toEqual({
-      schema_version: 6,
+      schema_version: 7,
     });
     expect(schemaNames(db)).toEqual(
       expect.arrayContaining(['agent_runs', 'conversations', 'messages']),
@@ -621,12 +726,12 @@ describe('generated project-store migrations', () => {
 
   it('rejects a newer database before changing its schema', () => {
     const db = openDatabase();
-    db.exec('CREATE TABLE sentinel (value TEXT); PRAGMA user_version = 7;');
+    db.exec('CREATE TABLE sentinel (value TEXT); PRAGMA user_version = 8;');
     const before = schemaNames(db);
     expect(() => migrateProjectDatabase(db)).toThrowError(
       expect.objectContaining<Partial<DatabaseMigrationError>>({ code: 'database-version-newer' }),
     );
-    expect(pragma(db, 'user_version')).toBe(7);
+    expect(pragma(db, 'user_version')).toBe(8);
     expect(schemaNames(db)).toEqual(before);
   });
 
@@ -644,6 +749,6 @@ describe('generated project-store migrations', () => {
     expect(() => migrateProjectDatabase(drifted)).toThrowError(
       expect.objectContaining<Partial<DatabaseMigrationError>>({ code: 'database-invalid' }),
     );
-    expect(pragma(drifted, 'user_version')).toBe(6);
+    expect(pragma(drifted, 'user_version')).toBe(7);
   });
 });

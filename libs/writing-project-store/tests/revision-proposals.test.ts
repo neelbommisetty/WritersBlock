@@ -469,6 +469,46 @@ describe('revision proposal persistence', () => {
     reopened.close();
   });
 
+  it('marks a current proposal stale when an earlier version is restored', async () => {
+    const directory = temporaryDirectory();
+    const value = project();
+    const { artifact, version } = artifactRecords(value);
+    const store = createWritingProjectStore({ projectDirectory: directory, project: value });
+    await store.createArtifact({ artifact, initialVersion: version });
+    const revisedVersion = ArtifactVersionSchema.parse({
+      ...version,
+      id: createArtifactVersionId(),
+      ordinal: 2,
+      parentVersionId: version.id,
+      content: 'Changed harbor.',
+      contentHash: hashContent('Changed harbor.'),
+      createdAt: REVISED_AT,
+    });
+    const revisedArtifact = ArtifactSchema.parse({
+      ...artifact,
+      currentVersionId: revisedVersion.id,
+      updatedAt: REVISED_AT,
+    });
+    await store.commitArtifactVersion({ artifact: revisedArtifact, version: revisedVersion });
+    const proposal = proposalExchange(value, revisedArtifact, revisedVersion);
+    await store.recordAgentExchange(proposal);
+    const restoredAt = TimestampSchema.parse('2026-07-12T12:04:00.000Z');
+
+    await store.restoreArtifactVersion({
+      artifactId: artifact.id,
+      sourceVersionId: version.id,
+      expectedCurrentVersionId: revisedVersion.id,
+      decisionId: createDecisionId(),
+      resultVersionId: createArtifactVersionId(),
+      restoredAt,
+    });
+
+    expect(store.readGraph().revisionProposals).toEqual([
+      expect.objectContaining({ id: proposal.revisionProposal.id, status: 'stale' }),
+    ]);
+    store.close();
+  });
+
   it('marks a proposal stale when open reconciles a safe external edit', async () => {
     const directory = temporaryDirectory();
     const value = project();

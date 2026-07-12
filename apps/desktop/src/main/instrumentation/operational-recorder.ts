@@ -6,6 +6,10 @@ import type {
   ProjectArtifactInventoryState,
   SaveArtifactValue,
 } from '../../contracts/artifact-workspace.js';
+import type {
+  ArtifactHistoryError,
+  ListArtifactVersionsResult,
+} from '../../contracts/artifact-history.js';
 import type { OnboardingError } from '../../contracts/project-onboarding.js';
 import type { ProjectId } from '@writers-block/writing-project-domain';
 import type { ProjectAgentRunErrorCode } from '../agent-runtime/project-agent-runtime.js';
@@ -42,6 +46,16 @@ export interface ArtifactReadOperationalAttempt {
 export interface ArtifactSaveOperationalAttempt {
   failed(code: ArtifactSaveError['code']): void;
   succeeded(status: SaveArtifactValue['status']): void;
+}
+
+export interface ArtifactHistoryListOperationalAttempt {
+  failed(code: Extract<ListArtifactVersionsResult, { ok: false }>['error']['code']): void;
+  succeeded(versionCount: number, truncated: boolean): void;
+}
+
+export interface ArtifactVersionRestoreOperationalAttempt {
+  failed(code: ArtifactHistoryError['code']): void;
+  succeeded(): void;
 }
 
 export interface ProposalDecisionOperationalAttempt {
@@ -91,6 +105,8 @@ export interface DesktopOperationalRecorder {
   beginArtifactList(): ArtifactListOperationalAttempt;
   beginArtifactRead(): ArtifactReadOperationalAttempt;
   beginArtifactSave(): ArtifactSaveOperationalAttempt;
+  beginArtifactHistoryList(): ArtifactHistoryListOperationalAttempt;
+  beginArtifactVersionRestore(): ArtifactVersionRestoreOperationalAttempt;
   beginImportCancel(): ImportCancelOperationalAttempt;
   beginImportConfirm(): ImportConfirmOperationalAttempt;
   beginImportPreview(): ImportPreviewOperationalAttempt;
@@ -191,6 +207,69 @@ export function createDesktopOperationalRecorder({
           } catch {
             // Version or clock adapters are contained like sink failures.
           }
+        },
+      });
+    },
+    beginArtifactHistoryList(): ArtifactHistoryListOperationalAttempt {
+      const startedAt = readNow();
+      let completed = false;
+      return Object.freeze({
+        failed(
+          errorCode: Extract<ListArtifactVersionsResult, { ok: false }>['error']['code'],
+        ): void {
+          if (completed) return;
+          completed = true;
+          write({
+            ...commonFields(startedAt),
+            errorCode,
+            event: 'desktop.artifact.history.list.failed',
+            method: 'INVOKE',
+            outcome: 'failure',
+            route: 'workspace:list-artifact-versions',
+          });
+        },
+        succeeded(versionCount: number, truncated: boolean): void {
+          if (completed) return;
+          completed = true;
+          write({
+            ...commonFields(startedAt),
+            event: 'desktop.artifact.history.list.succeeded',
+            method: 'INVOKE',
+            outcome: 'success',
+            route: 'workspace:list-artifact-versions',
+            truncated,
+            versionCount,
+          });
+        },
+      });
+    },
+    beginArtifactVersionRestore(): ArtifactVersionRestoreOperationalAttempt {
+      const startedAt = readNow();
+      let completed = false;
+      return Object.freeze({
+        failed(errorCode: ArtifactHistoryError['code']): void {
+          if (completed) return;
+          completed = true;
+          write({
+            ...commonFields(startedAt),
+            errorCode,
+            event: 'desktop.artifact.version.restore.failed',
+            method: 'INVOKE',
+            outcome: 'failure',
+            route: 'workspace:restore-artifact-version',
+          });
+        },
+        succeeded(): void {
+          if (completed) return;
+          completed = true;
+          write({
+            ...commonFields(startedAt),
+            event: 'desktop.artifact.version.restore.succeeded',
+            method: 'INVOKE',
+            outcome: 'success',
+            route: 'workspace:restore-artifact-version',
+            status: 'restored',
+          });
         },
       });
     },

@@ -11,6 +11,7 @@ export interface CollaborationController {
   cancel(): Promise<void>;
   clear(): void;
   decideProposal(action: 'accept' | 'reject'): Promise<void>;
+  dismissStaleProposal(): void;
   run(): Promise<void>;
 }
 
@@ -298,5 +299,10 @@ export function createCollaborationController({
     }
   };
 
-  return Object.freeze({ cancel, clear, decideProposal, run });
+  const dismissStaleProposal = (): void => {
+    if (activeRun !== undefined || activeDecisionToken !== undefined) return;
+    dispatch({ type: 'stale-proposal-dismissed' });
+  };
+
+  return Object.freeze({ cancel, clear, decideProposal, dismissStaleProposal, run });
 }

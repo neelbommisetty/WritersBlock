@@ -232,6 +232,52 @@ describe('collaboration pane', () => {
     expect(markup).not.toContain('Accept hunk');
   });
 
+  it('makes a server-confirmed stale proposal dismissible before the artifact refreshes', () => {
+    const markup = render({
+      decision: {
+        action: 'accept',
+        reason: 'STALE_PROPOSAL',
+        requestToken: 4,
+        retryable: false,
+        status: 'failed',
+      },
+      instruction: 'Make the warning more immediate.',
+      lastCompleted: {
+        instruction: 'Make the warning more immediate.',
+        mode: 'revise',
+        value: {
+          assistantMessageId: createMessageId(),
+          citations: [],
+          conversationId: createConversationId(),
+          kind: 'proposal',
+          proposal: {
+            artifactId,
+            artifactTitle: 'Opening',
+            baseVersionId: versionId,
+            originalText: 'harbor warning',
+            proposalId: createRevisionProposalId(),
+            range: { end: 18, start: 4, unit: 'utf16-code-unit' },
+            rationale: 'The shorter phrase lands faster.',
+            replacementMarkdown: 'harbor alarm',
+            uncertainty: null,
+            status: 'proposed',
+          },
+          runId: createAgentRunId(),
+          status: 'completed',
+          text: 'One revision proposal.',
+        },
+      },
+      mode: 'revise',
+      run: { status: 'completed' },
+    });
+
+    expect(markup).toContain('Stale proposal');
+    expect(markup).toContain('Dismiss stale proposal');
+    expect(markup).toContain('will not rebase or force-accept');
+    expect(markup).not.toContain('Accept all');
+    expect(markup).not.toContain('Reject all');
+  });
+
   it('keeps a completed acceptance distinct from a stale proposal after the artifact reloads', () => {
     const markup = render({
       decision: { action: 'accept', outcome: 'applied', status: 'decided' },

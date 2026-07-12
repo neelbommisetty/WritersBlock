@@ -35,6 +35,7 @@ export interface ArtifactWriteRequest {
   readonly stagingDirectory: string;
   readonly completedPhase?: (phase: ArtifactWritePhase) => void;
   readonly proposalDecision?: ProposalDecisionWrite;
+  readonly versionDecision?: Decision;
 }
 
 export interface ProposalDecisionWrite {
@@ -52,6 +53,14 @@ export function parseProposalDecisionWrite(value: unknown): ProposalDecisionWrit
       proposal: RevisionProposalSchema.parse(candidate.proposal),
       decision: DecisionSchema.parse(candidate.decision),
     };
+  } catch {
+    throw new ProjectStoreError('write-conflict');
+  }
+}
+
+export function parseVersionDecisionWrite(value: unknown): Decision {
+  try {
+    return DecisionSchema.parse(value);
   } catch {
     throw new ProjectStoreError('write-conflict');
   }
@@ -75,7 +84,7 @@ function sameArtifactBase(current: Artifact, next: Artifact): boolean {
 }
 
 export function validateArtifactWrite(request: ArtifactWriteRequest): ArtifactVersion | undefined {
-  const { artifact, graph, operation, proposalDecision, version } = request;
+  const { artifact, graph, operation, proposalDecision, version, versionDecision } = request;
   if (
     artifact.projectId !== graph.project.id ||
     version.projectId !== graph.project.id ||
@@ -138,10 +147,11 @@ export function validateArtifactWrite(request: ArtifactWriteRequest): ArtifactVe
               ? proposalDecision.proposal
               : candidate,
           ),
-    decisions:
-      proposalDecision === undefined
-        ? graph.decisions
-        : [...graph.decisions, proposalDecision.decision],
+    decisions: [
+      ...graph.decisions,
+      ...(proposalDecision === undefined ? [] : [proposalDecision.decision]),
+      ...(versionDecision === undefined ? [] : [versionDecision]),
+    ],
   };
   const proposalOrigin = version.origin.type === 'proposal-acceptance';
   if (
@@ -163,6 +173,23 @@ export function validateArtifactWrite(request: ArtifactWriteRequest): ArtifactVe
         version.origin.proposalId !== proposalDecision.proposal.id ||
         version.origin.decisionId !== proposalDecision.decision.id ||
         proposalDecision.decision.resultVersionId !== version.id))
+  ) {
+    throw new ProjectStoreError('write-conflict');
+  }
+  const restorationOrigin = version.origin.type === 'restore';
+  if (
+    restorationOrigin !== (versionDecision !== undefined) ||
+    (versionDecision !== undefined &&
+      (proposalDecision !== undefined ||
+        versionDecision.status !== 'committed' ||
+        versionDecision.projectId !== graph.project.id ||
+        versionDecision.decisionType !== 'restore-version' ||
+        versionDecision.target.type !== 'artifact-version' ||
+        versionDecision.target.artifactId !== version.artifactId ||
+        version.origin.type !== 'restore' ||
+        versionDecision.target.sourceVersionId !== version.origin.sourceVersionId ||
+        versionDecision.id !== version.origin.decisionId ||
+        versionDecision.resultVersionId !== version.id))
   ) {
     throw new ProjectStoreError('write-conflict');
   }
@@ -295,6 +322,7 @@ export function finalizeArtifactWrite(
   version: ArtifactVersion,
   baseVersionId: string | null,
   proposalDecision?: ProposalDecisionWrite,
+  versionDecision?: Decision,
 ): void {
   transaction(database, () => {
     if (operation === 'create-artifact') insertArtifact(database, artifact);
@@ -309,6 +337,7 @@ export function finalizeArtifactWrite(
           proposalDecision.proposal,
         );
       }
+      if (versionDecision !== undefined) insertDecision(database, versionDecision);
       markRevisionProposalsStale(database, artifact, version.createdAt);
     }
     markArtifactFilePresent(database, artifact, version.createdAt);
@@ -355,8 +384,8 @@ export function executeArtifactWrite(request: ArtifactWriteRequest): void {
             (id, write_slot, project_id, artifact_id, operation, base_version_id, next_version_id,
              target_relative_path, target_relative_path_key, staged_relative_path,
              expected_content_hash, next_artifact_json, next_version_json, state, created_at,
-             proposal_decision_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             proposal_decision_json, version_decision_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           `write-${version.id}`,
@@ -375,6 +404,7 @@ export function executeArtifactWrite(request: ArtifactWriteRequest): void {
           'staged',
           version.createdAt,
           request.proposalDecision === undefined ? null : JSON.stringify(request.proposalDecision),
+          request.versionDecision === undefined ? null : JSON.stringify(request.versionDecision),
         );
     });
     request.completedPhase?.('intent-committed');
@@ -403,6 +433,7 @@ export function executeArtifactWrite(request: ArtifactWriteRequest): void {
       version,
       currentVersion?.id ?? null,
       request.proposalDecision,
+      request.versionDecision,
     );
     request.completedPhase?.('finalized');
   } catch (error) {

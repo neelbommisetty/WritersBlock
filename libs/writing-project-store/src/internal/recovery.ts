@@ -7,6 +7,7 @@ import {
   ArtifactVersionSchema,
   hashContent,
   projectRelativeMarkdownPathKey,
+  type Decision,
   type WritingProjectGraph,
 } from '@writers-block/writing-project-domain';
 
@@ -21,6 +22,7 @@ import {
   type ArtifactWriteOperation,
   type ProposalDecisionWrite,
   parseProposalDecisionWrite,
+  parseVersionDecisionWrite,
 } from './writes.js';
 
 interface RecoveryRequest {
@@ -40,6 +42,7 @@ interface WriteIntent {
   readonly artifact: ReturnType<typeof ArtifactSchema.parse>;
   readonly version: ReturnType<typeof ArtifactVersionSchema.parse>;
   readonly proposalDecision?: ProposalDecisionWrite;
+  readonly versionDecision?: Decision;
 }
 
 function recoveryRequired(): never {
@@ -63,6 +66,14 @@ function parseIntent(row: Record<string, unknown>, request: RecoveryRequest): Wr
       serializedProposalDecision === null
         ? undefined
         : parseProposalDecisionWrite(JSON.parse(serializedProposalDecision));
+    const serializedVersionDecision = row.version_decision_json;
+    if (serializedVersionDecision !== null && typeof serializedVersionDecision !== 'string') {
+      recoveryRequired();
+    }
+    const versionDecision =
+      serializedVersionDecision === null
+        ? undefined
+        : parseVersionDecisionWrite(JSON.parse(serializedVersionDecision));
     if (
       (operation !== 'create-artifact' && operation !== 'commit-version') ||
       (state !== 'staged' && state !== 'promoted') ||
@@ -90,6 +101,7 @@ function parseIntent(row: Record<string, unknown>, request: RecoveryRequest): Wr
       projectRoot: request.projectRoot,
       stagingDirectory: request.stagingDirectory,
       proposalDecision,
+      versionDecision,
     });
     if ((currentVersion?.id ?? null) !== baseVersionId) recoveryRequired();
     return {
@@ -101,6 +113,7 @@ function parseIntent(row: Record<string, unknown>, request: RecoveryRequest): Wr
       artifact,
       version,
       proposalDecision,
+      versionDecision,
     };
   } catch (error) {
     if (error instanceof ProjectStoreError && error.code === 'store-recovery-required') throw error;
@@ -175,6 +188,7 @@ export function recoverArtifactWrite(request: RecoveryRequest): void {
         intent.version,
         intent.baseVersionId,
         intent.proposalDecision,
+        intent.versionDecision,
       );
       return;
     }
@@ -193,6 +207,7 @@ export function recoverArtifactWrite(request: RecoveryRequest): void {
         intent.version,
         intent.baseVersionId,
         intent.proposalDecision,
+        intent.versionDecision,
       );
       return;
     }

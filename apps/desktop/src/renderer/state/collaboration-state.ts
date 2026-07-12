@@ -86,6 +86,7 @@ export type CollaborationAction =
       readonly type: 'collaboration-run-failed';
     }
   | { readonly type: 'collaboration-cleared' }
+  | { readonly type: 'stale-proposal-dismissed' }
   | {
       readonly action: 'accept' | 'reject';
       readonly requestToken: number;
@@ -175,6 +176,10 @@ export function collaborationReducer(
       };
     case 'collaboration-cleared':
       return INITIAL_COLLABORATION_STATE;
+    case 'stale-proposal-dismissed':
+      return state.lastCompleted?.value.kind === 'proposal'
+        ? { ...state, decision: { status: 'idle' }, lastCompleted: undefined }
+        : state;
     case 'proposal-decision-started':
       if (state.decision?.status === 'deciding' || state.lastCompleted?.value.kind !== 'proposal')
         return state;

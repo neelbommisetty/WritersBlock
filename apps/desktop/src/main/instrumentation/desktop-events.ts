@@ -6,6 +6,10 @@ import {
   ArtifactSaveErrorSchema,
   ArtifactWorkspaceErrorSchema,
 } from '../../contracts/artifact-workspace.js';
+import {
+  ArtifactHistoryErrorSchema,
+  ListArtifactVersionsErrorSchema,
+} from '../../contracts/artifact-history.js';
 import { OnboardingErrorCodeSchema } from '../../contracts/project-onboarding.js';
 import type { ProjectAgentRunErrorCode } from '../agent-runtime/project-agent-runtime.js';
 import { ProposalDecisionErrorSchema } from '../../contracts/collaboration.js';
@@ -258,6 +262,67 @@ const ArtifactSaveFailedEventSchema = z
   })
   .strict();
 
+const ArtifactHistoryListSucceededEventSchema = z
+  .object({
+    appVersion,
+    durationMs,
+    event: z.literal('desktop.artifact.history.list.succeeded'),
+    method: z.literal('INVOKE'),
+    occurredAt,
+    outcome: z.literal('success'),
+    process: z.literal('main'),
+    route: z.literal('workspace:list-artifact-versions'),
+    schemaVersion: z.literal(1),
+    truncated: z.boolean(),
+    versionCount: z.number().int().nonnegative().max(1_000),
+  })
+  .strict();
+
+const ArtifactHistoryListFailedEventSchema = z
+  .object({
+    appVersion,
+    durationMs,
+    errorCode: ListArtifactVersionsErrorSchema.shape.code,
+    event: z.literal('desktop.artifact.history.list.failed'),
+    method: z.literal('INVOKE'),
+    occurredAt,
+    outcome: z.literal('failure'),
+    process: z.literal('main'),
+    route: z.literal('workspace:list-artifact-versions'),
+    schemaVersion: z.literal(1),
+  })
+  .strict();
+
+const ArtifactVersionRestoreSucceededEventSchema = z
+  .object({
+    appVersion,
+    durationMs,
+    event: z.literal('desktop.artifact.version.restore.succeeded'),
+    method: z.literal('INVOKE'),
+    occurredAt,
+    outcome: z.literal('success'),
+    process: z.literal('main'),
+    route: z.literal('workspace:restore-artifact-version'),
+    schemaVersion: z.literal(1),
+    status: z.literal('restored'),
+  })
+  .strict();
+
+const ArtifactVersionRestoreFailedEventSchema = z
+  .object({
+    appVersion,
+    durationMs,
+    errorCode: ArtifactHistoryErrorSchema.shape.code,
+    event: z.literal('desktop.artifact.version.restore.failed'),
+    method: z.literal('INVOKE'),
+    occurredAt,
+    outcome: z.literal('failure'),
+    process: z.literal('main'),
+    route: z.literal('workspace:restore-artifact-version'),
+    schemaVersion: z.literal(1),
+  })
+  .strict();
+
 const projectOperation = z.enum(['create', 'open', 'recent']);
 const projectRoute = z.enum(['project:create', 'project:open', 'project:recent']);
 
@@ -459,6 +524,10 @@ export const DesktopOperationalEventSchema = z.union([
   ArtifactReadFailedEventSchema,
   ArtifactSaveSucceededEventSchema,
   ArtifactSaveFailedEventSchema,
+  ArtifactHistoryListSucceededEventSchema,
+  ArtifactHistoryListFailedEventSchema,
+  ArtifactVersionRestoreSucceededEventSchema,
+  ArtifactVersionRestoreFailedEventSchema,
   ProjectSucceededEventSchema,
   ProjectFailedEventSchema,
   DirectorySelectionSucceededEventSchema,

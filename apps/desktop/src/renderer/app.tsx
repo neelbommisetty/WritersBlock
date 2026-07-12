@@ -40,6 +40,8 @@ export function createHealthPresentation(
 export function WorkspaceView({
   artifact,
   artifactDispatch,
+  artifactHistory,
+  artifactHistoryController,
   checkHealth,
   collaboration,
   collaborationController,
@@ -62,6 +64,7 @@ export function WorkspaceView({
             onCancel={() => void collaborationController.cancel()}
             onCitationNavigate={navigateToCitation}
             onDecideProposal={(action) => void collaborationController.decideProposal(action)}
+            onDismissStaleProposal={() => collaborationController.dismissStaleProposal()}
             onInstructionChange={(instruction) =>
               collaborationDispatch({ instruction, type: 'collaboration-instruction-changed' })
             }
@@ -92,7 +95,12 @@ export function WorkspaceView({
       selectedSpace={state.selectedSpace}
       workContent={
         onboarding.activeProject === null ? undefined : (
-          <ArtifactWorkspace dispatch={artifactDispatch} state={artifact} />
+          <ArtifactWorkspace
+            dispatch={artifactDispatch}
+            history={artifactHistory}
+            historyController={artifactHistoryController}
+            state={artifact}
+          />
         )
       }
     />

@@ -22,6 +22,15 @@ import {
   type SaveArtifactResult,
 } from '../contracts/artifact-workspace.js';
 import {
+  ArtifactHistoryErrorSchema,
+  ListArtifactVersionsRequestSchema,
+  ListArtifactVersionsResultSchema,
+  RestoreArtifactVersionRequestSchema,
+  RestoreArtifactVersionResultSchema,
+  type ListArtifactVersionsResult,
+  type RestoreArtifactVersionResult,
+} from '../contracts/artifact-history.js';
+import {
   AgentRunErrorSchema,
   CancelAgentRequestSchema,
   CancelAgentResultSchema,
@@ -89,6 +98,10 @@ const NOOP_OPERATIONAL_EVENTS: DesktopOperationalRecorder = Object.freeze({
   beginArtifactList: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginArtifactRead: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginArtifactSave: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
+  beginArtifactHistoryList: () =>
+    Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
+  beginArtifactVersionRestore: () =>
+    Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginImportCancel: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginImportConfirm: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginImportPreview: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
@@ -151,6 +164,22 @@ function artifactSaveFailure(
     }),
     ok: false,
   };
+}
+
+function artifactHistoryFailure<
+  T extends ListArtifactVersionsResult | RestoreArtifactVersionResult,
+>(
+  code: 'INTERNAL_ERROR' | 'INVALID_REQUEST' | 'INVALID_RESPONSE' | 'UNAUTHORIZED_SENDER',
+  requestId?: string,
+): Extract<T, { ok: false }> {
+  return {
+    error: ArtifactHistoryErrorSchema.parse({
+      code,
+      recoveryAction: 'retry',
+      ...(requestId === undefined ? {} : { requestId }),
+    }),
+    ok: false,
+  } as Extract<T, { ok: false }>;
 }
 
 function agentFailure(
@@ -268,6 +297,92 @@ export function registerApplicationIpc(options: RegisterApplicationIpcOptions): 
     CancelAgentResultSchema,
     (request) => options.service.cancelAgent(request),
   );
+  options.ipcMain.handle(
+    DESKTOP_CHANNELS.listArtifactVersions,
+    async (event, input): Promise<ListArtifactVersionsResult> => {
+      const attempt = (
+        options.operationalEvents ?? NOOP_OPERATIONAL_EVENTS
+      ).beginArtifactHistoryList();
+      const complete = (result: ListArtifactVersionsResult): ListArtifactVersionsResult => {
+        if (result.ok) attempt.succeeded(result.value.versions.length, result.value.truncated);
+        else attempt.failed(result.error.code);
+        return result;
+      };
+      let authorized = false;
+      try {
+        authorized = options.isAuthorizedSender(event);
+      } catch {
+        authorized = false;
+      }
+      if (!authorized) return complete(artifactHistoryFailure('UNAUTHORIZED_SENDER'));
+      const request = ListArtifactVersionsRequestSchema.safeParse(input);
+      if (!request.success)
+        return complete(artifactHistoryFailure('INVALID_REQUEST', safeRequestId(input)));
+      try {
+        if (options.service.listArtifactVersions === undefined) {
+          return complete(artifactHistoryFailure('INTERNAL_ERROR', request.data.requestId));
+        }
+        const result = ListArtifactVersionsResultSchema.safeParse(
+          await options.service.listArtifactVersions(request.data),
+        );
+        if (!result.success)
+          return complete(artifactHistoryFailure('INVALID_RESPONSE', request.data.requestId));
+        const responseRequestId = result.data.ok
+          ? result.data.requestId
+          : result.data.error.requestId;
+        if (responseRequestId !== request.data.requestId) {
+          return complete(artifactHistoryFailure('INVALID_RESPONSE', request.data.requestId));
+        }
+        return complete(result.data);
+      } catch {
+        return complete(artifactHistoryFailure('INTERNAL_ERROR', request.data.requestId));
+      }
+    },
+  );
+
+  options.ipcMain.handle(
+    DESKTOP_CHANNELS.restoreArtifactVersion,
+    async (event, input): Promise<RestoreArtifactVersionResult> => {
+      const attempt = (
+        options.operationalEvents ?? NOOP_OPERATIONAL_EVENTS
+      ).beginArtifactVersionRestore();
+      const complete = (result: RestoreArtifactVersionResult): RestoreArtifactVersionResult => {
+        if (result.ok) attempt.succeeded();
+        else attempt.failed(result.error.code);
+        return result;
+      };
+      let authorized = false;
+      try {
+        authorized = options.isAuthorizedSender(event);
+      } catch {
+        authorized = false;
+      }
+      if (!authorized) return complete(artifactHistoryFailure('UNAUTHORIZED_SENDER'));
+      const request = RestoreArtifactVersionRequestSchema.safeParse(input);
+      if (!request.success)
+        return complete(artifactHistoryFailure('INVALID_REQUEST', safeRequestId(input)));
+      try {
+        if (options.service.restoreArtifactVersion === undefined) {
+          return complete(artifactHistoryFailure('INTERNAL_ERROR', request.data.requestId));
+        }
+        const result = RestoreArtifactVersionResultSchema.safeParse(
+          await options.service.restoreArtifactVersion(request.data),
+        );
+        if (!result.success)
+          return complete(artifactHistoryFailure('INVALID_RESPONSE', request.data.requestId));
+        const responseRequestId = result.data.ok
+          ? result.data.requestId
+          : result.data.error.requestId;
+        if (responseRequestId !== request.data.requestId) {
+          return complete(artifactHistoryFailure('INVALID_RESPONSE', request.data.requestId));
+        }
+        return complete(result.data);
+      } catch {
+        return complete(artifactHistoryFailure('INTERNAL_ERROR', request.data.requestId));
+      }
+    },
+  );
+
   options.ipcMain.handle(
     DESKTOP_CHANNELS.decideProposal,
     async (event, input): Promise<DecideProposalResult> => {
@@ -558,9 +673,11 @@ export function registerApplicationIpc(options: RegisterApplicationIpcOptions): 
     options.ipcMain.removeHandler(DESKTOP_CHANNELS.decideProposal);
     options.ipcMain.removeHandler(DESKTOP_CHANNELS.health);
     options.ipcMain.removeHandler(DESKTOP_CHANNELS.listProjectArtifacts);
+    options.ipcMain.removeHandler(DESKTOP_CHANNELS.listArtifactVersions);
     options.ipcMain.removeHandler(DESKTOP_CHANNELS.readArtifact);
     options.ipcMain.removeHandler(DESKTOP_CHANNELS.runAgent);
     options.ipcMain.removeHandler(DESKTOP_CHANNELS.saveArtifact);
+    options.ipcMain.removeHandler(DESKTOP_CHANNELS.restoreArtifactVersion);
     if (options.onboarding === undefined) return;
     for (const channel of [
       DESKTOP_CHANNELS.cancelImport,

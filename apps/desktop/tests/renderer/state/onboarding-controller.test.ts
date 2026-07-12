@@ -22,6 +22,7 @@ function createApi(): DesktopApi {
     createProject: vi.fn(),
     health: vi.fn(),
     listProjectArtifacts: vi.fn(),
+    listArtifactVersions: vi.fn(),
     onLifecycleStatus: vi.fn(() => vi.fn()),
     openProject: vi.fn(),
     openRecentProject: vi.fn(),
@@ -29,6 +30,7 @@ function createApi(): DesktopApi {
     readArtifact: vi.fn(),
     runAgent: vi.fn(),
     saveArtifact: vi.fn(),
+    restoreArtifactVersion: vi.fn(),
     selectDirectory: vi.fn(),
   };
 }

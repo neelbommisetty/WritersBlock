@@ -23,6 +23,15 @@ import {
   type SaveArtifactResult,
 } from '../contracts/artifact-workspace.js';
 import {
+  ArtifactHistoryErrorSchema,
+  ListArtifactVersionsRequestSchema,
+  ListArtifactVersionsResultSchema,
+  RestoreArtifactVersionRequestSchema,
+  RestoreArtifactVersionResultSchema,
+  type ListArtifactVersionsResult,
+  type RestoreArtifactVersionResult,
+} from '../contracts/artifact-history.js';
+import {
   AgentRunErrorSchema,
   CancelAgentRequestSchema,
   CancelAgentResultSchema,
@@ -164,6 +173,48 @@ function artifactSaveFailure(
     error: ArtifactSaveErrorSchema.parse({ code, recoveryAction: 'retry', requestId }),
     ok: false,
   };
+}
+
+function artifactHistoryFailure<
+  T extends ListArtifactVersionsResult | RestoreArtifactVersionResult,
+>(
+  requestId: string,
+  code: 'INTERNAL_ERROR' | 'INVALID_REQUEST' | 'INVALID_RESPONSE',
+): Extract<T, { ok: false }> {
+  return {
+    error: ArtifactHistoryErrorSchema.parse({ code, recoveryAction: 'retry', requestId }),
+    ok: false,
+  } as Extract<T, { ok: false }>;
+}
+
+async function validateArtifactHistoryInvoke<
+  TRequest,
+  TResult extends ListArtifactVersionsResult | RestoreArtifactVersionResult,
+>(
+  ipcRenderer: IpcRendererLike,
+  channel: string,
+  input: unknown,
+  requestSchema: z.ZodType<TRequest>,
+  resultSchema: z.ZodType<TResult>,
+): Promise<TResult> {
+  const request = requestSchema.safeParse(input);
+  const requestId = requestIdFrom(input);
+  if (!request.success) return artifactHistoryFailure<TResult>(requestId, 'INVALID_REQUEST');
+  try {
+    const result = resultSchema.safeParse(await ipcRenderer.invoke(channel, request.data));
+    if (!result.success) return artifactHistoryFailure<TResult>(requestId, 'INVALID_RESPONSE');
+    const responseRequestId = result.data.ok ? result.data.requestId : result.data.error.requestId;
+    const unauthorized =
+      !result.data.ok &&
+      result.data.error.code === 'UNAUTHORIZED_SENDER' &&
+      responseRequestId === undefined;
+    if (!unauthorized && responseRequestId !== requestId) {
+      return artifactHistoryFailure<TResult>(requestId, 'INVALID_RESPONSE');
+    }
+    return result.data;
+  } catch {
+    return artifactHistoryFailure<TResult>(requestId, 'INTERNAL_ERROR');
+  }
 }
 
 function agentFailure(
@@ -392,6 +443,15 @@ export function createDesktopBridge(ipcRenderer: IpcRendererLike): DesktopApi {
     listProjectArtifacts(input) {
       return validateArtifactListInvoke(ipcRenderer, input);
     },
+    listArtifactVersions(input) {
+      return validateArtifactHistoryInvoke(
+        ipcRenderer,
+        DESKTOP_CHANNELS.listArtifactVersions,
+        input,
+        ListArtifactVersionsRequestSchema,
+        ListArtifactVersionsResultSchema,
+      );
+    },
     openProject(input) {
       return validateOnboardingInvoke(
         ipcRenderer,
@@ -433,6 +493,15 @@ export function createDesktopBridge(ipcRenderer: IpcRendererLike): DesktopApi {
     },
     saveArtifact(input) {
       return validateArtifactSaveInvoke(ipcRenderer, input);
+    },
+    restoreArtifactVersion(input) {
+      return validateArtifactHistoryInvoke(
+        ipcRenderer,
+        DESKTOP_CHANNELS.restoreArtifactVersion,
+        input,
+        RestoreArtifactVersionRequestSchema,
+        RestoreArtifactVersionResultSchema,
+      );
     },
     selectDirectory(input) {
       return validateOnboardingInvoke(

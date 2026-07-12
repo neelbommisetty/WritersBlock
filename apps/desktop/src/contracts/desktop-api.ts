@@ -30,6 +30,12 @@ import type {
   RunAgentRequest,
   RunAgentResult,
 } from './collaboration.js';
+import type {
+  ListArtifactVersionsRequest,
+  ListArtifactVersionsResult,
+  RestoreArtifactVersionRequest,
+  RestoreArtifactVersionResult,
+} from './artifact-history.js';
 
 export const DESKTOP_PROTOCOL_VERSION = 1 as const;
 
@@ -45,9 +51,11 @@ export const DESKTOP_CHANNELS = {
   openRecentProject: 'project:open-recent',
   previewImport: 'project:preview-import',
   listProjectArtifacts: 'workspace:list-artifacts',
+  listArtifactVersions: 'workspace:list-artifact-versions',
   readArtifact: 'workspace:read-artifact',
   runAgent: 'agent:run',
   saveArtifact: 'workspace:save-artifact',
+  restoreArtifactVersion: 'workspace:restore-artifact-version',
   selectDirectory: 'project:select-directory',
 } as const;
 
@@ -118,9 +126,13 @@ export interface DesktopApi {
   openRecentProject(request: OpenRecentProjectRequest): Promise<RecentProjectResult>;
   previewImport(request: PreviewImportRequest): Promise<ImportPreviewResult>;
   listProjectArtifacts(request: ListProjectArtifactsRequest): Promise<ListProjectArtifactsResult>;
+  listArtifactVersions(request: ListArtifactVersionsRequest): Promise<ListArtifactVersionsResult>;
   readArtifact(request: ReadArtifactRequest): Promise<ReadArtifactResult>;
   runAgent(request: RunAgentRequest): Promise<RunAgentResult>;
   saveArtifact(request: SaveArtifactRequest): Promise<SaveArtifactResult>;
+  restoreArtifactVersion(
+    request: RestoreArtifactVersionRequest,
+  ): Promise<RestoreArtifactVersionResult>;
   selectDirectory(request: SelectDirectoryRequest): Promise<DirectorySelectionResult>;
   onLifecycleStatus(listener: (event: LifecycleStatusEvent) => void): () => void;
 }

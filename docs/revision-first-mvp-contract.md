@@ -232,7 +232,7 @@ A revision proposal is an immutable record of:
 - Writer instruction, rationale, and protected constraints.
 - Consulted sources and their versions.
 - Producing run, model, and tool activity.
-- Required persisted evaluation result and rubric version.
+- Any persisted evaluation result and rubric version once evaluation is enabled.
 - Current state: proposed, accepted, rejected, superseded, or stale.
 
 A proposal becomes **stale** when its target artifact's current version differs
@@ -243,7 +243,7 @@ new identifier, current base version, fresh diff, and new evaluation. The MVP
 has no automatic rebase, force-accept, or mechanism that revives the immutable
 stale proposal.
 
-### 6.3 Acceptance, rejection, and undo
+### 6.3 Acceptance, rejection, and restore
 
 Acceptance is the writer's explicit confirmation action in the Collaboration
 space. It creates a new artifact version from the proposal, records the writer
@@ -254,11 +254,13 @@ the prior state.
 Rejection leaves the artifact unchanged. A rejection may include a free-form
 reason. Rejection is not a failed write and must be visible in project history.
 
-Undo creates another new artifact version from a chosen earlier version. It
+Restore creates another new artifact version from a chosen earlier version. It
 does not erase accepted work, rewrite history, or make later provenance
-disappear.
+disappear. The initial MVP labels this arbitrary-history action Restore; the
+modeled one-step `undo-version` operation remains deferred until its inverse
+semantics are defined.
 
-Autosave, recovery, undo, accepted proposals, and external-file reconciliation
+Autosave, recovery, restore, accepted proposals, and external-file reconciliation
 use the same all-or-recoverable rule. Uncommitted editor changes survive in a
 recovery journal. Restoring them requires explicit writer confirmation and
 creates exactly one traceable version. Failed writes retain recoverable content
@@ -343,13 +345,13 @@ Representative validation requests include:
 - “Review Chapter 12 for tension and cite the passages that flatten it.”
 - “Make this scene more tense, keep the narrator restrained, and preserve the
   revelation.”
-- “Undo the accepted Chapter 12 revision.”
+- “Restore the version before the accepted Chapter 12 revision.”
 - “What did I reject yesterday, and why?”
 
 The third request is a required end-to-end scenario. Its passing result is a
 proposal constrained to the selected range, with citations to the restrained
 voice guide and protected revelation, no mutation before acceptance, an
-immutable version after acceptance, and a reversible undo.
+immutable version after acceptance, and a reversible restore.
 
 ## 9. Explicit non-goals
 

@@ -8,6 +8,7 @@ import { INITIAL_SCHEMA_SQL } from '../src/schema/initial-schema.ts';
 import { AGENT_HISTORY_MIGRATION_SQL } from '../src/schema/agent-history-migration.ts';
 import { REVISION_PROPOSALS_MIGRATION_SQL } from '../src/schema/revision-proposals-migration.ts';
 import { PROPOSAL_DECISIONS_MIGRATION_SQL } from '../src/schema/proposal-decisions-migration.ts';
+import { VERSION_DECISIONS_MIGRATION_SQL } from '../src/schema/version-decisions-migration.ts';
 import { STORE_REVISION_MIGRATION_SQL } from '../src/schema/store-revision-migration.ts';
 import { VERIFIED_BACKUP_INVENTORY_MIGRATION_SQL } from '../src/schema/verified-backup-inventory-migration.ts';
 
@@ -71,6 +72,15 @@ function loadMigrations(): SourceMigration[] {
         .update(PROPOSAL_DECISIONS_MIGRATION_SQL)
         .digest('hex')}`,
       sql: PROPOSAL_DECISIONS_MIGRATION_SQL,
+    },
+    {
+      sequence: 7,
+      id: '0007-version-decisions',
+      storeSchemaVersion: 7,
+      checksum: `sha256:${createHash('sha256')
+        .update(VERSION_DECISIONS_MIGRATION_SQL)
+        .digest('hex')}`,
+      sql: VERSION_DECISIONS_MIGRATION_SQL,
     },
   ];
 

@@ -140,4 +140,39 @@ describe('artifact workspace state', () => {
       save: { status: 'dirty' },
     });
   });
+
+  it('blocks editor saves and artifact navigation while another artifact operation is active', async () => {
+    let state: ArtifactWorkspaceState = INITIAL_ARTIFACT_WORKSPACE_STATE;
+    let canOperate = true;
+    const api = {
+      readArtifact: vi
+        .fn()
+        .mockResolvedValue({ ok: true, requestId: crypto.randomUUID(), value: snapshot }),
+      saveArtifact: vi.fn(),
+    };
+    const controller = createArtifactController({
+      api,
+      canOperate: () => canOperate,
+      dispatch: (action) => {
+        state = artifactWorkspaceReducer(state, action);
+      },
+      getState: () => state,
+    });
+    await controller.load(snapshot.projectId, snapshot.artifactId);
+    state = artifactWorkspaceReducer(state, {
+      markdown: 'Blocked edit',
+      type: 'artifact-draft-changed',
+    });
+    canOperate = false;
+
+    await controller.load(snapshot.projectId, createArtifactId());
+    await controller.save();
+
+    expect(api.readArtifact).toHaveBeenCalledOnce();
+    expect(api.saveArtifact).not.toHaveBeenCalled();
+    expect(state).toMatchObject({
+      artifact: { artifactId: snapshot.artifactId },
+      save: { status: 'dirty' },
+    });
+  });
 });
