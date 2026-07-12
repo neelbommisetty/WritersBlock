@@ -23,7 +23,8 @@
     "node": ">=22.16.0 <23"
   },
   "dependencies": {
-    "@writers-block/writing-project-domain": "workspace:*"
+    "@writers-block/writing-project-domain": "workspace:*",
+    "@writers-block/writing-project-store": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "22.20.1",

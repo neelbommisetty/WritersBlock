@@ -32,3 +32,30 @@ const result = scanProjectImport('/absolute/path/to/import');
 
 The scan is read-only. A non-empty issue set should be resolved explicitly;
 callers must not infer a preferred duplicate or silently import rejected files.
+
+## Confirmation
+
+`createProjectImportConfirmationRuntime()` validates exactly one correction per
+candidate, contiguous included order, unique portable Markdown targets, bounded
+titles/types, and a destination outside the source tree. Preparation rescans the
+source and freezes one main-only plan containing the chosen UUIDv7 IDs, content,
+hashes, and source-relative provenance. Retrying that same plan reuses its IDs;
+none of its content or hashes may cross preload or telemetry.
+
+Execution rescans the source, creates a unique mode-`0700` sibling staging
+directory, writes artifacts sequentially through the public project-store API,
+successfully closes SQLite, and rescans once more. Only then is the complete
+closed directory renamed into a previously absent final location. Cancellation
+is checked before staging, between writes, and immediately before publication.
+Before rename it removes only unchanged owned staging; after rename it returns
+success and never deletes the complete final project. Plain text is copied
+verbatim to the selected `.md` target and records import provenance with only
+the safe source-relative path and content hash.
+
+Node does not expose a portable no-replace directory rename. The macOS-first MVP
+checks destination absence and parent/staging identity immediately before the
+atomic rename, and competing non-empty destinations fail without modification.
+An external process that creates an empty destination in the final syscall race
+window remains a documented standard-library limitation; strict exclusion would
+require a reviewed native `renamex_np(RENAME_EXCL)` capability. No backup is
+created as part of import.

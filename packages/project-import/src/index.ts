@@ -11,6 +11,7 @@ import {
 import { basename, isAbsolute, join } from 'node:path';
 
 import { hashContent, type ContentHash } from '@writers-block/writing-project-domain';
+import { createProjectImportConfirmationRuntime } from './confirmation.js';
 
 export type ProjectImportFileKind = 'markdown' | 'plain-text';
 export type ProjectImportArtifactType =
@@ -458,3 +459,9 @@ export function scanProjectImport(
     });
   return { candidates, issues: safeIssues };
 }
+
+export * from './confirmation.js';
+
+export const projectImportConfirmation = createProjectImportConfirmationRuntime({
+  scan: scanProjectImport,
+});
