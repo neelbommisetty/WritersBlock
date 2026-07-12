@@ -22,6 +22,7 @@ describe('project onboarding contracts', () => {
       artifactCount: 2,
       description: null,
       id: createProjectId(),
+      missingArtifactCount: 0,
       name: 'Northbound',
       reconciliationStatus: 'clean',
       startupStatus: 'normal',

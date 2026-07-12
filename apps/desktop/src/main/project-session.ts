@@ -14,6 +14,8 @@ function summarize(store: WritingProjectStore): ProjectSummary {
     artifactCount: store.artifacts.list().length,
     description: project.description,
     id: project.id,
+    missingArtifactCount: store.artifactFiles.list().filter(({ status }) => status === 'missing')
+      .length,
     name: project.name,
     reconciliationStatus: store.reconciliation.status,
     startupStatus: store.startup.status,

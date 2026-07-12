@@ -8,6 +8,12 @@ import { publishLifecycleStatus, registerApplicationIpc } from './application-ip
 import { runApplicationStartup } from './application-startup.js';
 import { createDesktopOperationalRecorder, createJsonLinesSink } from './instrumentation/index.js';
 import {
+  createProjectLifecycleService,
+  type ProjectLifecycleService,
+} from './project-lifecycle-service.js';
+import { createProjectSession } from './project-session.js';
+import { createNodeRecentProjectRepository } from './recent-projects.js';
+import {
   createActiveRendererEnvironment,
   createHardenedWebPreferences,
   installDefaultDenySessionPolicy,
@@ -89,6 +95,7 @@ async function createMainWindow(
 }
 
 const applicationSecurityDisposers: Array<() => void> = [];
+let projectLifecycle: ProjectLifecycleService | undefined;
 
 const startupAttempt = operationalEvents.beginStartup();
 void runApplicationStartup({
@@ -97,6 +104,16 @@ void runApplicationStartup({
     registerWritersBlockSchemePrivileges(protocol);
     app.enableSandbox();
     await app.whenReady();
+    projectLifecycle = createProjectLifecycleService({
+      events: operationalEvents,
+      recentProjects: createNodeRecentProjectRepository(join(app.getPath('userData'), 'state')),
+      session: createProjectSession(),
+    });
+    try {
+      projectLifecycle.openRecent();
+    } catch {
+      // A stale recent project is a recoverable onboarding state, not an application startup failure.
+    }
     const environment = createActiveRendererEnvironment({
       developmentUrl: process.env.ELECTRON_RENDERER_URL,
       isPackaged: app.isPackaged,
@@ -141,6 +158,11 @@ void runApplicationStartup({
 });
 
 app.once('will-quit', () => {
+  try {
+    projectLifecycle?.close();
+  } catch {
+    // The process is already terminating; the store retains recovery evidence for the next open.
+  }
   for (const dispose of applicationSecurityDisposers.reverse()) dispose();
 });
 

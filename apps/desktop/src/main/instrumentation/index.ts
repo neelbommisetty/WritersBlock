@@ -8,4 +8,6 @@ export type {
   DesktopOperationalRecorderDependencies,
   HealthOperationalAttempt,
   OperationalAttempt,
+  ProjectOperationalAttempt,
+  ProjectOperation,
 } from './operational-recorder.js';

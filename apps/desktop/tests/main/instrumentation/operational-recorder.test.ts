@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createProjectId } from '@writers-block/writing-project-domain';
 
 import {
   createDesktopOperationalRecorder,
@@ -64,6 +65,43 @@ describe('desktop operational recorder', () => {
       errorCode: 'INTERNAL_ERROR',
       event: 'desktop.health.failed',
     });
+  });
+
+  it('records one bounded project success or failure with no path or prose fields', () => {
+    const { events, recorder } = createHarness();
+    const projectId = createProjectId();
+
+    recorder.beginProject('create').succeeded(projectId);
+    recorder.beginProject('open').failed('PROJECT_LOCKED');
+
+    expect(events).toEqual([
+      {
+        appVersion: '0.1.0',
+        durationMs: 7,
+        event: 'desktop.project.create.succeeded',
+        method: 'INVOKE',
+        occurredAt: 1_750_000_000_000,
+        operation: 'create',
+        outcome: 'success',
+        process: 'main',
+        projectId,
+        route: 'project:create',
+        schemaVersion: 1,
+      },
+      {
+        appVersion: '0.1.0',
+        durationMs: 7,
+        errorCode: 'PROJECT_LOCKED',
+        event: 'desktop.project.open.failed',
+        method: 'INVOKE',
+        occurredAt: 1_750_000_000_000,
+        operation: 'open',
+        outcome: 'failure',
+        process: 'main',
+        route: 'project:open',
+        schemaVersion: 1,
+      },
+    ] satisfies DesktopOperationalEvent[]);
   });
 
   it('contains sink, version, and clock adapter failures', () => {

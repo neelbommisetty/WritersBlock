@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createProjectId } from '@writers-block/writing-project-domain';
 
 import {
   createJsonLinesSink,
@@ -15,6 +16,8 @@ const BASE_EVENT = {
   route: 'desktop:startup',
   schemaVersion: 1,
 } as const;
+
+const PROJECT_ID = createProjectId();
 
 const EVENTS = [
   {
@@ -34,6 +37,24 @@ const EVENTS = [
     method: 'INVOKE',
     outcome: 'success',
     route: 'app:health',
+  },
+  {
+    ...BASE_EVENT,
+    event: 'desktop.project.create.succeeded',
+    method: 'INVOKE',
+    operation: 'create',
+    outcome: 'success',
+    projectId: PROJECT_ID,
+    route: 'project:create',
+  },
+  {
+    ...BASE_EVENT,
+    errorCode: 'PROJECT_LOCKED',
+    event: 'desktop.project.open.failed',
+    method: 'INVOKE',
+    operation: 'open',
+    outcome: 'failure',
+    route: 'project:open',
   },
   {
     ...BASE_EVENT,
@@ -60,15 +81,16 @@ describe('desktop operational events', () => {
   );
 
   it('rejects raw errors and mismatched route, method, outcome, or error codes', () => {
-    for (const event of [
+    const results = [
       { ...EVENTS[0], error: new Error('private') },
       { ...EVENTS[0], route: 'https://private.example' },
       { ...EVENTS[0], method: 'GET' },
       { ...EVENTS[0], outcome: 'failure' },
-      { ...EVENTS[3], errorCode: 'RAW_PROVIDER_ERROR' },
-    ]) {
-      expect(DesktopOperationalEventSchema.safeParse(event).success).toBe(false);
-    }
+      { ...EVENTS[4], errorCode: 'RAW_PROVIDER_ERROR' },
+      { ...EVENTS[3], route: 'project:open' },
+      { ...EVENTS[4], event: 'desktop.project.create.failed' },
+    ].map((event) => DesktopOperationalEventSchema.safeParse(event).success);
+    expect(results).toEqual([false, false, false, false, false, false, false]);
   });
 });
 

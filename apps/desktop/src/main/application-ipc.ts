@@ -34,6 +34,7 @@ export interface RegisterApplicationIpcOptions {
 
 const NOOP_OPERATIONAL_EVENTS: DesktopOperationalRecorder = Object.freeze({
   beginHealth: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
+  beginProject: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginStartup: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
 });
 

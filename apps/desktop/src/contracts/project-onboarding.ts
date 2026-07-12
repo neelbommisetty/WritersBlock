@@ -60,6 +60,7 @@ export const ProjectSummarySchema = z
     artifactCount: z.number().int().nonnegative().max(100_000),
     description: BoundedDescriptionSchema,
     id: ProjectIdSchema,
+    missingArtifactCount: z.number().int().nonnegative().max(100_000),
     name: BoundedNameSchema,
     reconciliationStatus: z.enum(['clean', 'needs-review', 'reconciled']),
     startupStatus: z.enum(['normal', 'restored']),

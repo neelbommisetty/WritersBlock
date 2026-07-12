@@ -22,7 +22,15 @@ status, and reconciliation status. Onboarding failures expose a fixed code,
 recovery action, and request ID; the renderer owns the corresponding human copy.
 Import target paths reuse the domain's canonical portable Markdown-path schema.
 
-Later NEE-10 children implement grant storage, create/open/recent behavior,
-non-destructive import planning, confirmation, IPC, and UI against these
-contracts. SQLite and project-store APIs remain absent from preload and renderer
-code.
+Later NEE-10 children implement grant storage, non-destructive import planning,
+confirmation, IPC, and UI against these contracts. SQLite and project-store APIs
+remain absent from preload and renderer code.
+
+NEE-86 adds the main-only lifecycle service. Creation requires a real empty
+directory; opening maps store failures to fixed onboarding codes. A mode-`0600`,
+strict JSON preference under Electron's user-data directory stores only the most
+recent absolute project location. Startup attempts that project once, clears
+invalid recent state, and otherwise continues to onboarding. Preference writes
+are convenience-only: failure never makes an already-open project unusable.
+Every create/open/recent terminal operation emits duration, fixed route/method,
+bounded error code, and project ID when known—never a path or manuscript text.

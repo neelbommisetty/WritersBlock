@@ -1,4 +1,6 @@
 import type { DesktopError } from '../../contracts/desktop-api.js';
+import type { OnboardingError } from '../../contracts/project-onboarding.js';
+import type { ProjectId } from '@writers-block/writing-project-domain';
 import type { DesktopOperationalEvent } from './desktop-events.js';
 import type { DesktopEventSink } from './json-lines-sink.js';
 
@@ -12,8 +14,16 @@ export interface HealthOperationalAttempt {
   succeeded(): void;
 }
 
+export type ProjectOperation = 'create' | 'open' | 'recent';
+
+export interface ProjectOperationalAttempt {
+  failed(code: OnboardingError['code'], projectId?: ProjectId): void;
+  succeeded(projectId: ProjectId): void;
+}
+
 export interface DesktopOperationalRecorder {
   beginHealth(): HealthOperationalAttempt;
+  beginProject(operation: ProjectOperation): ProjectOperationalAttempt;
   beginStartup(): OperationalAttempt;
 }
 
@@ -90,6 +100,47 @@ export function createDesktopOperationalRecorder({
               method: 'INVOKE',
               outcome: 'success',
               route: 'app:health',
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+      });
+    },
+    beginProject(operation: ProjectOperation): ProjectOperationalAttempt {
+      const startedAt = readNow();
+      let completed = false;
+      return Object.freeze({
+        failed(errorCode: OnboardingError['code'], projectId?: ProjectId): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              errorCode,
+              event: `desktop.project.${operation}.failed`,
+              method: 'INVOKE',
+              operation,
+              outcome: 'failure',
+              ...(projectId === undefined ? {} : { projectId }),
+              route: `project:${operation}`,
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+        succeeded(projectId: ProjectId): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              event: `desktop.project.${operation}.succeeded`,
+              method: 'INVOKE',
+              operation,
+              outcome: 'success',
+              projectId,
+              route: `project:${operation}`,
             });
           } catch {
             // Version or clock adapters are contained like sink failures.

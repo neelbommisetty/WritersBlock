@@ -10,7 +10,7 @@ import { createProjectSession } from '../../src/main/project-session.js';
 
 const updatedAt = TimestampSchema.parse('2026-07-12T05:00:00.000Z');
 
-function store(name: string, close = vi.fn()): WritingProjectStore {
+function store(name: string, close = vi.fn(), missingArtifactCount = 0): WritingProjectStore {
   const project = ProjectSchema.parse({
     schemaVersion: 1,
     kind: 'project',
@@ -21,6 +21,10 @@ function store(name: string, close = vi.fn()): WritingProjectStore {
     updatedAt,
   });
   return {
+    artifactFiles: {
+      list: () =>
+        Array.from({ length: missingArtifactCount }, () => ({ status: 'missing' })) as never,
+    },
     artifacts: { list: () => [] },
     close,
     projects: { get: () => project },
@@ -32,12 +36,13 @@ function store(name: string, close = vi.fn()): WritingProjectStore {
 describe('project session', () => {
   it('summarizes the active store without exposing its project path', () => {
     const session = createProjectSession();
-    const active = store('Northbound');
+    const active = store('Northbound', vi.fn(), 2);
 
     expect(session.activate(active)).toEqual({
       artifactCount: 0,
       description: null,
       id: active.projects.get().id,
+      missingArtifactCount: 2,
       name: 'Northbound',
       reconciliationStatus: 'clean',
       startupStatus: 'normal',
