@@ -39,6 +39,21 @@ inventory commit is interrupted; verified inventory does not advance
 always preserving the newest verified snapshot. A store-owned monotonic backup
 sequence determines creation order even if the wall clock moves backward;
 discovered orphans sort conservatively behind normally completed snapshots.
+Snapshot creation rejects files above the shared 1 GiB recovery limit before
+promotion, so every successfully created backup remains eligible for bounded
+candidate verification.
+
+Recovery discovery is a separate read-only operation that depends only on the
+parsed project manifest and strict files in the backup directory, never on the
+primary database or its inventory. It bounds directory entries, candidate
+count, individual size, and total hashing work; verifies the checksum-bearing
+name, no-follow file identity, SQLite integrity, exact project and migrations,
+graph, hashes, FTS, file states, inventory, and zero write intents; then hashes
+the unchanged inode again. Automatic selection succeeds only for one compatible
+candidate at the highest `storeRevision`. A highest-revision tie, any newer
+candidate, or any unavailable candidate fails closed without using filenames,
+timestamps, checksums, or filesystem order as a tiebreaker. Public summaries
+contain only opaque ID, schema version, store revision, and byte size.
 
 The store also exposes bounded reconciliation result contracts and a read-only
 artifact-file availability repository. Availability is store-owned metadata

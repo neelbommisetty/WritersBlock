@@ -7,6 +7,7 @@ import {
   lstatSync,
   linkSync,
   openSync,
+  opendirSync,
   readFileSync,
   readdirSync,
   renameSync,
@@ -63,6 +64,37 @@ export const nodeProjectFileSystem: ProjectFileSystem = {
   },
   listDirectory(path) {
     return readdirSync(path);
+  },
+  listDirectoryBounded(path, maxEntries) {
+    const before = lstatSync(path);
+    if (!before.isDirectory()) throw new Error('directory-invalid');
+    const directory = opendirSync(path);
+    const entries: string[] = [];
+    let overflow = false;
+    try {
+      for (;;) {
+        const entry = directory.readSync();
+        if (entry === null) break;
+        if (entries.length === maxEntries) {
+          overflow = true;
+          break;
+        }
+        entries.push(entry.name);
+      }
+    } finally {
+      directory.closeSync();
+    }
+    const after = lstatSync(path);
+    if (!after.isDirectory() || before.dev !== after.dev || before.ino !== after.ino) {
+      throw new Error('directory-changed');
+    }
+    return { entries, overflow };
+  },
+  ownedRegularFileSize(path) {
+    const entry = lstatSync(path);
+    if (!entry.isFile() || entry.nlink !== 1) return undefined;
+    if (!Number.isSafeInteger(entry.size)) throw new Error('file-size-invalid');
+    return entry.size;
   },
   readUtf8(path) {
     return readFileSync(path, 'utf8');

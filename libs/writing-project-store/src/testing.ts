@@ -20,3 +20,9 @@ export {
   validateProjectObservedPath,
 } from './internal/scanner.js';
 export { planProjectFileReconciliation } from './internal/reconciliation.js';
+export { inspectBackupCandidates, toPublicBackupSelection } from './internal/backup-candidates.js';
+export type {
+  BackupCandidateSelection,
+  InspectBackupCandidatesRequest,
+  VerifiedBackupCandidate,
+} from './internal/backup-candidates.js';

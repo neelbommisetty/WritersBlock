@@ -15,6 +15,7 @@ import {
   backupFinalFileName,
   backupOperationDirectoryName,
   backupTemporaryFileName,
+  MAX_BACKUP_FILE_BYTES,
   MAX_DISCOVERED_BACKUP_FILES,
   parseBackupFinalFileName,
   planBackupRetention,
@@ -146,11 +147,16 @@ function nextBackupSequence(database: DatabaseSync, direction: 'newest' | 'orpha
 }
 
 function adoptPromotedOrphans(request: CreateProjectBackupRequest): void {
-  const entries = request.fileSystem.listDirectory(request.backupDirectory);
-  if (entries.length > MAX_DISCOVERED_BACKUP_FILES) {
+  const listing = request.fileSystem.listDirectoryBounded(
+    request.backupDirectory,
+    MAX_DISCOVERED_BACKUP_FILES,
+  );
+  if (listing.overflow) {
     throw new ProjectStoreError('store-invalid');
   }
-  const parsedFiles = entries.map(parseBackupFinalFileName).filter((entry) => entry !== undefined);
+  const parsedFiles = listing.entries
+    .map(parseBackupFinalFileName)
+    .filter((entry) => entry !== undefined);
   const inventory = request.database.prepare('SELECT id, sha256 FROM backup_snapshots').all() as {
     readonly id: unknown;
     readonly sha256: unknown;
@@ -274,6 +280,9 @@ export function createProjectBackup(request: CreateProjectBackupRequest): Projec
     request.fileSystem.syncFile(temporaryPath);
     request.dependencies.completedPhase?.('snapshot-synced');
     const digest = digestOwnedRegularFile(temporaryPath);
+    if (digest.byteSize > MAX_BACKUP_FILE_BYTES) {
+      throw new ProjectStoreError('store-invalid');
+    }
     request.dependencies.completedPhase?.('snapshot-hashed');
     const verified = verifySnapshot(temporaryPath, request.manifest, request.databases);
     if (

@@ -34,6 +34,30 @@ export const ProjectBackupSummarySchema = z
 
 export type ProjectBackupSummary = z.infer<typeof ProjectBackupSummarySchema>;
 
+/** Independently verified recovery metadata; local paths and checksums remain private. */
+export const ProjectBackupCandidateSummarySchema = z
+  .object({
+    id: ProjectBackupIdSchema,
+    schemaVersion: z.number().int().positive(),
+    storeRevision: z.number().int().nonnegative(),
+    byteSize: z.number().int().positive(),
+  })
+  .strict();
+
+export type ProjectBackupCandidateSummary = z.infer<typeof ProjectBackupCandidateSummarySchema>;
+
+export type ProjectBackupSelectionResult =
+  | { readonly status: 'selected'; readonly backup: ProjectBackupCandidateSummary }
+  | {
+      readonly status: 'ambiguous';
+      readonly backups: readonly [
+        ProjectBackupCandidateSummary,
+        ProjectBackupCandidateSummary,
+        ...ProjectBackupCandidateSummary[],
+      ];
+    }
+  | { readonly status: 'invalid' | 'newer' | 'unavailable' };
+
 export interface ProjectRepository {
   get(): Project;
 }

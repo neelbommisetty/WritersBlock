@@ -20,6 +20,11 @@ export interface ProjectFileSystem {
   makeDirectory(path: string): void;
   makeDirectoryExclusive(path: string): void;
   listDirectory(path: string): readonly string[];
+  listDirectoryBounded(
+    path: string,
+    maxEntries: number,
+  ): { readonly entries: readonly string[]; readonly overflow: boolean };
+  ownedRegularFileSize(path: string): number | undefined;
   readUtf8(path: string): string;
   writeUtf8Exclusive(path: string, content: string): void;
   rename(source: string, target: string): void;
