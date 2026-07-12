@@ -14,8 +14,8 @@ desktop health, honest empty states, and generic recovery UI.
 The revision-first product contract is approved, and the provider-, storage-,
 and UI-independent Writing Project model lives in
 [`libs/writing-project-domain`](./libs/writing-project-domain/README.md). The
-strict portable manifest, read repository contracts, and deterministic built-in
-SQLite schema live in
+strict portable manifest, create/open/close lifecycle, read repositories, and
+deterministic built-in SQLite schema live in
 [`libs/writing-project-store`](./libs/writing-project-store/README.md). The
 desktop shell now runs through a sandboxed, context-isolated process boundary
 with a traversal-safe custom protocol, restrictive CSP, typed preload bridge,

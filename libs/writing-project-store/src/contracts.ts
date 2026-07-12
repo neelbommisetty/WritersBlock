@@ -27,3 +27,12 @@ export interface WritingProjectStore {
   readGraph(): WritingProjectGraph;
   close(): void;
 }
+
+export interface CreateWritingProjectStoreInput {
+  readonly projectDirectory: string;
+  readonly project: Project;
+}
+
+export interface OpenWritingProjectStoreInput {
+  readonly projectDirectory: string;
+}

@@ -5,10 +5,13 @@ boundary for portable WritersBlock project folders. Current accepted artifacts
 are UTF-8 Markdown; built-in SQLite stores stable identity, immutable version
 history, indexes, decisions, and recovery metadata.
 
-The public surface currently contains the strict `writersblock.json` contract,
-read-oriented repository interfaces, and safe project-relative artifact paths.
-The checked migration runner remains internal. Create/open/write behavior lands
-in NEE-65 after its filesystem recovery protocol is implemented.
+The public surface contains strict `writersblock.json` contracts, safe
+project-relative artifact paths, create/open/close lifecycle functions, and
+validated read repositories. The checked migration runner and injectable
+Node/SQLite ports remain behind the main-only runtime; tests may access the
+explicit `@writers-block/writing-project-store/testing` subpath. Artifact write
+commands land in the next NEE-65 child after their recovery protocol is
+implemented.
 
 The authoritative initial schema is
 `src/schema/initial-schema.ts`. Regenerate the statically bundled migration with:

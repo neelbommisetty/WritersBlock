@@ -1,0 +1,391 @@
+import { isDeepStrictEqual } from 'node:util';
+import { dirname, isAbsolute, join } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
+
+import {
+  ArtifactSchema,
+  ArtifactVersionSchema,
+  hashContent,
+  ProjectSchema,
+  projectRelativeMarkdownPathKey,
+  validateWritingProjectGraph,
+  type Artifact,
+  type ArtifactId,
+  type ArtifactVersion,
+  type ArtifactVersionId,
+  type Project,
+  type WritingProjectGraph,
+} from '@writers-block/writing-project-domain';
+import { z } from 'zod';
+
+import type {
+  ArtifactRepository,
+  CreateWritingProjectStoreInput,
+  OpenWritingProjectStoreInput,
+  ProjectRepository,
+  WritingProjectStore,
+} from './contracts.js';
+import { nodeProjectStoreDependencies } from './internal/node-adapters.js';
+import type { ProjectStoreDependencies } from './internal/ports.js';
+import {
+  createProjectManifest,
+  parseProjectManifestJson,
+  ProjectManifestError,
+  PROJECT_MANIFEST_FILENAME,
+  PROJECT_STORE_RELATIVE_PATH,
+  type ProjectManifest,
+} from './manifest.js';
+import {
+  DatabaseMigrationError,
+  migrateProjectDatabase,
+  WRITERSBLOCK_APPLICATION_ID,
+} from './migrations/apply.js';
+
+export type ProjectStoreErrorCode =
+  | 'project-already-exists'
+  | 'project-not-found'
+  | 'project-path-invalid'
+  | 'store-closed'
+  | 'store-invalid'
+  | 'store-io-failed'
+  | 'store-recovery-required'
+  | 'store-version-newer';
+
+export class ProjectStoreError extends Error {
+  constructor(readonly code: ProjectStoreErrorCode) {
+    super(code);
+    this.name = 'ProjectStoreError';
+  }
+}
+
+export interface ProjectStoreRuntime {
+  create(input: CreateWritingProjectStoreInput): WritingProjectStore;
+  open(input: OpenWritingProjectStoreInput): WritingProjectStore;
+}
+
+interface ProjectPaths {
+  readonly root: string;
+  readonly manifest: string;
+  readonly manifestTemporary: string;
+  readonly hidden: string;
+  readonly database: string;
+  readonly staging: string;
+  readonly backups: string;
+}
+
+function projectPaths(projectDirectory: string): ProjectPaths {
+  if (!isAbsolute(projectDirectory)) throw new ProjectStoreError('project-path-invalid');
+  const hidden = join(projectDirectory, '.writersblock');
+  return {
+    root: projectDirectory,
+    manifest: join(projectDirectory, PROJECT_MANIFEST_FILENAME),
+    manifestTemporary: join(hidden, 'writersblock.json.tmp'),
+    hidden,
+    database: join(projectDirectory, PROJECT_STORE_RELATIVE_PATH),
+    staging: join(hidden, 'staging'),
+    backups: join(hidden, 'backups'),
+  };
+}
+
+function readJsonRecord<T>(value: unknown, parse: (input: unknown) => T): T {
+  if (typeof value !== 'string') throw new ProjectStoreError('store-invalid');
+  try {
+    return parse(JSON.parse(value));
+  } catch {
+    throw new ProjectStoreError('store-invalid');
+  }
+}
+
+function configureConnectionSafety(db: DatabaseSync): void {
+  db.exec(`
+    PRAGMA foreign_keys = ON;
+    PRAGMA trusted_schema = OFF;
+  `);
+}
+
+function configureDatabaseDurability(db: DatabaseSync): void {
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA synchronous = FULL;
+  `);
+}
+
+function loadProject(db: DatabaseSync): Project {
+  const row = db.prepare('SELECT record_json FROM projects WHERE slot = 1').get();
+  return readJsonRecord(row?.record_json, (input) => ProjectSchema.parse(input));
+}
+
+function loadArtifacts(db: DatabaseSync): Artifact[] {
+  return db
+    .prepare('SELECT relative_path_key, record_json FROM artifacts ORDER BY id')
+    .all()
+    .map((row) => {
+      const artifact = readJsonRecord(row.record_json, (input) => ArtifactSchema.parse(input));
+      if (row.relative_path_key !== projectRelativeMarkdownPathKey(artifact.relativePath)) {
+        throw new ProjectStoreError('store-invalid');
+      }
+      return artifact;
+    });
+}
+
+function loadArtifactVersions(db: DatabaseSync): ArtifactVersion[] {
+  return db
+    .prepare('SELECT record_json FROM artifact_versions ORDER BY artifact_id, ordinal')
+    .all()
+    .map((row) => {
+      const version = readJsonRecord(row.record_json, (input) =>
+        ArtifactVersionSchema.parse(input),
+      );
+      if (hashContent(version.content) !== version.contentHash) {
+        throw new ProjectStoreError('store-invalid');
+      }
+      return version;
+    });
+}
+
+class SqliteProjectStore implements WritingProjectStore {
+  #closed = false;
+
+  readonly projects: ProjectRepository = {
+    get: () => this.readGraph().project,
+  };
+
+  readonly artifacts: ArtifactRepository = {
+    get: (id: ArtifactId) => this.readGraph().artifacts.find((artifact) => artifact.id === id),
+    list: () => this.readGraph().artifacts,
+    getVersion: (id: ArtifactVersionId) =>
+      this.readGraph().artifactVersions.find((version) => version.id === id),
+    listVersions: (artifactId: ArtifactId) =>
+      this.readGraph().artifactVersions.filter((version) => version.artifactId === artifactId),
+  };
+
+  constructor(
+    readonly manifest: ProjectManifest,
+    private readonly db: DatabaseSync,
+  ) {}
+
+  readGraph(): WritingProjectGraph {
+    this.assertOpen();
+    try {
+      const project = loadProject(this.db);
+      const graph: WritingProjectGraph = {
+        project,
+        artifacts: loadArtifacts(this.db),
+        artifactVersions: loadArtifactVersions(this.db),
+        artifactRelations: [],
+        conversations: [],
+        messages: [],
+        agentRuns: [],
+        toolActivities: [],
+        revisionProposals: [],
+        decisions: [],
+        projectMemories: [],
+        evaluations: [],
+      };
+      if (!isDeepStrictEqual(project, this.manifest.project)) {
+        throw new ProjectStoreError('store-invalid');
+      }
+      if (!validateWritingProjectGraph(graph).valid) {
+        throw new ProjectStoreError('store-invalid');
+      }
+      return graph;
+    } catch (error) {
+      if (error instanceof ProjectStoreError) throw error;
+      throw new ProjectStoreError('store-invalid');
+    }
+  }
+
+  close(): void {
+    if (this.#closed) return;
+    try {
+      this.db.close();
+    } catch {
+      throw new ProjectStoreError('store-io-failed');
+    } finally {
+      this.#closed = true;
+    }
+  }
+
+  private assertOpen(): void {
+    if (this.#closed) throw new ProjectStoreError('store-closed');
+  }
+}
+
+function initializeDatabase(db: DatabaseSync, project: Project): void {
+  configureConnectionSafety(db);
+  migrateProjectDatabase(db);
+  configureDatabaseDurability(db);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare('INSERT INTO projects VALUES (?, ?, ?, ?, ?, ?)').run(
+      1,
+      project.id,
+      project.schemaVersion,
+      JSON.stringify(project),
+      project.createdAt,
+      project.updatedAt,
+    );
+    db.prepare('INSERT INTO store_metadata VALUES (?, ?, ?, ?, ?)').run(
+      1,
+      'writersblock-project-store',
+      1,
+      project.id,
+      project.createdAt,
+    );
+    db.exec('COMMIT');
+  } catch {
+    if (db.isTransaction) db.exec('ROLLBACK');
+    throw new ProjectStoreError('store-invalid');
+  }
+}
+
+function verifyOpenedDatabase(db: DatabaseSync, manifest: ProjectManifest): void {
+  configureConnectionSafety(db);
+  const versionRow = db.prepare('PRAGMA user_version').get();
+  const applicationRow = db.prepare('PRAGMA application_id').get();
+  if (
+    versionRow?.user_version === 0 ||
+    applicationRow?.application_id !== WRITERSBLOCK_APPLICATION_ID
+  ) {
+    throw new ProjectStoreError('store-invalid');
+  }
+  migrateProjectDatabase(db);
+  const metadata = db
+    .prepare('SELECT format, schema_version, project_id FROM store_metadata WHERE slot = 1')
+    .get();
+  if (
+    metadata?.format !== 'writersblock-project-store' ||
+    metadata.schema_version !== manifest.store.schemaVersion ||
+    metadata.project_id !== manifest.project.id
+  ) {
+    throw new ProjectStoreError('store-invalid');
+  }
+  if (!isDeepStrictEqual(loadProject(db), manifest.project)) {
+    throw new ProjectStoreError('store-invalid');
+  }
+  const intent = db.prepare('SELECT id FROM write_intents LIMIT 1').get();
+  if (intent !== undefined) throw new ProjectStoreError('store-recovery-required');
+}
+
+function closeDatabaseNoThrow(db: DatabaseSync | undefined): void {
+  try {
+    db?.close();
+  } catch {
+    // Cleanup must not replace the bounded operation error.
+  }
+}
+
+function mapRuntimeError(error: unknown): never {
+  if (error instanceof ProjectStoreError) throw error;
+  if (error instanceof DatabaseMigrationError) {
+    if (error.code === 'database-version-newer') {
+      throw new ProjectStoreError('store-version-newer');
+    }
+    throw new ProjectStoreError('store-invalid');
+  }
+  if (error instanceof ProjectManifestError) {
+    if (
+      error.code === 'manifest-version-newer' ||
+      error.code === 'manifest-store-version-newer' ||
+      error.code === 'manifest-project-version-newer'
+    ) {
+      throw new ProjectStoreError('store-version-newer');
+    }
+    throw new ProjectStoreError('store-invalid');
+  }
+  if (error instanceof z.ZodError) throw new ProjectStoreError('store-invalid');
+  throw new ProjectStoreError('store-io-failed');
+}
+
+export function createProjectStoreRuntime(
+  dependencies: ProjectStoreDependencies,
+): ProjectStoreRuntime {
+  return {
+    create(input) {
+      const paths = projectPaths(input.projectDirectory);
+      let db: DatabaseSync | undefined;
+      let databaseCreated = false;
+      let manifestPublished = false;
+      try {
+        const project = ProjectSchema.parse(input.project);
+        const manifest = createProjectManifest(project);
+        if (
+          dependencies.fileSystem.exists(paths.manifest) ||
+          dependencies.fileSystem.exists(paths.database)
+        ) {
+          throw new ProjectStoreError('project-already-exists');
+        }
+        dependencies.fileSystem.makeDirectory(paths.root);
+        dependencies.fileSystem.makeDirectory(paths.hidden);
+        dependencies.fileSystem.makeDirectory(paths.staging);
+        dependencies.fileSystem.makeDirectory(paths.backups);
+        dependencies.fileSystem.writeUtf8Exclusive(paths.database, '');
+        databaseCreated = true;
+        db = dependencies.databases.open(paths.database);
+        initializeDatabase(db, project);
+        dependencies.fileSystem.syncDirectory(paths.hidden);
+        dependencies.fileSystem.writeUtf8Exclusive(
+          paths.manifestTemporary,
+          `${JSON.stringify(manifest, null, 2)}\n`,
+        );
+        dependencies.fileSystem.syncFile(paths.manifestTemporary);
+        dependencies.fileSystem.rename(paths.manifestTemporary, paths.manifest);
+        manifestPublished = true;
+        dependencies.fileSystem.syncDirectory(dirname(paths.manifest));
+        return new SqliteProjectStore(manifest, db);
+      } catch (error) {
+        closeDatabaseNoThrow(db);
+        if (databaseCreated && !manifestPublished) {
+          for (const ownedPath of [
+            paths.manifestTemporary,
+            `${paths.database}-shm`,
+            `${paths.database}-wal`,
+            paths.database,
+          ]) {
+            try {
+              dependencies.fileSystem.remove(ownedPath);
+            } catch {
+              // Preserve the bounded creation failure and leave any evidence for manual recovery.
+            }
+          }
+        }
+        mapRuntimeError(error);
+      }
+    },
+
+    open(input) {
+      const paths = projectPaths(input.projectDirectory);
+      let db: DatabaseSync | undefined;
+      try {
+        if (
+          !dependencies.fileSystem.exists(paths.manifest) ||
+          !dependencies.fileSystem.exists(paths.database)
+        ) {
+          throw new ProjectStoreError('project-not-found');
+        }
+        const manifest = parseProjectManifestJson(dependencies.fileSystem.readUtf8(paths.manifest));
+        db = dependencies.databases.open(paths.database);
+        verifyOpenedDatabase(db, manifest);
+        const store = new SqliteProjectStore(manifest, db);
+        store.readGraph();
+        configureDatabaseDurability(db);
+        return store;
+      } catch (error) {
+        closeDatabaseNoThrow(db);
+        mapRuntimeError(error);
+      }
+    },
+  };
+}
+
+const defaultRuntime = createProjectStoreRuntime(nodeProjectStoreDependencies);
+
+export function createWritingProjectStore(
+  input: CreateWritingProjectStoreInput,
+): WritingProjectStore {
+  return defaultRuntime.create(input);
+}
+
+export function openWritingProjectStore(input: OpenWritingProjectStoreInput): WritingProjectStore {
+  return defaultRuntime.open(input);
+}

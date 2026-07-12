@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { CURRENT_DATABASE_VERSION } from '../manifest.js';
 import { BUNDLED_MIGRATIONS, GENERATED_DATABASE_VERSION } from './generated.js';
 
-const WRITERSBLOCK_APPLICATION_ID = 1_463_962_699;
+export const WRITERSBLOCK_APPLICATION_ID = 1_463_962_699;
 
 export type DatabaseMigrationErrorCode =
   | 'database-invalid'
