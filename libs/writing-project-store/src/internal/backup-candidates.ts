@@ -1,11 +1,8 @@
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
 
-import {
-  ProjectBackupCandidateSummarySchema,
-  type ProjectBackupCandidateSummary,
-  type ProjectBackupSelectionResult,
-} from '../contracts.js';
+import { ProjectBackupIdSchema } from '../contracts.js';
 import { ProjectStoreError } from '../errors.js';
 import type { ProjectManifest } from '../manifest.js';
 import { digestOwnedRegularFile, type BackupFileDigest } from './backup-files.js';
@@ -21,6 +18,17 @@ import type { ProjectDatabaseFactory, ProjectFileSystem } from './ports.js';
 
 const MAX_BACKUP_CANDIDATES = MAX_RETAINED_BACKUPS * 2 + 2;
 const MAX_TOTAL_HASH_BYTES = MAX_BACKUP_FILE_BYTES * 2;
+
+const ProjectBackupCandidateSummarySchema = z
+  .object({
+    id: ProjectBackupIdSchema,
+    schemaVersion: z.number().int().positive(),
+    storeRevision: z.number().int().nonnegative(),
+    byteSize: z.number().int().positive(),
+  })
+  .strict();
+
+export type ProjectBackupCandidateSummary = z.infer<typeof ProjectBackupCandidateSummarySchema>;
 
 export interface VerifiedBackupCandidate {
   readonly summary: ProjectBackupCandidateSummary;
@@ -216,24 +224,4 @@ export function inspectBackupCandidates(
   if (selected === undefined) return { status: 'invalid' };
   if (second === undefined) return { status: 'selected', candidate: selected };
   return { status: 'ambiguous', candidates: [selected, second, ...rest] };
-}
-
-export function toPublicBackupSelection(
-  selection: BackupCandidateSelection,
-): ProjectBackupSelectionResult {
-  if (selection.status === 'selected') {
-    return { status: 'selected', backup: selection.candidate.summary };
-  }
-  if (selection.status === 'ambiguous') {
-    return {
-      status: 'ambiguous',
-      backups: selection.candidates.map((candidate) => candidate.summary) as [
-        ProjectBackupCandidateSummary,
-        ProjectBackupCandidateSummary,
-        ...ProjectBackupCandidateSummary[],
-      ],
-    };
-  }
-  if (selection.status === 'none') return { status: 'unavailable' };
-  return { status: selection.status };
 }

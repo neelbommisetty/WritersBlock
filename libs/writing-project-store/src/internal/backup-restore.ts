@@ -4,19 +4,14 @@ import type { DatabaseSync } from 'node:sqlite';
 import { ProjectIdSchema } from '@writers-block/writing-project-domain';
 import { z } from 'zod';
 
-import {
-  ProjectBackupCandidateSummarySchema,
-  ProjectBackupIdSchema,
-  ProjectRecoveryAttemptIdSchema,
-  type ProjectBackupRestoreResult,
-  type ProjectRecoveryAttemptId,
-} from '../contracts.js';
+import { ProjectBackupIdSchema } from '../contracts.js';
 import { ProjectStoreError } from '../errors.js';
 import type { ProjectManifest } from '../manifest.js';
 import { digestOwnedRegularFile } from './backup-files.js';
 import {
   inspectBackupCandidate,
   type InspectBackupCandidatesRequest,
+  type ProjectBackupCandidateSummary,
   type VerifiedBackupCandidate,
 } from './backup-candidates.js';
 import { backupFinalFileName, MAX_BACKUP_FILE_BYTES } from './backup-policy.js';
@@ -27,6 +22,20 @@ import type { OwnedFileIdentity, ProjectDatabaseFactory, ProjectFileSystem } fro
 const RESTORE_MARKER_FORMAT = 'writersblock-restore';
 const RESTORE_MARKER_VERSION = 1;
 const MAX_RESTORE_MARKER_BYTES = 16 * 1024;
+
+const ProjectRecoveryAttemptIdSchema = z
+  .string()
+  .regex(/^[0-9a-f]{32}$/u)
+  .brand<'ProjectRecoveryAttemptId'>();
+
+type ProjectRecoveryAttemptId = z.infer<typeof ProjectRecoveryAttemptIdSchema>;
+
+export interface ProjectBackupRestoreResult {
+  readonly status: 'restored';
+  readonly attemptId: ProjectRecoveryAttemptId;
+  readonly backup: ProjectBackupCandidateSummary;
+  readonly primaryPreserved: boolean;
+}
 
 const OwnedFileIdentitySchema = z
   .object({
@@ -99,7 +108,7 @@ export interface RestoreProjectBackupRequest {
   readonly databases: ProjectDatabaseFactory;
   readonly fileSystem: ProjectFileSystem;
   readonly candidate?: VerifiedBackupCandidate;
-  readonly createAttemptId: () => ProjectRecoveryAttemptId;
+  readonly createAttemptId: () => string;
   readonly completedPhase?: (phase: ProjectBackupRestorePhase) => void;
 }
 
@@ -727,12 +736,12 @@ export function restoreProjectBackup(
     return {
       status: 'restored',
       attemptId: marker.attemptId,
-      backup: ProjectBackupCandidateSummarySchema.parse({
+      backup: {
         id: marker.candidate.id,
         schemaVersion: marker.candidate.schemaVersion,
         storeRevision: marker.candidate.storeRevision,
         byteSize: marker.candidate.byteSize,
-      }),
+      },
       primaryPreserved: marker.originals.database.status === 'present',
     };
   } catch (error) {

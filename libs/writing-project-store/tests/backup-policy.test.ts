@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   backupFinalFileName,
   backupTemporaryFileName,
-  isBackupTemporaryFileName,
   parseBackupFinalFileName,
   planBackupRetention,
   TARGET_RETAINED_BACKUP_BYTES,
@@ -14,7 +13,6 @@ describe('backup file and retention policy', () => {
     const id = 'a'.repeat(32);
     const checksum = `sha256:${'b'.repeat(64)}`;
     expect(backupTemporaryFileName(id)).toBe(`backup-${id}.tmp.sqlite3`);
-    expect(isBackupTemporaryFileName(`backup-${id}.tmp.sqlite3`)).toBe(true);
     const final = backupFinalFileName(id, checksum);
     expect(parseBackupFinalFileName(final)).toEqual({ id, checksum, fileName: final });
     expect(parseBackupFinalFileName(`nested/${final}`)).toBeUndefined();

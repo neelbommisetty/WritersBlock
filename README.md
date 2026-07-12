@@ -16,7 +16,8 @@ and UI-independent Writing Project model lives in
 [`libs/writing-project-domain`](./libs/writing-project-domain/README.md). The
 strict portable manifest, create/open/close lifecycle, read repositories,
 serialized Markdown/version writes, deterministic external-file reconciliation,
-and checked built-in SQLite schema live in
+checked built-in SQLite schema, verified local recovery, and bounded lifecycle
+checkpoints live in
 [`libs/writing-project-store`](./libs/writing-project-store/README.md). The
 desktop shell now runs through a sandboxed, context-isolated process boundary
 with a traversal-safe custom protocol, restrictive CSP, typed preload bridge,
@@ -80,8 +81,8 @@ introduced later, it must use this same pinned Node and pnpm baseline and run
 the documented frozen install and quality gates unless a newer architecture
 decision replaces them.
 
-Turborepo builds and verifies both the shared domain library and desktop
-workspace. Run the desktop shell during development with:
+Turborepo builds and verifies both shared libraries and the desktop workspace.
+Run the desktop shell during development with:
 
 ```bash
 pnpm --filter @writers-block/desktop dev

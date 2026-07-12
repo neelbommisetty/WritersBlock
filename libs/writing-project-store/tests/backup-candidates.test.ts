@@ -28,12 +28,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { backupFinalFileName, parseBackupFinalFileName } from '../src/internal/backup-policy.js';
 import { digestOwnedRegularFile } from '../src/internal/backup-files.js';
-import {
-  createProjectStoreRuntime,
-  inspectBackupCandidates,
-  nodeProjectStoreDependencies,
-  toPublicBackupSelection,
-} from '../src/testing.js';
+import { createProjectStoreRuntime, nodeProjectStoreDependencies } from '../src/testing.js';
+import { inspectBackupCandidates } from '../src/internal/backup-candidates.js';
 
 const directories: string[] = [];
 
@@ -121,13 +117,12 @@ describe('independent backup candidate discovery', () => {
 
     const selection = inspect(context);
     expect(selection.status).toBe('selected');
-    const publicResult = toPublicBackupSelection(selection);
-    if (publicResult.status !== 'selected') throw new Error('selection missing');
-    expect(publicResult.backup.schemaVersion).toBe(3);
-    expect(publicResult.backup.storeRevision).toBe(0);
-    expect(publicResult.backup).not.toHaveProperty('path');
-    expect(publicResult.backup).not.toHaveProperty('checksum');
-    expect(publicResult.backup).not.toHaveProperty('projectId');
+    if (selection.status !== 'selected') throw new Error('selection missing');
+    expect(selection.candidate.summary.schemaVersion).toBe(3);
+    expect(selection.candidate.summary.storeRevision).toBe(0);
+    expect(selection.candidate.summary).not.toHaveProperty('path');
+    expect(selection.candidate.summary).not.toHaveProperty('checksum');
+    expect(selection.candidate.summary).not.toHaveProperty('projectId');
     expect(readFileSync(context.backupPath)).toEqual(before);
   });
 

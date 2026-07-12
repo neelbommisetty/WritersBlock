@@ -22,14 +22,18 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { digestOwnedRegularFile } from '../src/internal/backup-files.js';
 import {
-  createProjectStoreRuntime,
-  inspectBackupCandidates,
-  nodeProjectStoreDependencies,
   restoreProjectBackup,
   type ProjectBackupRestorePhase,
+} from '../src/internal/backup-restore.js';
+import {
+  inspectBackupCandidates,
+  type VerifiedBackupCandidate,
+} from '../src/internal/backup-candidates.js';
+import {
+  createProjectStoreRuntime,
+  nodeProjectStoreDependencies,
   type ProjectDatabaseFactory,
   type ProjectFileSystem,
-  type VerifiedBackupCandidate,
 } from '../src/testing.js';
 
 const directories: string[] = [];

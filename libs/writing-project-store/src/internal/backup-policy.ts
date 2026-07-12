@@ -4,7 +4,6 @@ export const MAX_RETAINED_BACKUPS = 3;
 export const TARGET_RETAINED_BACKUP_BYTES = 512 * 1024 * 1024;
 
 const BACKUP_FILE_PATTERN = /^backup-([0-9a-f]{32})-([0-9a-f]{64})\.sqlite3$/;
-const BACKUP_TEMP_PATTERN = /^backup-([0-9a-f]{32})\.tmp\.sqlite3$/;
 
 export interface ParsedBackupFileName {
   readonly id: string;
@@ -46,10 +45,6 @@ export function parseBackupFinalFileName(fileName: string): ParsedBackupFileName
   const [, id, checksum] = match;
   if (id === undefined || checksum === undefined) return undefined;
   return { id, checksum: `sha256:${checksum}`, fileName };
-}
-
-export function isBackupTemporaryFileName(fileName: string): boolean {
-  return BACKUP_TEMP_PATTERN.test(fileName);
 }
 
 export function planBackupRetention<T extends BackupRetentionEntry>(

@@ -20,13 +20,6 @@ export const ProjectBackupIdSchema = z
 
 export type ProjectBackupId = z.infer<typeof ProjectBackupIdSchema>;
 
-export const ProjectRecoveryAttemptIdSchema = z
-  .string()
-  .regex(/^[0-9a-f]{32}$/u)
-  .brand<'ProjectRecoveryAttemptId'>();
-
-export type ProjectRecoveryAttemptId = z.infer<typeof ProjectRecoveryAttemptIdSchema>;
-
 /** Verified backup inventory metadata. Paths and content hashes remain private to the store. */
 export const ProjectBackupSummarySchema = z
   .object({
@@ -40,37 +33,6 @@ export const ProjectBackupSummarySchema = z
   .strict();
 
 export type ProjectBackupSummary = z.infer<typeof ProjectBackupSummarySchema>;
-
-/** Independently verified recovery metadata; local paths and checksums remain private. */
-export const ProjectBackupCandidateSummarySchema = z
-  .object({
-    id: ProjectBackupIdSchema,
-    schemaVersion: z.number().int().positive(),
-    storeRevision: z.number().int().nonnegative(),
-    byteSize: z.number().int().positive(),
-  })
-  .strict();
-
-export type ProjectBackupCandidateSummary = z.infer<typeof ProjectBackupCandidateSummarySchema>;
-
-export type ProjectBackupSelectionResult =
-  | { readonly status: 'selected'; readonly backup: ProjectBackupCandidateSummary }
-  | {
-      readonly status: 'ambiguous';
-      readonly backups: readonly [
-        ProjectBackupCandidateSummary,
-        ProjectBackupCandidateSummary,
-        ...ProjectBackupCandidateSummary[],
-      ];
-    }
-  | { readonly status: 'invalid' | 'newer' | 'unavailable' };
-
-export interface ProjectBackupRestoreResult {
-  readonly status: 'restored';
-  readonly attemptId: ProjectRecoveryAttemptId;
-  readonly backup: ProjectBackupCandidateSummary;
-  readonly primaryPreserved: boolean;
-}
 
 export type ProjectStoreStartupStatus =
   | { readonly status: 'normal' }

@@ -30,13 +30,11 @@ import type {
   OpenWritingProjectStoreInput,
   ProjectRepository,
   ProjectBackupSummary,
-  ProjectBackupRestoreResult,
   ProjectStoreStartupStatus,
   ProjectReconciliationChange,
   ProjectReconciliationResult,
   WritingProjectStore,
 } from './contracts.js';
-import { ProjectRecoveryAttemptIdSchema } from './contracts.js';
 import { ProjectStoreError } from './errors.js';
 import { nodeProjectStoreDependencies } from './internal/node-adapters.js';
 import type { ProjectFileSystem, ProjectStoreDependencies } from './internal/ports.js';
@@ -52,7 +50,11 @@ import { planProjectFileReconciliation } from './internal/reconciliation.js';
 import { readStoreRevision } from './internal/store-metadata.js';
 import { createProjectBackup } from './internal/backups.js';
 import { inspectBackupCandidates } from './internal/backup-candidates.js';
-import { hasPendingProjectBackupRestore, restoreProjectBackup } from './internal/backup-restore.js';
+import {
+  hasPendingProjectBackupRestore,
+  restoreProjectBackup,
+  type ProjectBackupRestoreResult,
+} from './internal/backup-restore.js';
 import {
   configureConnectionSafety,
   configureDatabaseDurability,
@@ -633,8 +635,7 @@ function restoreRecoverablePrimary(
     databases: dependencies.databases,
     fileSystem: dependencies.fileSystem,
     candidate: selection.candidate,
-    createAttemptId: () =>
-      ProjectRecoveryAttemptIdSchema.parse(dependencies.backup.createBackupId()),
+    createAttemptId: dependencies.backup.createBackupId,
   });
 }
 
@@ -718,8 +719,7 @@ export function createProjectStoreRuntime(
             manifest,
             databases: dependencies.databases,
             fileSystem: dependencies.fileSystem,
-            createAttemptId: () =>
-              ProjectRecoveryAttemptIdSchema.parse(dependencies.backup.createBackupId()),
+            createAttemptId: dependencies.backup.createBackupId,
           });
           startup = {
             status: 'restored',
