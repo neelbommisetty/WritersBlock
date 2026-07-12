@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import {
   ActiveManuscriptResultSchema,
   MAX_RENDERER_MANUSCRIPT_CHARACTERS,
+  SaveActiveManuscriptRequestSchema,
+  SaveActiveManuscriptResultSchema,
 } from '../../src/contracts/manuscript-workspace.js';
 
 describe('manuscript workspace contracts', () => {
@@ -55,5 +57,38 @@ describe('manuscript workspace contracts', () => {
         value: { ...base, content: 'safe', localPath: '/private/manuscript.md' },
       }).success,
     ).toBe(false);
+  });
+
+  it('allows only bounded save identity and content across the renderer boundary', () => {
+    const request = {
+      artifactId: createArtifactId(),
+      baseVersionId: createArtifactVersionId(),
+      content: '# Revised',
+      projectId: createProjectId(),
+      protocolVersion: 1,
+      requestId: crypto.randomUUID(),
+    };
+    expect(SaveActiveManuscriptRequestSchema.parse(request)).toEqual(request);
+    expect(
+      SaveActiveManuscriptRequestSchema.safeParse({
+        ...request,
+        contentHash: 'sha256:private',
+        localPath: '/private/manuscript.md',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      SaveActiveManuscriptResultSchema.parse({
+        ok: true,
+        requestId: request.requestId,
+        value: {
+          artifactId: request.artifactId,
+          projectId: request.projectId,
+          savedAt: '2026-07-12T05:01:00.000Z',
+          status: 'saved',
+          versionId: createArtifactVersionId(),
+        },
+      }),
+    ).toMatchObject({ ok: true, requestId: request.requestId });
   });
 });

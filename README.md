@@ -30,9 +30,10 @@ default-deny navigation and permission policy, and window-scoped native
 directory grants for create, open, and import onboarding. Renderer requests use
 opaque one-shot grants and import item IDs; import-source content, local paths,
 hashes, SQLite, and raw Electron capabilities remain main-process only. The Work
-space can request one bounded active-manuscript snapshot through a separate
-named bridge; renderer draft edits remain temporary until the immutable save
-slice lands. Import
+space can request one bounded active-manuscript snapshot and explicitly save a
+draft through separate named bridges. Main constructs the next immutable domain
+version and delegates the durable Markdown/SQLite write to the store
+coordinator. Import
 destinations use an explicit parent-folder grant plus a validated new directory
 name so atomic publication still targets an absent final directory. New reusable code belongs
 in the workspace layout defined in [AGENTS.md](./AGENTS.md):
@@ -52,6 +53,8 @@ project or manuscript prose, raw errors, or credentials.
 Active manuscript reads use the separate `desktop.manuscript.snapshot.*` event
 family. It records only duration, outcome, fixed route/method, bounded snapshot
 state, or safe error code—never manuscript identity or content.
+Explicit saves follow the same rule through `desktop.manuscript.save.*`, with
+only saved/unchanged state or a bounded safe error code.
 
 The reviewed Electron, build, packaging, IPC, renderer-state, and test choices
 for the desktop scaffold are recorded in the

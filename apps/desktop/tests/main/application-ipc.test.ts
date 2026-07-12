@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
+import {
+  TimestampSchema,
+  createArtifactId,
+  createArtifactVersionId,
+  createProjectId,
+} from '@writers-block/writing-project-domain';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -55,6 +61,7 @@ function createService(): ApplicationService {
       }),
     ),
     readActiveManuscript: vi.fn(),
+    saveActiveManuscript: vi.fn(),
   };
 }
 
@@ -177,7 +184,7 @@ describe('main application IPC', () => {
     registerApplicationIpc({
       ipcMain,
       isAuthorizedSender: () => true,
-      service: { health, readActiveManuscript: vi.fn() },
+      service: { health, readActiveManuscript: vi.fn(), saveActiveManuscript: vi.fn() },
     });
 
     const invalid = await invoke(ipcMain, { sender: {}, senderFrame: {} }, request);
@@ -232,7 +239,7 @@ describe('main application IPC', () => {
       ipcMain,
       isAuthorizedSender: () => authorized,
       operationalEvents,
-      service: { health, readActiveManuscript: vi.fn() },
+      service: { health, readActiveManuscript: vi.fn(), saveActiveManuscript: vi.fn() },
     });
 
     await invoke(ipcMain, { sender: {}, senderFrame: {} }, request);
@@ -310,7 +317,7 @@ describe('main application IPC', () => {
           },
         },
       }),
-      service: { health: vi.fn(), readActiveManuscript },
+      service: { health: vi.fn(), readActiveManuscript, saveActiveManuscript: vi.fn() },
     });
 
     await expect(
@@ -335,6 +342,110 @@ describe('main application IPC', () => {
       }),
     ).resolves.toMatchObject({ error: { code: 'INVALID_REQUEST' }, ok: false });
     expect(JSON.stringify(events)).not.toContain('/private/manuscript.md');
+  });
+
+  it('authorizes, validates, correlates, and privately instruments manuscript saves', async () => {
+    const ipcMain = new MultiChannelIpcMain();
+    const request = {
+      artifactId: createArtifactId(),
+      baseVersionId: createArtifactVersionId(),
+      content: '# Revised\n\nPrivate manuscript prose.',
+      projectId: createProjectId(),
+      protocolVersion: 1 as const,
+      requestId: randomUUID(),
+    };
+    const savedVersionId = createArtifactVersionId();
+    const saveActiveManuscript = vi.fn<ApplicationService['saveActiveManuscript']>((input) =>
+      Promise.resolve({
+        ok: true,
+        requestId: input.requestId,
+        value: {
+          artifactId: input.artifactId,
+          projectId: input.projectId,
+          savedAt: TimestampSchema.parse('2026-07-12T18:00:00.000Z'),
+          status: 'saved',
+          versionId: savedVersionId,
+        },
+      }),
+    );
+    const events: unknown[] = [];
+    let authorized = false;
+    registerApplicationIpc({
+      ipcMain,
+      isAuthorizedSender: () => authorized,
+      operationalEvents: createDesktopOperationalRecorder({
+        getAppVersion: () => '0.1.0',
+        sink: {
+          write: (event) => {
+            events.push(event);
+            return true;
+          },
+        },
+      }),
+      service: { health: vi.fn(), readActiveManuscript: vi.fn(), saveActiveManuscript },
+    });
+
+    await expect(
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.saveActiveManuscript, request),
+    ).resolves.toEqual({
+      error: { code: 'UNAUTHORIZED_SENDER', recoveryAction: 'retry' },
+      ok: false,
+    });
+    expect(saveActiveManuscript).not.toHaveBeenCalled();
+
+    authorized = true;
+    await expect(
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.saveActiveManuscript, {
+        ...request,
+        localPath: '/private/manuscript.md',
+      }),
+    ).resolves.toMatchObject({ error: { code: 'INVALID_REQUEST' }, ok: false });
+    expect(saveActiveManuscript).not.toHaveBeenCalled();
+
+    await expect(
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.saveActiveManuscript, request),
+    ).resolves.toEqual({
+      ok: true,
+      requestId: request.requestId,
+      value: {
+        artifactId: request.artifactId,
+        projectId: request.projectId,
+        savedAt: '2026-07-12T18:00:00.000Z',
+        status: 'saved',
+        versionId: savedVersionId,
+      },
+    });
+    expect(saveActiveManuscript).toHaveBeenCalledWith(request);
+
+    saveActiveManuscript.mockResolvedValueOnce({
+      error: {
+        code: 'SAVE_CONFLICT',
+        recoveryAction: 'reopen-project',
+        requestId: randomUUID(),
+      },
+      ok: false,
+    });
+    await expect(
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.saveActiveManuscript, request),
+    ).resolves.toMatchObject({ error: { code: 'INVALID_RESPONSE' }, ok: false });
+
+    expect(
+      DesktopOperationalEventSchema.array()
+        .parse(events)
+        .map((event) =>
+          'status' in event
+            ? { event: event.event, status: event.status }
+            : { errorCode: 'errorCode' in event ? event.errorCode : undefined, event: event.event },
+        ),
+    ).toEqual([
+      { errorCode: 'UNAUTHORIZED_SENDER', event: 'desktop.manuscript.save.failed' },
+      { errorCode: 'INVALID_REQUEST', event: 'desktop.manuscript.save.failed' },
+      { event: 'desktop.manuscript.save.succeeded', status: 'saved' },
+      { errorCode: 'INVALID_RESPONSE', event: 'desktop.manuscript.save.failed' },
+    ]);
+    expect(JSON.stringify(events)).not.toMatch(
+      /Private manuscript prose|artifactId|projectId|versionId|requestId|localPath/iu,
+    );
   });
 
   it('authorizes and correlates every fixed onboarding handler without exposing generic IPC', async () => {
@@ -363,6 +474,7 @@ describe('main application IPC', () => {
         DESKTOP_CHANNELS.openRecentProject,
         DESKTOP_CHANNELS.previewImport,
         DESKTOP_CHANNELS.readActiveManuscript,
+        DESKTOP_CHANNELS.saveActiveManuscript,
         DESKTOP_CHANNELS.selectDirectory,
       ].sort(),
     );
@@ -401,7 +513,7 @@ describe('main application IPC', () => {
     });
 
     dispose();
-    expect(ipcMain.removeHandler).toHaveBeenCalledTimes(9);
+    expect(ipcMain.removeHandler).toHaveBeenCalledTimes(10);
     for (const channel of ipcMain.handlers.keys()) {
       expect(ipcMain.removeHandler).toHaveBeenCalledWith(channel);
     }

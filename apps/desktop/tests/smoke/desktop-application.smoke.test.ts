@@ -164,6 +164,7 @@ describe('instrumented packaged desktop application', () => {
           'openRecentProject',
           'previewImport',
           'readActiveManuscript',
+          'saveActiveManuscript',
           'selectDirectory',
         ],
         bufferType: 'undefined',

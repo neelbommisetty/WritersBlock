@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
-import { createProjectId } from '@writers-block/writing-project-domain';
+import {
+  createArtifactId,
+  createArtifactVersionId,
+  createProjectId,
+} from '@writers-block/writing-project-domain';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -65,6 +69,7 @@ describe('preload desktop bridge', () => {
       'openRecentProject',
       'previewImport',
       'readActiveManuscript',
+      'saveActiveManuscript',
       'selectDirectory',
     ]);
     expect(Object.isFrozen(bridge)).toBe(true);
@@ -118,6 +123,64 @@ describe('preload desktop bridge', () => {
       error: { code: 'INVALID_RESPONSE', requestId: request.requestId },
       ok: false,
     });
+  });
+
+  it('validates and correlates manuscript saves without leaking transport failures', async () => {
+    const ipc = new FakeRenderer();
+    const bridge = createDesktopBridge(ipc);
+    const request = {
+      artifactId: createArtifactId(),
+      baseVersionId: createArtifactVersionId(),
+      content: '# Revised',
+      projectId: createProjectId(),
+      protocolVersion: 1 as const,
+      requestId: randomUUID(),
+    };
+    const value = {
+      artifactId: request.artifactId,
+      projectId: request.projectId,
+      savedAt: '2026-07-12T18:00:00.000Z' as const,
+      status: 'saved' as const,
+      versionId: createArtifactVersionId(),
+    };
+    ipc.invoke.mockResolvedValueOnce({ ok: true, requestId: request.requestId, value });
+
+    await expect(bridge.saveActiveManuscript(request)).resolves.toEqual({
+      ok: true,
+      requestId: request.requestId,
+      value,
+    });
+    expect(ipc.invoke).toHaveBeenCalledWith(DESKTOP_CHANNELS.saveActiveManuscript, request);
+
+    await expect(
+      bridge.saveActiveManuscript({ ...request, localPath: '/private/manuscript.md' } as never),
+    ).resolves.toEqual({
+      error: {
+        code: 'INVALID_REQUEST',
+        recoveryAction: 'retry',
+        requestId: request.requestId,
+      },
+      ok: false,
+    });
+    expect(ipc.invoke).toHaveBeenCalledTimes(1);
+
+    ipc.invoke.mockResolvedValueOnce({ ok: true, requestId: randomUUID(), value });
+    await expect(bridge.saveActiveManuscript(request)).resolves.toMatchObject({
+      error: { code: 'INVALID_RESPONSE', requestId: request.requestId },
+      ok: false,
+    });
+
+    ipc.invoke.mockRejectedValueOnce(new Error('/private/manuscript.md secret prose'));
+    const failed = await bridge.saveActiveManuscript(request);
+    expect(failed).toEqual({
+      error: {
+        code: 'INTERNAL_ERROR',
+        recoveryAction: 'retry',
+        requestId: request.requestId,
+      },
+      ok: false,
+    });
+    expect(JSON.stringify(failed)).not.toMatch(/private|secret prose/iu);
   });
 
   it('rejects schema-valid results correlated to another request', async () => {
@@ -363,6 +426,7 @@ describe('preload desktop bridge', () => {
         return Promise.resolve(validResult(request).value);
       },
       readActiveManuscript: vi.fn(),
+      saveActiveManuscript: vi.fn(),
     };
     registerApplicationIpc({
       ipcMain: {

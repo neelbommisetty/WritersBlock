@@ -469,6 +469,29 @@ button {
   font-size: 0.75rem;
 }
 
+.manuscript-workspace__save-controls {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.manuscript-workspace__save-controls button {
+  padding: 0.65rem 1rem;
+  color: var(--paper);
+  cursor: pointer;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  font-size: 0.72rem;
+}
+
+.manuscript-workspace__save-controls button:disabled {
+  color: var(--muted-ink);
+  cursor: default;
+  border-color: var(--rule);
+  background: transparent;
+}
+
 .markdown-editor {
   display: grid;
   gap: 0.4rem;

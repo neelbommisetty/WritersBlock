@@ -66,6 +66,22 @@ const EVENTS = [
   },
   {
     ...BASE_EVENT,
+    event: 'desktop.manuscript.save.succeeded',
+    method: 'INVOKE',
+    outcome: 'success',
+    route: 'workspace:save-active-manuscript',
+    status: 'saved',
+  },
+  {
+    ...BASE_EVENT,
+    errorCode: 'SAVE_CONFLICT',
+    event: 'desktop.manuscript.save.failed',
+    method: 'INVOKE',
+    outcome: 'failure',
+    route: 'workspace:save-active-manuscript',
+  },
+  {
+    ...BASE_EVENT,
     event: 'desktop.directory.selection.succeeded',
     method: 'INVOKE',
     outcome: 'success',
@@ -133,8 +149,22 @@ describe('desktop operational events', () => {
       { ...EVENTS[4], event: 'desktop.project.create.failed' },
       { ...EVENTS[9], route: 'project:confirm-import' },
       { ...EVENTS[8], content: 'private manuscript prose' },
+      { ...EVENTS[6], artifactId: 'private-id' },
+      { ...EVENTS[7], errorCode: 'RAW_STORE_ERROR' },
     ].map((event) => DesktopOperationalEventSchema.safeParse(event).success);
-    expect(results).toEqual([false, false, false, false, false, false, false, false, false]);
+    expect(results).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 });
 

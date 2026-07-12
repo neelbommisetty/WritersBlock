@@ -15,7 +15,7 @@ import { createManuscriptController, type ManuscriptController } from './manuscr
 import {
   INITIAL_MANUSCRIPT_WORKSPACE_STATE,
   manuscriptWorkspaceReducer,
-  type ManuscriptWorkspaceAction,
+  type ManuscriptWorkspaceDispatch,
   type ManuscriptWorkspaceState,
 } from './manuscript-state.js';
 import { createOnboardingController, type OnboardingController } from './onboarding-controller.js';
@@ -37,7 +37,7 @@ export interface WorkspaceContextValue {
   readonly onboardingController: OnboardingController;
   readonly manuscript: ManuscriptWorkspaceState;
   readonly manuscriptController: ManuscriptController;
-  readonly manuscriptDispatch: (action: ManuscriptWorkspaceAction) => void;
+  readonly manuscriptDispatch: ManuscriptWorkspaceDispatch;
   readonly selectSpace: (space: WorkspaceSpace) => void;
   readonly state: WorkspaceState;
 }
@@ -54,10 +54,12 @@ export function WorkspaceStateProvider({
 }: WorkspaceStateProviderProps) {
   const [state, dispatch] = useReducer(workspaceReducer, INITIAL_WORKSPACE_STATE);
   const [onboarding, onboardingDispatch] = useReducer(onboardingReducer, INITIAL_ONBOARDING_STATE);
-  const [manuscript, manuscriptDispatch] = useReducer(
+  const [manuscript, manuscriptReducerDispatch] = useReducer(
     manuscriptWorkspaceReducer,
     INITIAL_MANUSCRIPT_WORKSPACE_STATE,
   );
+  const manuscriptRef = useRef(manuscript);
+  manuscriptRef.current = manuscript;
   const onboardingRef = useRef(onboarding);
   onboardingRef.current = onboarding;
   const healthController = useMemo(() => createHealthController({ api, dispatch }), [api]);
@@ -71,8 +73,27 @@ export function WorkspaceStateProvider({
     [api],
   );
   const manuscriptController = useMemo(
-    () => createManuscriptController({ api, dispatch: manuscriptDispatch }),
+    () =>
+      createManuscriptController({
+        api,
+        dispatch: manuscriptReducerDispatch,
+        getState: () => manuscriptRef.current,
+      }),
     [api],
+  );
+  const manuscriptDispatch = useCallback<ManuscriptWorkspaceDispatch>(
+    (action) => {
+      if (action.type === 'manuscript-save-requested') {
+        void manuscriptController.save();
+        return;
+      }
+      if (action.type === 'manuscript-reload-requested') {
+        void manuscriptController.load();
+        return;
+      }
+      manuscriptReducerDispatch(action);
+    },
+    [manuscriptController],
   );
 
   useEffect(() => healthController.start(), [healthController]);

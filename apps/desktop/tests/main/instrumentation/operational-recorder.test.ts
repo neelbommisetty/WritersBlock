@@ -157,6 +157,27 @@ describe('desktop operational recorder', () => {
     expect(JSON.stringify(events)).not.toMatch(/content|artifactId|projectId|versionId/iu);
   });
 
+  it('records manuscript save status or bounded failure without manuscript identity', () => {
+    const { events, recorder } = createHarness();
+    recorder.beginManuscriptSave().succeeded('unchanged');
+    recorder.beginManuscriptSave().failed('SAVE_CONFLICT');
+
+    expect(events).toEqual([
+      expect.objectContaining({
+        event: 'desktop.manuscript.save.succeeded',
+        route: 'workspace:save-active-manuscript',
+        status: 'unchanged',
+      }),
+      expect.objectContaining({
+        errorCode: 'SAVE_CONFLICT',
+        event: 'desktop.manuscript.save.failed',
+      }),
+    ]);
+    expect(JSON.stringify(events)).not.toMatch(
+      /content|artifactId|projectId|versionId|requestId|path/iu,
+    );
+  });
+
   it('contains sink, version, and clock adapter failures', () => {
     let clockCalls = 0;
     const recorder = createDesktopOperationalRecorder({

@@ -95,6 +95,7 @@
 - Document new event families or naming conventions so downstream dashboards remain coherent.
 - Desktop onboarding event families are `desktop.directory.selection.*`, `desktop.import.preview.*`, `desktop.import.confirm.*`, and `desktop.import.cancel.*`; their fixed routes are the matching allowlisted onboarding IPC channels.
 - Active manuscript reads emit `desktop.manuscript.snapshot.*` on the fixed `workspace:read-active-manuscript` route with only the bounded state or error code; never log manuscript identity or content.
+- Explicit manuscript saves emit `desktop.manuscript.save.*` on the fixed `workspace:save-active-manuscript` route with only saved/unchanged state or a bounded error code; never log content, selection, identity, or paths.
 
 ## Packaging and release boundaries
 

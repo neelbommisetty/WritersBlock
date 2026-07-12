@@ -17,6 +17,8 @@ import type {
 import type {
   ActiveManuscriptResult,
   ReadActiveManuscriptRequest,
+  SaveActiveManuscriptRequest,
+  SaveActiveManuscriptResult,
 } from './manuscript-workspace.js';
 
 export const DESKTOP_PROTOCOL_VERSION = 1 as const;
@@ -31,6 +33,7 @@ export const DESKTOP_CHANNELS = {
   openRecentProject: 'project:open-recent',
   previewImport: 'project:preview-import',
   readActiveManuscript: 'workspace:read-active-manuscript',
+  saveActiveManuscript: 'workspace:save-active-manuscript',
   selectDirectory: 'project:select-directory',
 } as const;
 
@@ -99,6 +102,7 @@ export interface DesktopApi {
   openRecentProject(request: OpenRecentProjectRequest): Promise<RecentProjectResult>;
   previewImport(request: PreviewImportRequest): Promise<ImportPreviewResult>;
   readActiveManuscript(request: ReadActiveManuscriptRequest): Promise<ActiveManuscriptResult>;
+  saveActiveManuscript(request: SaveActiveManuscriptRequest): Promise<SaveActiveManuscriptResult>;
   selectDirectory(request: SelectDirectoryRequest): Promise<DirectorySelectionResult>;
   onLifecycleStatus(listener: (event: LifecycleStatusEvent) => void): () => void;
 }

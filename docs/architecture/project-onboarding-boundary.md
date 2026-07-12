@@ -54,3 +54,19 @@ needs-review projects remain readable with honest warnings, while oversized
 content receives a bounded unavailable state. Snapshot operations emit only
 `desktop.manuscript.snapshot.*`, duration, outcome, fixed route/method, bounded
 state, or error code—never manuscript identity or prose.
+
+NEE-11 adds an explicit save command using the selected project, artifact, and
+expected base-version IDs plus bounded Markdown content. Main rechecks project,
+artifact, version, file availability, and reconciliation state, then creates the
+new writer-edit version, timestamp, hash, and updated artifact record. Only the
+store's serialized `commitArtifactVersion` coordinator may publish the Markdown
+and advance the current-version pointer. A no-op save creates no duplicate
+history; stale, ambiguous, missing, and recovery-required states return bounded
+reopen guidance.
+
+The renderer owns only dirty/saving/saved/failed presentation state. Saves are
+explicit in this MVP; autosave and unsaved-draft recovery remain deferred. A
+window close that arrives during the main-owned commit waits for success before
+retrying close, and stays open on failure so the bounded error can be shown.
+Save instrumentation uses `desktop.manuscript.save.*` with no content, paths,
+selection, or manuscript identity.

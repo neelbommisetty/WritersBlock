@@ -179,7 +179,10 @@ function emptySession(): ProjectSession {
     activate: vi.fn(),
     close: vi.fn(),
     current: vi.fn(),
+    hasPendingSave: vi.fn(() => false),
     readActiveManuscript: vi.fn(),
+    saveActiveManuscript: vi.fn(),
+    waitForPendingSaves: vi.fn(() => Promise.resolve()),
   };
 }
 

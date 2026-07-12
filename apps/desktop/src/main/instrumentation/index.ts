@@ -9,6 +9,7 @@ export type {
   DesktopOperationalRecorder,
   DesktopOperationalRecorderDependencies,
   HealthOperationalAttempt,
+  ManuscriptSaveOperationalAttempt,
   ManuscriptSnapshotOperationalAttempt,
   ImportCancelOperationalAttempt,
   ImportConfirmOperationalAttempt,

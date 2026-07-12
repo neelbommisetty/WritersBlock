@@ -2,6 +2,7 @@ import {
   ArtifactIdSchema,
   ArtifactVersionIdSchema,
   ProjectIdSchema,
+  TimestampSchema,
 } from '@writers-block/writing-project-domain';
 import { z } from 'zod';
 
@@ -68,7 +69,66 @@ export const ActiveManuscriptResultSchema = z.discriminatedUnion('ok', [
     .strict(),
 ]);
 
+export const SaveActiveManuscriptRequestSchema = z
+  .object({
+    artifactId: ArtifactIdSchema,
+    baseVersionId: ArtifactVersionIdSchema,
+    content: z.string().max(MAX_RENDERER_MANUSCRIPT_CHARACTERS),
+    projectId: ProjectIdSchema,
+    protocolVersion: ProtocolVersionSchema,
+    requestId: RequestIdSchema,
+  })
+  .strict();
+
+export const ManuscriptSaveErrorSchema = z
+  .object({
+    code: z.enum([
+      'INTERNAL_ERROR',
+      'INVALID_REQUEST',
+      'INVALID_RESPONSE',
+      'MANUSCRIPT_UNAVAILABLE',
+      'NO_ACTIVE_PROJECT',
+      'PROJECT_NEEDS_REVIEW',
+      'RECOVERY_REQUIRED',
+      'SAVE_CONFLICT',
+      'STALE_PROJECT',
+      'STALE_VERSION',
+      'UNAUTHORIZED_SENDER',
+    ]),
+    recoveryAction: z.enum(['reopen-project', 'retry', 'review-files-and-reopen']),
+    requestId: RequestIdSchema.optional(),
+  })
+  .strict();
+
+export const SaveActiveManuscriptResultSchema = z.discriminatedUnion('ok', [
+  z
+    .object({
+      ok: z.literal(true),
+      requestId: RequestIdSchema,
+      value: z
+        .object({
+          artifactId: ArtifactIdSchema,
+          projectId: ProjectIdSchema,
+          savedAt: TimestampSchema,
+          status: z.enum(['saved', 'unchanged']),
+          versionId: ArtifactVersionIdSchema,
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      error: ManuscriptSaveErrorSchema,
+      ok: z.literal(false),
+    })
+    .strict(),
+]);
+
 export type ActiveManuscriptResult = z.infer<typeof ActiveManuscriptResultSchema>;
 export type ActiveManuscriptState = z.infer<typeof ActiveManuscriptStateSchema>;
 export type ManuscriptWorkspaceError = z.infer<typeof ManuscriptWorkspaceErrorSchema>;
 export type ReadActiveManuscriptRequest = z.infer<typeof ReadActiveManuscriptRequestSchema>;
+export type ManuscriptSaveError = z.infer<typeof ManuscriptSaveErrorSchema>;
+export type SaveActiveManuscriptRequest = z.infer<typeof SaveActiveManuscriptRequestSchema>;
+export type SaveActiveManuscriptResult = z.infer<typeof SaveActiveManuscriptResultSchema>;
+export type SaveActiveManuscriptValue = Extract<SaveActiveManuscriptResult, { ok: true }>['value'];

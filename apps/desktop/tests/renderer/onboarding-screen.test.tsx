@@ -129,7 +129,7 @@ describe('writer-facing onboarding screen', () => {
     expect(markup).toContain('Project open');
     expect(markup).toContain('Salt Harbor');
     expect(markup).toContain('<dd>12</dd>');
-    expect(markup).toContain('no file is invented or selected here');
+    expect(markup).toContain('Open Work to edit and save the active manuscript.');
     expect(markup).not.toContain('Chapter 1');
   });
 });

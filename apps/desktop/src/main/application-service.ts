@@ -5,19 +5,39 @@ import {
 } from '../contracts/desktop-api.js';
 import {
   ActiveManuscriptResultSchema,
+  SaveActiveManuscriptResultSchema,
   type ActiveManuscriptResult,
   type ReadActiveManuscriptRequest,
+  type SaveActiveManuscriptRequest,
+  type SaveActiveManuscriptResult,
 } from '../contracts/manuscript-workspace.js';
-import type { ProjectSession } from './project-session.js';
+import { ProjectSessionSaveError, type ProjectSession } from './project-session.js';
 
 export interface ApplicationService {
-  readActiveManuscript: (request: ReadActiveManuscriptRequest) => Promise<ActiveManuscriptResult>;
   health: (request: HealthRequest) => Promise<HealthResponse>;
+  readActiveManuscript: (request: ReadActiveManuscriptRequest) => Promise<ActiveManuscriptResult>;
+  saveActiveManuscript: (
+    request: SaveActiveManuscriptRequest,
+  ) => Promise<SaveActiveManuscriptResult>;
 }
 
 export interface ApplicationServiceDependencies {
   getAppVersion(): string;
-  readonly session: Pick<ProjectSession, 'readActiveManuscript'>;
+  readonly session: Pick<ProjectSession, 'readActiveManuscript' | 'saveActiveManuscript'>;
+}
+
+function recoveryAction(code: ProjectSessionSaveError['code']) {
+  if (code === 'PROJECT_NEEDS_REVIEW') return 'review-files-and-reopen' as const;
+  if (
+    code === 'MANUSCRIPT_UNAVAILABLE' ||
+    code === 'RECOVERY_REQUIRED' ||
+    code === 'SAVE_CONFLICT' ||
+    code === 'STALE_PROJECT' ||
+    code === 'STALE_VERSION'
+  ) {
+    return 'reopen-project' as const;
+  }
+  return 'retry' as const;
 }
 
 export function createApplicationService(
@@ -48,6 +68,30 @@ export function createApplicationService(
             ok: false,
           }),
         );
+      }
+    },
+    async saveActiveManuscript(request) {
+      try {
+        return SaveActiveManuscriptResultSchema.parse({
+          ok: true,
+          requestId: request.requestId,
+          value: await dependencies.session.saveActiveManuscript({
+            artifactId: request.artifactId,
+            baseVersionId: request.baseVersionId,
+            content: request.content,
+            projectId: request.projectId,
+          }),
+        });
+      } catch (error) {
+        const code = error instanceof ProjectSessionSaveError ? error.code : 'INTERNAL_ERROR';
+        return SaveActiveManuscriptResultSchema.parse({
+          error: {
+            code,
+            recoveryAction: recoveryAction(code),
+            requestId: request.requestId,
+          },
+          ok: false,
+        });
       }
     },
   };

@@ -1,9 +1,20 @@
-import type { WritingProjectStore } from '@writers-block/writing-project-store';
+import {
+  ArtifactSchema,
+  ArtifactVersionSchema,
+  TimestampSchema,
+  createArtifactVersionId,
+  hashContent,
+  type ArtifactId,
+  type ArtifactVersionId,
+  type ProjectId,
+} from '@writers-block/writing-project-domain';
+import { ProjectStoreError, type WritingProjectStore } from '@writers-block/writing-project-store';
 
 import {
   ActiveManuscriptStateSchema,
   MAX_RENDERER_MANUSCRIPT_CHARACTERS,
   type ActiveManuscriptState,
+  type SaveActiveManuscriptValue,
 } from '../contracts/manuscript-workspace.js';
 import { ProjectSummarySchema, type ProjectSummary } from '../contracts/project-onboarding.js';
 
@@ -11,7 +22,39 @@ export interface ProjectSession {
   activate(store: WritingProjectStore): ProjectSummary;
   close(): void;
   current(): ProjectSummary | undefined;
+  hasPendingSave(): boolean;
   readActiveManuscript(): ActiveManuscriptState;
+  saveActiveManuscript(input: SaveActiveManuscriptInput): Promise<SaveActiveManuscriptValue>;
+  waitForPendingSaves(): Promise<void>;
+}
+
+export interface SaveActiveManuscriptInput {
+  readonly artifactId: ArtifactId;
+  readonly baseVersionId: ArtifactVersionId;
+  readonly content: string;
+  readonly projectId: ProjectId;
+}
+
+export type ProjectSessionSaveErrorCode =
+  | 'INTERNAL_ERROR'
+  | 'MANUSCRIPT_UNAVAILABLE'
+  | 'NO_ACTIVE_PROJECT'
+  | 'PROJECT_NEEDS_REVIEW'
+  | 'RECOVERY_REQUIRED'
+  | 'SAVE_CONFLICT'
+  | 'STALE_PROJECT'
+  | 'STALE_VERSION';
+
+export class ProjectSessionSaveError extends Error {
+  constructor(readonly code: ProjectSessionSaveErrorCode) {
+    super(code);
+    this.name = 'ProjectSessionSaveError';
+  }
+}
+
+export interface ProjectSessionDependencies {
+  readonly nextVersionId?: () => ArtifactVersionId;
+  readonly now?: () => string;
 }
 
 function summarize(store: WritingProjectStore): ProjectSummary {
@@ -74,9 +117,13 @@ function readActiveManuscript(store: WritingProjectStore): ActiveManuscriptState
   });
 }
 
-export function createProjectSession(): ProjectSession {
+export function createProjectSession({
+  nextVersionId = createArtifactVersionId,
+  now = () => new Date().toISOString(),
+}: ProjectSessionDependencies = {}): ProjectSession {
   let active: WritingProjectStore | undefined;
   const pendingClose = new Set<WritingProjectStore>();
+  const pendingSaves = new Set<Promise<void>>();
 
   const closeRejected = (store: WritingProjectStore): void => {
     try {
@@ -132,10 +179,99 @@ export function createProjectSession(): ProjectSession {
     current() {
       return active === undefined ? undefined : summarize(active);
     },
+    hasPendingSave() {
+      return pendingSaves.size > 0;
+    },
     readActiveManuscript() {
       return active === undefined
         ? ActiveManuscriptStateSchema.parse({ status: 'no-project' })
         : readActiveManuscript(active);
+    },
+    async saveActiveManuscript(input) {
+      const store = active;
+      if (store === undefined) throw new ProjectSessionSaveError('NO_ACTIVE_PROJECT');
+      const project = store.projects.get();
+      if (project.id !== input.projectId) throw new ProjectSessionSaveError('STALE_PROJECT');
+      if (store.reconciliation.status === 'needs-review') {
+        throw new ProjectSessionSaveError('PROJECT_NEEDS_REVIEW');
+      }
+      const artifact = store.artifacts.get(input.artifactId);
+      if (
+        artifact === undefined ||
+        artifact.artifactType.key !== 'manuscript' ||
+        artifact.lifecycleStatus !== 'active'
+      ) {
+        throw new ProjectSessionSaveError('MANUSCRIPT_UNAVAILABLE');
+      }
+      if (store.artifactFiles.get(artifact.id)?.status !== 'present') {
+        throw new ProjectSessionSaveError('MANUSCRIPT_UNAVAILABLE');
+      }
+      if (artifact.currentVersionId !== input.baseVersionId) {
+        throw new ProjectSessionSaveError('STALE_VERSION');
+      }
+      const currentVersion = store.artifacts.getVersion(input.baseVersionId);
+      if (currentVersion === undefined || currentVersion.artifactId !== artifact.id) {
+        throw new ProjectSessionSaveError('STALE_VERSION');
+      }
+      if (currentVersion.content === input.content) {
+        return {
+          artifactId: artifact.id,
+          projectId: project.id,
+          savedAt: currentVersion.createdAt,
+          status: 'unchanged',
+          versionId: currentVersion.id,
+        };
+      }
+
+      const candidateTimestamp = TimestampSchema.parse(now());
+      const savedAt =
+        candidateTimestamp < artifact.updatedAt ? artifact.updatedAt : candidateTimestamp;
+      const versionId = nextVersionId();
+      const version = ArtifactVersionSchema.parse({
+        ...currentVersion,
+        content: input.content,
+        contentHash: hashContent(input.content),
+        createdAt: savedAt,
+        id: versionId,
+        ordinal: currentVersion.ordinal + 1,
+        origin: { type: 'writer-edit' },
+        parentVersionId: currentVersion.id,
+      });
+      const nextArtifact = ArtifactSchema.parse({
+        ...artifact,
+        currentVersionId: version.id,
+        updatedAt: savedAt,
+      });
+      const commit = store.commitArtifactVersion({ artifact: nextArtifact, version });
+      pendingSaves.add(commit);
+      try {
+        await commit;
+      } catch (error) {
+        if (error instanceof ProjectStoreError) {
+          if (error.code === 'reconciliation-required') {
+            throw new ProjectSessionSaveError('PROJECT_NEEDS_REVIEW');
+          }
+          if (error.code === 'write-conflict') {
+            throw new ProjectSessionSaveError('SAVE_CONFLICT');
+          }
+          if (error.code === 'store-recovery-required') {
+            throw new ProjectSessionSaveError('RECOVERY_REQUIRED');
+          }
+        }
+        throw new ProjectSessionSaveError('INTERNAL_ERROR');
+      } finally {
+        pendingSaves.delete(commit);
+      }
+      return {
+        artifactId: nextArtifact.id,
+        projectId: project.id,
+        savedAt,
+        status: 'saved',
+        versionId: version.id,
+      };
+    },
+    async waitForPendingSaves() {
+      await Promise.all([...pendingSaves]);
     },
   };
 }

@@ -24,6 +24,7 @@ function createApi(): DesktopApi {
     openRecentProject: vi.fn(),
     previewImport: vi.fn(),
     readActiveManuscript: vi.fn(),
+    saveActiveManuscript: vi.fn(),
     selectDirectory: vi.fn(),
   };
 }

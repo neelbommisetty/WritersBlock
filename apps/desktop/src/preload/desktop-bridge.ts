@@ -11,9 +11,13 @@ import {
 } from '../contracts/desktop-api.js';
 import {
   ActiveManuscriptResultSchema,
+  ManuscriptSaveErrorSchema,
   ManuscriptWorkspaceErrorSchema,
   ReadActiveManuscriptRequestSchema,
+  SaveActiveManuscriptRequestSchema,
+  SaveActiveManuscriptResultSchema,
   type ActiveManuscriptResult,
+  type SaveActiveManuscriptResult,
 } from '../contracts/manuscript-workspace.js';
 import {
   CancelImportRequestSchema,
@@ -107,6 +111,43 @@ async function validateManuscriptInvoke(
     return result.data;
   } catch {
     return manuscriptFailure(requestId, 'INTERNAL_ERROR');
+  }
+}
+
+function manuscriptSaveFailure(
+  requestId: string,
+  code: 'INTERNAL_ERROR' | 'INVALID_REQUEST' | 'INVALID_RESPONSE',
+): SaveActiveManuscriptResult {
+  return {
+    error: ManuscriptSaveErrorSchema.parse({ code, recoveryAction: 'retry', requestId }),
+    ok: false,
+  };
+}
+
+async function validateManuscriptSaveInvoke(
+  ipcRenderer: IpcRendererLike,
+  input: unknown,
+): Promise<SaveActiveManuscriptResult> {
+  const request = SaveActiveManuscriptRequestSchema.safeParse(input);
+  const requestId = requestIdFrom(input);
+  if (!request.success) return manuscriptSaveFailure(requestId, 'INVALID_REQUEST');
+
+  try {
+    const result = SaveActiveManuscriptResultSchema.safeParse(
+      await ipcRenderer.invoke(DESKTOP_CHANNELS.saveActiveManuscript, request.data),
+    );
+    if (!result.success) return manuscriptSaveFailure(requestId, 'INVALID_RESPONSE');
+    const responseRequestId = result.data.ok ? result.data.requestId : result.data.error.requestId;
+    const isUncorrelatedUnauthorized =
+      !result.data.ok &&
+      result.data.error.code === 'UNAUTHORIZED_SENDER' &&
+      responseRequestId === undefined;
+    if (!isUncorrelatedUnauthorized && responseRequestId !== requestId) {
+      return manuscriptSaveFailure(requestId, 'INVALID_RESPONSE');
+    }
+    return result.data;
+  } catch {
+    return manuscriptSaveFailure(requestId, 'INTERNAL_ERROR');
   }
 }
 
@@ -249,6 +290,9 @@ export function createDesktopBridge(ipcRenderer: IpcRendererLike): DesktopApi {
     },
     readActiveManuscript(input) {
       return validateManuscriptInvoke(ipcRenderer, input);
+    },
+    saveActiveManuscript(input) {
+      return validateManuscriptSaveInvoke(ipcRenderer, input);
     },
     selectDirectory(input) {
       return validateOnboardingInvoke(

@@ -33,6 +33,7 @@ const onboardingController: OnboardingController = {
 const manuscriptController: ManuscriptController = {
   clear: vi.fn(),
   load: vi.fn(),
+  save: vi.fn(),
 };
 
 function renderWorkspace(state: WorkspaceState): string {

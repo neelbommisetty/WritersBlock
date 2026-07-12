@@ -7,6 +7,7 @@ import { createApplicationService, type ApplicationService } from './application
 import { publishLifecycleStatus, registerApplicationIpc } from './application-ipc.js';
 import { runApplicationStartup } from './application-startup.js';
 import { createDesktopOperationalRecorder, createJsonLinesSink } from './instrumentation/index.js';
+import { installPendingSaveCloseGuard } from './pending-save-close-guard.js';
 import {
   createProjectLifecycleService,
   type ProjectLifecycleService,
@@ -43,6 +44,7 @@ async function createMainWindow(
   environment: ActiveRendererEnvironment,
   rendererSession: Electron.Session,
   lifecycle: ProjectLifecycleService,
+  projectSession: ProjectSession,
   service: ApplicationService,
 ): Promise<BrowserWindow> {
   const window = new BrowserWindow({
@@ -101,7 +103,9 @@ async function createMainWindow(
     operationalEvents,
     service,
   });
+  const removeCloseGuard = installPendingSaveCloseGuard(window, projectSession);
   window.once('closed', () => {
+    removeCloseGuard();
     onboarding.dispose();
     unregisterIpc();
   });
@@ -190,13 +194,17 @@ void runApplicationStartup({
       contents.once('destroyed', dispose);
     });
 
-    await createMainWindow(environment, rendererSession, lifecycle, service);
+    await createMainWindow(environment, rendererSession, lifecycle, projectSession, service);
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
         if (projectLifecycle !== undefined) {
-          void createMainWindow(environment, rendererSession, projectLifecycle, service).catch(
-            () => undefined,
-          );
+          void createMainWindow(
+            environment,
+            rendererSession,
+            projectLifecycle,
+            projectSession,
+            service,
+          ).catch(() => undefined);
         }
       }
     });

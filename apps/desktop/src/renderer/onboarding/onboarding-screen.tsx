@@ -612,7 +612,7 @@ function ActiveProject({ state }: { readonly state: OnboardingState }) {
       </dl>
       <p className="active-project__next">
         {project.artifactCount > 0
-          ? 'Artifact navigation arrives in the next writing slice; no file is invented or selected here.'
+          ? 'Open Work to edit and save the active manuscript.'
           : 'Create or import an artifact in the next writing slice.'}
       </p>
     </div>
