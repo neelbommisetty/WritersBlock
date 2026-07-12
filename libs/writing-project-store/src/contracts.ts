@@ -62,7 +62,7 @@ export type ProjectReconciliationChange =
       readonly relativePath: ProjectRelativeMarkdownPath;
     }
   | {
-      readonly kind: 'same-content-rename';
+      readonly kind: 'path-changed';
       readonly artifactId: ArtifactId;
       readonly previousRelativePath: ProjectRelativeMarkdownPath;
       readonly relativePath: ProjectRelativeMarkdownPath;

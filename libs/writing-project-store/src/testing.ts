@@ -22,3 +22,9 @@ export {
   nodeProjectFileScanner,
   validateProjectObservedPath,
 } from './internal/scanner.js';
+export { planProjectFileReconciliation } from './internal/reconciliation.js';
+export type {
+  ProjectFileReconciliationAction,
+  ProjectFileReconciliationPlan,
+  ProjectFileReconciliationPlanningInput,
+} from './internal/reconciliation.js';
