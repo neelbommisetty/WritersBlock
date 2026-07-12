@@ -77,6 +77,15 @@ export const nodeProjectDatabaseFactory: ProjectDatabaseFactory = {
       timeout: 5_000,
     });
   },
+  openReadOnly(path) {
+    return new DatabaseSync(path, {
+      allowExtension: false,
+      enableDoubleQuotedStringLiterals: false,
+      enableForeignKeyConstraints: true,
+      readOnly: true,
+      timeout: 5_000,
+    });
+  },
 };
 
 export const nodeProjectStoreDependencies: ProjectStoreDependencies = {

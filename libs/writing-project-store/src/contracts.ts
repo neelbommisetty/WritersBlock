@@ -104,6 +104,7 @@ export type ProjectReconciliationResult =
 
 export interface WritingProjectStore {
   readonly manifest: ProjectManifest;
+  readonly storeRevision: number;
   readonly reconciliation: ProjectReconciliationResult;
   readonly projects: ProjectRepository;
   readonly artifacts: ArtifactRepository;

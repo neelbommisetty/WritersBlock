@@ -163,6 +163,7 @@ describe('open-time project file reconciliation', () => {
     writeFileSync(path, 'After');
     const before = { bytes: readFileSync(path), modifiedAt: statSync(path).mtimeMs };
     const store = deterministicRuntime().open({ projectDirectory: directory });
+    expect(store.storeRevision).toBe(2);
 
     expect(store.reconciliation).toEqual({
       status: 'reconciled',
@@ -202,6 +203,7 @@ describe('open-time project file reconciliation', () => {
 
     const reopened = openWritingProjectStore({ projectDirectory: directory });
     expect(reopened.reconciliation).toEqual({ status: 'clean', changes: [], issues: [] });
+    expect(reopened.storeRevision).toBe(2);
     expect(reopened.artifacts.listVersions(initial.artifact.id)).toHaveLength(2);
     reopened.close();
   });
@@ -426,6 +428,7 @@ describe('open-time project file reconciliation', () => {
     writeFileSync(path, 'After');
     let mutateAtBegin = true;
     const databases: ProjectDatabaseFactory = {
+      ...nodeProjectDatabaseFactory,
       open(databasePath) {
         const db = nodeProjectDatabaseFactory.open(databasePath);
         const exec = db.exec.bind(db);
@@ -459,6 +462,7 @@ describe('open-time project file reconciliation', () => {
       writeFileSync(join(directory, 'chapter.md'), 'After');
       let mutateAtBegin = true;
       const databases: ProjectDatabaseFactory = {
+        ...nodeProjectDatabaseFactory,
         open(databasePath) {
           const db = nodeProjectDatabaseFactory.open(databasePath);
           const exec = db.exec.bind(db);
@@ -526,6 +530,7 @@ describe('open-time project file reconciliation', () => {
     writeFileSync(join(directory, 'chapter.md'), 'After');
     let failCommit = true;
     const databases: ProjectDatabaseFactory = {
+      ...nodeProjectDatabaseFactory,
       open(path) {
         const db = nodeProjectDatabaseFactory.open(path);
         const exec = db.exec.bind(db);
@@ -548,6 +553,7 @@ describe('open-time project file reconciliation', () => {
     const reopened = openWritingProjectStore({ projectDirectory: directory });
     expect(reopened.reconciliation).toEqual({ status: 'clean', changes: [], issues: [] });
     expect(reopened.artifacts.listVersions(initial.artifact.id)).toHaveLength(2);
+    expect(reopened.storeRevision).toBe(2);
     reopened.close();
   });
 });

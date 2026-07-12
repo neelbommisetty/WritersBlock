@@ -135,6 +135,7 @@ describe('serialized artifact writes', () => {
     const { directory, store } = setup();
     const command = createArtifactCommand(store.manifest.project, 'chapters/one.md', 'Opening');
     await store.createArtifact(command);
+    expect(store.storeRevision).toBe(1);
     expect(store.artifactFiles.get(command.artifact.id)).toEqual({
       artifactId: command.artifact.id,
       status: 'present',
@@ -148,6 +149,7 @@ describe('serialized artifact writes', () => {
       '2026-07-11T12:02:00.000Z',
     );
     await store.commitArtifactVersion(next);
+    expect(store.storeRevision).toBe(2);
 
     expect(readFileSync(join(directory, 'chapters/one.md'), 'utf8')).toBe('Revised opening');
     expect(store.artifacts.get(command.artifact.id)).toEqual(next.artifact);
@@ -183,6 +185,7 @@ describe('serialized artifact writes', () => {
       command.initialVersion,
       next.version,
     ]);
+    expect(reopened.storeRevision).toBe(2);
     expect(reopened.artifactFiles.get(command.artifact.id)).toEqual({
       artifactId: command.artifact.id,
       status: 'present',
@@ -368,6 +371,7 @@ describe('serialized artifact writes', () => {
     directories.push(directory);
     let failNextCommit = false;
     const databases: ProjectDatabaseFactory = {
+      ...nodeProjectDatabaseFactory,
       open(path) {
         const db = nodeProjectDatabaseFactory.open(path);
         const exec = db.exec.bind(db);

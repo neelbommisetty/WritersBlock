@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 import { INITIAL_SCHEMA_SQL } from '../src/schema/initial-schema.ts';
+import { STORE_REVISION_MIGRATION_SQL } from '../src/schema/store-revision-migration.ts';
 
 interface SourceMigration {
   readonly sequence: number;
@@ -25,6 +26,13 @@ function loadMigrations(): SourceMigration[] {
       storeSchemaVersion: 1,
       checksum: `sha256:${createHash('sha256').update(INITIAL_SCHEMA_SQL).digest('hex')}`,
       sql: INITIAL_SCHEMA_SQL,
+    },
+    {
+      sequence: 2,
+      id: '0002-store-revision',
+      storeSchemaVersion: 2,
+      checksum: `sha256:${createHash('sha256').update(STORE_REVISION_MIGRATION_SQL).digest('hex')}`,
+      sql: STORE_REVISION_MIGRATION_SQL,
     },
   ];
 

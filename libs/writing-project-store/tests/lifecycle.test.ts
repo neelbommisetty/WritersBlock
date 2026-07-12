@@ -1,4 +1,14 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -28,6 +38,7 @@ import {
   type ProjectDatabaseFactory,
   type ProjectFileSystem,
 } from '../src/testing.js';
+import { BUNDLED_MIGRATIONS } from '../src/migrations/generated.js';
 
 const directories: string[] = [];
 
@@ -91,11 +102,83 @@ describe('Writing Project store lifecycle', () => {
     expectStoreCode(() => created.projects.get(), 'store-closed');
 
     const reopened = openWritingProjectStore({ projectDirectory: directory });
+    expect(reopened.storeRevision).toBe(0);
     expect(reopened.projects.get()).toEqual(expectedProject);
     expect(reopened.artifacts.list()).toEqual([]);
     expect(reopened.artifactFiles.list()).toEqual([]);
     reopened.close();
+    expectStoreCode(() => reopened.storeRevision, 'store-closed');
     expectStoreCode(() => reopened.artifactFiles.list(), 'store-closed');
+  });
+
+  it('upgrades a verified schema-v1 database and manifest before normal startup', () => {
+    const directory = temporaryDirectory();
+    const expectedProject = project();
+    const hidden = join(directory, '.writersblock');
+    mkdirSync(join(hidden, 'staging'), { recursive: true });
+    mkdirSync(join(hidden, 'backups'), { recursive: true });
+    writeFileSync(
+      join(directory, 'writersblock.json'),
+      `${JSON.stringify({
+        format: 'writersblock-project',
+        manifestVersion: 1,
+        project: expectedProject,
+        store: {
+          kind: 'sqlite',
+          relativePath: '.writersblock/project.sqlite3',
+          schemaVersion: 1,
+        },
+      })}\n`,
+    );
+    const database = new DatabaseSync(join(hidden, 'project.sqlite3'));
+    const initial = BUNDLED_MIGRATIONS[0];
+    database.exec(initial.sql);
+    database
+      .prepare(
+        `INSERT INTO store_migrations
+        (sequence, id, checksum, store_schema_version, applied_at)
+       VALUES (?, ?, ?, ?, ?)`,
+      )
+      .run(
+        initial.sequence,
+        initial.id,
+        initial.checksum,
+        initial.storeSchemaVersion,
+        expectedProject.createdAt,
+      );
+    database.exec('PRAGMA user_version = 1');
+    database
+      .prepare('INSERT INTO projects VALUES (?, ?, ?, ?, ?, ?)')
+      .run(
+        1,
+        expectedProject.id,
+        expectedProject.schemaVersion,
+        JSON.stringify(expectedProject),
+        expectedProject.createdAt,
+        expectedProject.updatedAt,
+      );
+    database
+      .prepare('INSERT INTO store_metadata VALUES (?, ?, ?, ?, ?)')
+      .run(1, 'writersblock-project-store', 1, expectedProject.id, expectedProject.createdAt);
+    database.close();
+
+    const upgraded = openWritingProjectStore({ projectDirectory: directory });
+    expect(upgraded.storeRevision).toBe(0);
+    expect(upgraded.manifest.store.schemaVersion).toBe(2);
+    expect(JSON.parse(readFileSync(join(directory, 'writersblock.json'), 'utf8'))).toEqual(
+      upgraded.manifest,
+    );
+    upgraded.close();
+
+    const verified = new DatabaseSync(join(hidden, 'project.sqlite3'), { readOnly: true });
+    expect(verified.prepare('PRAGMA user_version').get()?.user_version).toBe(2);
+    expect(
+      verified.prepare('SELECT schema_version, store_revision FROM store_metadata').get(),
+    ).toEqual({
+      schema_version: 2,
+      store_revision: 0,
+    });
+    verified.close();
   });
 
   it('rejects relative roots, missing projects, and reserved-file overwrite', () => {
@@ -134,8 +217,26 @@ describe('Writing Project store lifecycle', () => {
 
     expectStoreCode(
       () => openWritingProjectStore({ projectDirectory: directory }),
+      'store-corrupt',
+    );
+  });
+
+  it('rejects a symlinked primary database without touching its external target', () => {
+    const directory = temporaryDirectory();
+    const store = createWritingProjectStore({ projectDirectory: directory, project: project() });
+    store.close();
+    const primary = join(directory, '.writersblock/project.sqlite3');
+    const external = join(temporaryDirectory(), 'external.sqlite3');
+    copyFileSync(primary, external);
+    const before = readFileSync(external);
+    unlinkSync(primary);
+    symlinkSync(external, primary);
+
+    expectStoreCode(
+      () => openWritingProjectStore({ projectDirectory: directory }),
       'store-invalid',
     );
+    expect(readFileSync(external)).toEqual(before);
   });
 
   it('rejects foreign-project rows while opening instead of filtering them out', () => {
@@ -179,8 +280,95 @@ describe('Writing Project store lifecycle', () => {
 
     expectStoreCode(
       () => openWritingProjectStore({ projectDirectory: directory }),
-      'store-invalid',
+      'store-corrupt',
     );
+  });
+
+  it('classifies startup failures before opening the database for writes', () => {
+    const directory = temporaryDirectory();
+    const store = createWritingProjectStore({ projectDirectory: directory, project: project() });
+    store.close();
+
+    const lockedDatabases: ProjectDatabaseFactory = {
+      ...nodeProjectDatabaseFactory,
+      open() {
+        throw new Error('writable open must not run');
+      },
+      openReadOnly() {
+        throw Object.assign(new Error('injected'), { errcode: 5 });
+      },
+    };
+    const lockedRuntime = createProjectStoreRuntime({
+      ...nodeProjectStoreDependencies,
+      databases: lockedDatabases,
+    });
+    expectStoreCode(() => lockedRuntime.open({ projectDirectory: directory }), 'store-locked');
+
+    const writableLockedRuntime = createProjectStoreRuntime({
+      ...nodeProjectStoreDependencies,
+      databases: {
+        ...nodeProjectDatabaseFactory,
+        open() {
+          throw Object.assign(new Error('injected'), { errcode: 5 });
+        },
+      },
+    });
+    expectStoreCode(
+      () => writableLockedRuntime.open({ projectDirectory: directory }),
+      'store-locked',
+    );
+
+    const unavailableDatabases: ProjectDatabaseFactory = {
+      ...lockedDatabases,
+      openReadOnly() {
+        throw new Error('injected');
+      },
+    };
+    const unavailableRuntime = createProjectStoreRuntime({
+      ...nodeProjectStoreDependencies,
+      databases: unavailableDatabases,
+    });
+    expectStoreCode(
+      () => unavailableRuntime.open({ projectDirectory: directory }),
+      'store-io-failed',
+    );
+  });
+
+  it('distinguishes recognized corruption from a newer store version', () => {
+    const corruptDirectory = temporaryDirectory();
+    const corruptStore = createWritingProjectStore({
+      projectDirectory: corruptDirectory,
+      project: project(),
+    });
+    corruptStore.close();
+    const corruptPrimary = join(corruptDirectory, '.writersblock/project.sqlite3');
+    const corruptMarkdown = join(corruptDirectory, 'draft.md');
+    writeFileSync(corruptPrimary, 'not a database');
+    writeFileSync(corruptMarkdown, 'canonical evidence');
+    const corruptBefore = readFileSync(corruptPrimary);
+    expectStoreCode(
+      () => openWritingProjectStore({ projectDirectory: corruptDirectory }),
+      'store-corrupt',
+    );
+    expect(readFileSync(corruptPrimary)).toEqual(corruptBefore);
+    expect(readFileSync(corruptMarkdown, 'utf8')).toBe('canonical evidence');
+
+    const newerDirectory = temporaryDirectory();
+    const newerStore = createWritingProjectStore({
+      projectDirectory: newerDirectory,
+      project: project(),
+    });
+    newerStore.close();
+    const newerDatabase = new DatabaseSync(join(newerDirectory, '.writersblock/project.sqlite3'));
+    newerDatabase.exec('PRAGMA user_version = 3');
+    newerDatabase.close();
+    const newerPrimary = join(newerDirectory, '.writersblock/project.sqlite3');
+    const newerBefore = readFileSync(newerPrimary);
+    expectStoreCode(
+      () => openWritingProjectStore({ projectDirectory: newerDirectory }),
+      'store-version-newer',
+    );
+    expect(readFileSync(newerPrimary)).toEqual(newerBefore);
   });
 
   it('uses the injected filesystem boundary', () => {
@@ -230,6 +418,7 @@ describe('Writing Project store lifecycle', () => {
 
   it('maps driver close failures to a bounded error and settles closed state', () => {
     const databases: ProjectDatabaseFactory = {
+      ...nodeProjectDatabaseFactory,
       open(path) {
         const db = nodeProjectDatabaseFactory.open(path);
         const close = db.close.bind(db);

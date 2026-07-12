@@ -32,6 +32,7 @@ export type ArtifactWritePhase =
 
 export interface ProjectDatabaseFactory {
   open(path: string): DatabaseSync;
+  openReadOnly(path: string): DatabaseSync;
 }
 
 export interface ProjectFileScanLimits {

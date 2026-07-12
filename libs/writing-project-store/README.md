@@ -17,6 +17,16 @@ intents are replayed or rolled back on reopen only when validated database and
 filesystem hashes prove a complete outcome; contradictory evidence fails closed
 for explicit recovery.
 
+Every logical artifact write or reconciliation transaction advances one
+monotonic `storeRevision`; no-op opens and recovery retries do not. Opening an
+existing project first uses a true read-only, `query_only` SQLite connection to
+verify application/schema identity, migration checksums, integrity, foreign
+keys, records, content hashes, file states, FTS, and any bounded write intent.
+The writable connection repeats that verification before enabling WAL with
+FULL synchronization and a 1,000-page automatic checkpoint. Startup reports
+locked, corrupt, newer-version, invalid, and I/O failures as distinct bounded
+store errors so later recovery policy can act only on recognized corruption.
+
 The store also exposes bounded reconciliation result contracts and a read-only
 artifact-file availability repository. Availability is store-owned metadata
 (`present` or `missing`) and does not change the provider-independent Artifact
@@ -43,6 +53,10 @@ pnpm --filter @writers-block/writing-project-store generate:migrations
 
 Never edit `src/migrations/generated.ts` directly. Package build and test gates
 run the generator in check mode and fail on drift.
+
+Schema migrations are append-only. Schema v2 adds the monotonic store revision;
+opening a verified schema-v1 project applies that migration and atomically
+publishes the current manifest before write recovery or file reconciliation.
 
 SQLite and filesystem capabilities must remain inside this package and the
 Electron main process. Do not import it from preload or renderer code, and do

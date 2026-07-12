@@ -41,6 +41,12 @@ import { executeArtifactWrite } from './internal/writes.js';
 import { recoverArtifactWrite } from './internal/recovery.js';
 import { applyProjectFileReconciliation } from './internal/reconciliation-apply.js';
 import { planProjectFileReconciliation } from './internal/reconciliation.js';
+import { readStoreRevision } from './internal/store-metadata.js';
+import {
+  classifySqliteFailure,
+  verifyProjectDatabaseReadOnly,
+  type VerifiedProjectDatabase,
+} from './internal/database-verification.js';
 import {
   createProjectManifest,
   parseProjectManifestJson,
@@ -49,11 +55,7 @@ import {
   PROJECT_STORE_RELATIVE_PATH,
   type ProjectManifest,
 } from './manifest.js';
-import {
-  DatabaseMigrationError,
-  migrateProjectDatabase,
-  WRITERSBLOCK_APPLICATION_ID,
-} from './migrations/apply.js';
+import { DatabaseMigrationError, migrateProjectDatabase } from './migrations/apply.js';
 
 export interface ProjectStoreRuntime {
   create(input: CreateWritingProjectStoreInput): WritingProjectStore;
@@ -85,6 +87,26 @@ function projectPaths(projectDirectory: string): ProjectPaths {
   };
 }
 
+function verifyOwnedProjectPaths(paths: ProjectPaths, fileSystem: ProjectFileSystem): void {
+  const required = [
+    [paths.root, 'directory'],
+    [paths.hidden, 'directory'],
+    [paths.staging, 'directory'],
+    [paths.backups, 'directory'],
+    [paths.manifest, 'file'],
+    [paths.database, 'file'],
+  ] as const;
+  for (const [path, expected] of required) {
+    const kind = fileSystem.entryKind(path);
+    if (kind === 'missing') throw new ProjectStoreError('project-not-found');
+    if (kind !== expected) throw new ProjectStoreError('store-invalid');
+  }
+  for (const companion of [`${paths.database}-wal`, `${paths.database}-shm`]) {
+    const kind = fileSystem.entryKind(companion);
+    if (kind !== 'missing' && kind !== 'file') throw new ProjectStoreError('store-invalid');
+  }
+}
+
 function readJsonRecord<T>(value: unknown, parse: (input: unknown) => T): T {
   if (typeof value !== 'string') throw new ProjectStoreError('store-invalid');
   try {
@@ -98,14 +120,35 @@ function configureConnectionSafety(db: DatabaseSync): void {
   db.exec(`
     PRAGMA foreign_keys = ON;
     PRAGMA trusted_schema = OFF;
+    PRAGMA busy_timeout = 5000;
   `);
+  const foreignKeys = db.prepare('PRAGMA foreign_keys').get()?.foreign_keys;
+  const trustedSchema = db.prepare('PRAGMA trusted_schema').get()?.trusted_schema;
+  const busyTimeout = db.prepare('PRAGMA busy_timeout').get()?.timeout;
+  if (foreignKeys !== 1 || trustedSchema !== 0 || busyTimeout !== 5_000) {
+    throw new ProjectStoreError('store-invalid');
+  }
+}
+
+function configureReadOnlyConnection(db: DatabaseSync): void {
+  configureConnectionSafety(db);
+  db.exec('PRAGMA query_only = ON');
+  if (db.prepare('PRAGMA query_only').get()?.query_only !== 1) {
+    throw new ProjectStoreError('store-invalid');
+  }
 }
 
 function configureDatabaseDurability(db: DatabaseSync): void {
+  const journalMode = db.prepare('PRAGMA journal_mode = WAL').get()?.journal_mode;
   db.exec(`
-    PRAGMA journal_mode = WAL;
     PRAGMA synchronous = FULL;
+    PRAGMA wal_autocheckpoint = 1000;
   `);
+  const synchronous = db.prepare('PRAGMA synchronous').get()?.synchronous;
+  const autoCheckpoint = db.prepare('PRAGMA wal_autocheckpoint').get()?.wal_autocheckpoint;
+  if (journalMode !== 'wal' || synchronous !== 2 || autoCheckpoint !== 1_000) {
+    throw new ProjectStoreError('store-invalid');
+  }
 }
 
 function loadProject(db: DatabaseSync): Project {
@@ -180,6 +223,11 @@ class SqliteProjectStore implements WritingProjectStore {
 
   get reconciliation(): ProjectReconciliationResult {
     return this.#reconciliation;
+  }
+
+  get storeRevision(): number {
+    this.assertOpen();
+    return readStoreRevision(this.db);
   }
 
   readonly projects: ProjectRepository = {
@@ -370,13 +418,11 @@ function initializeDatabase(db: DatabaseSync, project: Project): void {
       project.createdAt,
       project.updatedAt,
     );
-    db.prepare('INSERT INTO store_metadata VALUES (?, ?, ?, ?, ?)').run(
-      1,
-      'writersblock-project-store',
-      1,
-      project.id,
-      project.createdAt,
-    );
+    db.prepare(
+      `INSERT INTO store_metadata
+        (slot, format, schema_version, project_id, created_at, store_revision)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(1, 'writersblock-project-store', 2, project.id, project.createdAt, 0);
     db.exec('COMMIT');
   } catch {
     if (db.isTransaction) db.exec('ROLLBACK');
@@ -384,30 +430,33 @@ function initializeDatabase(db: DatabaseSync, project: Project): void {
   }
 }
 
-function verifyOpenedDatabase(db: DatabaseSync, manifest: ProjectManifest): void {
+function prepareWritableDatabase(
+  db: DatabaseSync,
+  manifest: ProjectManifest,
+  probed: VerifiedProjectDatabase,
+): void {
   configureConnectionSafety(db);
-  const versionRow = db.prepare('PRAGMA user_version').get();
-  const applicationRow = db.prepare('PRAGMA application_id').get();
-  if (
-    versionRow?.user_version === 0 ||
-    applicationRow?.application_id !== WRITERSBLOCK_APPLICATION_ID
-  ) {
-    throw new ProjectStoreError('store-invalid');
+  const verified = verifyProjectDatabaseReadOnly(db, manifest);
+  if (!isDeepStrictEqual(verified, probed)) {
+    throw new ProjectStoreError('store-locked');
   }
   migrateProjectDatabase(db);
-  const metadata = db
-    .prepare('SELECT format, schema_version, project_id FROM store_metadata WHERE slot = 1')
-    .get();
-  if (
-    metadata?.format !== 'writersblock-project-store' ||
-    metadata.schema_version !== manifest.store.schemaVersion ||
-    metadata.project_id !== manifest.project.id
-  ) {
-    throw new ProjectStoreError('store-invalid');
-  }
-  if (!isDeepStrictEqual(loadProject(db), manifest.project)) {
-    throw new ProjectStoreError('store-invalid');
-  }
+  configureDatabaseDurability(db);
+}
+
+function publishCurrentManifest(
+  manifest: ProjectManifest,
+  paths: ProjectPaths,
+  fileSystem: ProjectFileSystem,
+): ProjectManifest {
+  const current = createProjectManifest(manifest.project);
+  if (isDeepStrictEqual(current, manifest)) return manifest;
+  if (fileSystem.exists(paths.manifestTemporary)) fileSystem.remove(paths.manifestTemporary);
+  fileSystem.writeUtf8Exclusive(paths.manifestTemporary, `${JSON.stringify(current, null, 2)}\n`);
+  fileSystem.syncFile(paths.manifestTemporary);
+  fileSystem.rename(paths.manifestTemporary, paths.manifest);
+  fileSystem.syncDirectory(dirname(paths.manifest));
+  return current;
 }
 
 function closeDatabaseNoThrow(db: DatabaseSync | undefined): void {
@@ -415,6 +464,32 @@ function closeDatabaseNoThrow(db: DatabaseSync | undefined): void {
     db?.close();
   } catch {
     // Cleanup must not replace the bounded operation error.
+  }
+}
+
+function mapReadOnlyOpenError(error: unknown): never {
+  if (error instanceof ProjectStoreError) throw error;
+  const classification = classifySqliteFailure(error);
+  if (classification === 'locked') throw new ProjectStoreError('store-locked');
+  if (classification === 'corrupt') throw new ProjectStoreError('store-corrupt');
+  if (classification === 'io') throw new ProjectStoreError('store-io-failed');
+  throw new ProjectStoreError('store-io-failed');
+}
+
+function verifyDatabaseBeforeWritableOpen(
+  path: string,
+  manifest: ProjectManifest,
+  dependencies: ProjectStoreDependencies,
+): VerifiedProjectDatabase {
+  let probe: DatabaseSync | undefined;
+  try {
+    probe = dependencies.databases.openReadOnly(path);
+    configureReadOnlyConnection(probe);
+    return verifyProjectDatabaseReadOnly(probe, manifest);
+  } catch (error) {
+    mapReadOnlyOpenError(error);
+  } finally {
+    closeDatabaseNoThrow(probe);
   }
 }
 
@@ -463,6 +538,10 @@ function mapRuntimeError(error: unknown): never {
     throw new ProjectStoreError('store-invalid');
   }
   if (error instanceof z.ZodError) throw new ProjectStoreError('store-invalid');
+  const classification = classifySqliteFailure(error);
+  if (classification === 'locked') throw new ProjectStoreError('store-locked');
+  if (classification === 'corrupt') throw new ProjectStoreError('store-corrupt');
+  if (classification === 'io') throw new ProjectStoreError('store-io-failed');
   throw new ProjectStoreError('store-io-failed');
 }
 
@@ -532,15 +611,13 @@ export function createProjectStoreRuntime(
       const paths = projectPaths(input.projectDirectory);
       let db: DatabaseSync | undefined;
       try {
-        if (
-          !dependencies.fileSystem.exists(paths.manifest) ||
-          !dependencies.fileSystem.exists(paths.database)
-        ) {
-          throw new ProjectStoreError('project-not-found');
-        }
-        const manifest = parseProjectManifestJson(dependencies.fileSystem.readUtf8(paths.manifest));
+        verifyOwnedProjectPaths(paths, dependencies.fileSystem);
+        let manifest = parseProjectManifestJson(dependencies.fileSystem.readUtf8(paths.manifest));
+        const probed = verifyDatabaseBeforeWritableOpen(paths.database, manifest, dependencies);
+        verifyOwnedProjectPaths(paths, dependencies.fileSystem);
         db = dependencies.databases.open(paths.database);
-        verifyOpenedDatabase(db, manifest);
+        prepareWritableDatabase(db, manifest, probed);
+        manifest = publishCurrentManifest(manifest, paths, dependencies.fileSystem);
         const store = new SqliteProjectStore(
           manifest,
           db,
@@ -549,7 +626,6 @@ export function createProjectStoreRuntime(
           dependencies.completedWritePhase,
         );
         const graph = store.readGraph();
-        configureDatabaseDurability(db);
         recoverArtifactWrite({
           database: db,
           fileSystem: dependencies.fileSystem,

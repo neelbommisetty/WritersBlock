@@ -13,6 +13,7 @@ import {
 
 import { ProjectStoreError } from '../errors.js';
 import type { ArtifactWritePhase, ProjectFileSystem } from './ports.js';
+import { advanceStoreRevision } from './store-metadata.js';
 
 export type ArtifactWriteOperation = 'create-artifact' | 'commit-version';
 
@@ -242,6 +243,7 @@ export function finalizeArtifactWrite(
     database
       .prepare('INSERT INTO artifact_search (artifact_id, title, content) VALUES (?, ?, ?)')
       .run(artifact.id, artifact.title, version.content);
+    advanceStoreRevision(database);
     const deleted = database.prepare('DELETE FROM write_intents WHERE write_slot = 1').run();
     if (deleted.changes !== 1) throw new ProjectStoreError('write-conflict');
   });

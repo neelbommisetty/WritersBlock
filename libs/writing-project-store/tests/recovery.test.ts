@@ -176,6 +176,7 @@ describe('write-phase recovery', () => {
     const recovered = openWritingProjectStore({ projectDirectory: context.directory });
     const shouldComplete = phase !== 'staged';
     expect(recovered.artifacts.list()).toHaveLength(shouldComplete ? 1 : 0);
+    expect(recovered.storeRevision).toBe(shouldComplete ? 1 : 0);
     expect(existsSync(join(context.directory, command.artifact.relativePath))).toBe(shouldComplete);
     if (shouldComplete) {
       expect(readFileSync(join(context.directory, command.artifact.relativePath), 'utf8')).toBe(
@@ -187,6 +188,7 @@ describe('write-phase recovery', () => {
 
     const repeated = openWritingProjectStore({ projectDirectory: context.directory });
     expect(repeated.artifacts.list()).toHaveLength(shouldComplete ? 1 : 0);
+    expect(repeated.storeRevision).toBe(shouldComplete ? 1 : 0);
     repeated.close();
   });
 
@@ -208,6 +210,7 @@ describe('write-phase recovery', () => {
     expect(recovered.artifacts.listVersions(initial.artifact.id)).toHaveLength(
       shouldComplete ? 2 : 1,
     );
+    expect(recovered.storeRevision).toBe(shouldComplete ? 2 : 1);
     expectCleanRecoveryState(context.directory);
     recovered.close();
   });

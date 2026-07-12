@@ -22,6 +22,7 @@ import type {
   ProjectFileReconciliationAction,
   ProjectFileReconciliationPlan,
 } from './reconciliation.js';
+import { advanceStoreRevision } from './store-metadata.js';
 
 export interface ApplyProjectFileReconciliationRequest {
   readonly database: DatabaseSync;
@@ -428,6 +429,7 @@ export function applyProjectFileReconciliation(
     assertDatabaseBaselines(request.database, request);
     if (!request.confirmFilesystem()) throw new ProjectStoreError('write-conflict');
     applyProjection(request.database, request, projection);
+    advanceStoreRevision(request.database);
     if (!request.confirmFilesystem()) throw new ProjectStoreError('write-conflict');
     request.database.exec('COMMIT');
     return projection.changes;

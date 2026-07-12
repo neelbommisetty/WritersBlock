@@ -5,8 +5,10 @@ export type ProjectStoreErrorCode =
   | 'reconciliation-required'
   | 'store-busy'
   | 'store-closed'
+  | 'store-corrupt'
   | 'store-invalid'
   | 'store-io-failed'
+  | 'store-locked'
   | 'store-recovery-required'
   | 'store-version-newer'
   | 'write-conflict';
