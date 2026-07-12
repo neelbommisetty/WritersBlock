@@ -14,6 +14,7 @@
 - `apps/desktop/src/renderer/` is an unprivileged React browser application. It owns presentation and ephemeral reducer/context state, never canonical project state or privileged I/O. Its product spaces are Project, Work, and Collaboration; keep unavailable functionality honest instead of inventing projects, chapters, collaborators, or AI output.
 - `apps/desktop/src/contracts/` contains app-specific strict Zod IPC DTOs shared by the three Electron contexts. Keep these contracts browser-safe.
 - `libs/writing-project-domain/` owns provider-, storage-, UI-, Electron-, and filesystem-independent durable Writing Project contracts and invariants.
+- The accepted project-store boundary is `libs/writing-project-store/`. It owns main-only filesystem and built-in `node:sqlite` access behind domain-oriented methods; never expose SQL, database handles, or local paths to the domain package, preload, or renderer.
 - Put reusable low-level domain or platform-neutral logic in `libs/`. Reserve `packages/` for concrete user-facing modules such as an API or CLI when one is actually introduced.
 - Reference internal workspaces with `workspace:*`. Do not duplicate domain, rendering, validation, or persistence logic across apps.
 - The accepted stack and dependency rationale live in `docs/architecture/desktop-library-stack.md`; exact versions live in `config/desktop-toolchain-baseline.json`.
@@ -35,11 +36,13 @@
 - Validate serialized data at process and persistence boundaries. Preserve forward-compatible unknown fields only where the durable domain schemas intentionally allow them; privileged IPC schemas remain strict.
 - Manuscript changes become canonical only through explicit writer decisions and immutable artifact versions. Generated conversation, proposal, review, and tool output remain evidence until accepted.
 - React reducer/context state is ephemeral. Persisted project state must remain authoritative outside the renderer.
+- Current accepted artifact prose is canonical UTF-8 Markdown. SQLite is canonical for stable identity, immutable version history, decisions, indexes, reconciliation, and recovery metadata; use verified SQLite snapshots so history does not depend on one database file.
+- Use the fixed connection and backup profile in `docs/architecture/persistence-stack.md`. Keep extension loading disabled, bind runtime values, and do not add an ORM or native SQLite addon without a new architecture review.
 - When common behavior is already provided by a well-supported reviewed package, depend on it rather than adding a bespoke helper. Any new cross-cutting runtime, storage, state, IPC, analytics, provider, native, build, or test dependency requires an architecture review first.
 
 ## Toolchain and workspace workflow
 
-- Use Node `22.23.1` and pnpm `10.34.5`; repository engines permit compatible Node 22 versions no older than 22.12.0.
+- Use Node `22.23.1` and pnpm `10.34.5`; repository engines permit compatible Node 22 versions no older than 22.16.0.
 - Use pnpm workspaces and Turborepo from the repository root. Keep pnpm's isolated linker; do not switch the repository to a hoisted layout for one tool.
 - After dependency installation, run the full root build before working only inside a subpackage so dependent artifacts and Turbo state are valid.
 - Required root setup and quality commands are:

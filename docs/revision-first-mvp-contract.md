@@ -58,9 +58,10 @@ shown in the import preview; content that cannot be preserved is visibly
 flagged before confirmation.
 
 Markdown remains the writer-visible canonical form inside the created project.
-WritersBlock may keep a local database for stable identifiers, search, links,
-history, agent runs, and metadata; that database is never the only copy of a
-writer's prose.
+The current accepted artifact prose is always present there. The project-local
+SQLite store is canonical for stable identifiers, immutable version history,
+search, links, decisions, agent runs, and recovery metadata. Verified SQLite
+backup snapshots keep historical prose from depending on one database file.
 
 The MVP supports one local project at a time, one selected artifact or range at
 a time, and one whole-proposal accept/reject decision at a time.

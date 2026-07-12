@@ -21,7 +21,7 @@ Use the following compatible major lines:
 | Packaging          | `electron-builder` | 26.x            | Produce the macOS application bundle and distributable artifacts               | Electron Userland project; current 26.x releases; MIT               |
 | Runtime hardening  | `@electron/fuses`  | 2.x             | Disable Electron runtime capabilities that the packaged app does not use       | Electron project; current 2.x line; MIT                             |
 
-The minimum shared development runtime is Node 22.12.0. Electron 43,
+The minimum shared development runtime is Node 22.16.0. Electron 43,
 electron-vite 5, and Vite 7 all support that baseline. electron-vite 5 declares
 Vite 5, 6, or 7 as peers, so Vite 8 is intentionally excluded until an
 electron-vite release explicitly supports it. The machine-readable baseline
@@ -40,8 +40,9 @@ For the macOS-first MVP, electron-builder owns an instrumented unpacked `.app`
 used by bridge smoke tests and a separate release-hardened `.app` used by native
 launch checks. Distributable disk images and ZIP output are deferred. Signing,
 notarization, publishing, and auto-update credentials are deployment work and
-are not part of the scaffold. Native modules are also deferred until a concrete
-storage decision requires one.
+are not part of the scaffold. The accepted project-store decision uses Node's
+built-in SQLite driver and does not add a native module; see
+[`persistence-stack.md`](./persistence-stack.md).
 
 ### Why this split
 
@@ -280,7 +281,7 @@ and
 The selected stack covers every concern required by the checked-in scaffold without
 making renderer code privileged or introducing speculative application
 infrastructure. The build and packaging responsibilities do not overlap, the
-declared peer ranges intersect on Node 22.12+ and Vite 7, every selected package
+declared peer ranges intersect on Node 22.16+ and Vite 7, every selected package
 has a permissive license, and each non-Electron dependency can be replaced
 without changing the durable Writing Project model. The exact reproducible
 baseline and its verifier are checked in and exercised by the root quality gates.

@@ -19,7 +19,7 @@
     "typecheck": "tsc --noEmit --project tsconfig.main.json && tsc --noEmit --project tsconfig.preload.json && tsc --noEmit --project tsconfig.renderer.json && tsc --noEmit --project tsconfig.test.json"
   },
   "engines": {
-    "node": ">=22.12.0 <23"
+    "node": ">=22.16.0 <23"
   },
   "dependencies": {
     "react": "19.2.7",

@@ -104,6 +104,13 @@ describe('desktop toolchain compatibility baseline', () => {
     );
   });
 
+  it('rejects persistence capability drift or native-addon requirements', () => {
+    const candidate = cloneBaseline();
+    candidate.persistenceRuntime.driver = 'better-sqlite3';
+    candidate.persistenceRuntime.nativeAddon = true;
+    expectCode(validateToolchainBaseline(candidate, repository), 'persistence-runtime-invalid');
+  });
+
   it('rejects dependency declarations that drift from exact repository tools', () => {
     const candidate = cloneRepository();
     const rootManifest = candidate.manifests.find((entry) => entry.path === 'package.json');

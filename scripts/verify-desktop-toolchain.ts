@@ -28,6 +28,18 @@ export interface ToolchainBaseline {
     source: string;
     rationale: string;
   };
+  persistenceRuntime: {
+    driver: string;
+    ownership: string;
+    developmentSqliteVersion: string;
+    electronSqliteVersion: string;
+    nativeAddon: boolean;
+    extensionLoading: boolean;
+    fts5Required: boolean;
+    backupStrategy: string;
+    source: string;
+    rationale: string;
+  };
   allowedLicenses: string[];
   verifierDependencies: Record<string, ToolPackage>;
   packages: Record<string, ToolPackage>;
@@ -147,12 +159,30 @@ export function parseToolchainBaseline(value: unknown): ToolchainBaseline {
   if (typeof value.electronRuntime.usesBundledNode !== 'boolean') {
     throw new Error('baseline-shape-invalid electronRuntime.usesBundledNode: expected boolean');
   }
+  requireRecord(value.persistenceRuntime, 'persistenceRuntime');
+  for (const field of [
+    'driver',
+    'ownership',
+    'developmentSqliteVersion',
+    'electronSqliteVersion',
+    'backupStrategy',
+    'source',
+    'rationale',
+  ] as const) {
+    requireString(value.persistenceRuntime[field], `persistenceRuntime.${field}`);
+  }
+  for (const field of ['nativeAddon', 'extensionLoading', 'fts5Required'] as const) {
+    if (typeof value.persistenceRuntime[field] !== 'boolean') {
+      throw new Error(`baseline-shape-invalid persistenceRuntime.${field}: expected boolean`);
+    }
+  }
   if (
     !Array.isArray(value.allowedLicenses) ||
     !value.allowedLicenses.every((item) => typeof item === 'string')
   ) {
     throw new Error('baseline-shape-invalid allowedLicenses: expected string array');
   }
+
   for (const groupName of ['packages', 'verifierDependencies'] as const) {
     const group = value[groupName];
     requireRecord(group, groupName);
@@ -317,6 +347,26 @@ export function validateToolchainBaseline(
       'electron-runtime-exception-invalid',
       'electronRuntime',
       'Expected a scoped, sourced bundled-Node exception for the selected Electron',
+    );
+  }
+
+  const persistence = baseline.persistenceRuntime;
+  if (
+    persistence.driver !== 'node:sqlite' ||
+    persistence.ownership !== 'main-process-only' ||
+    !isStableExactVersion(persistence.developmentSqliteVersion) ||
+    !isStableExactVersion(persistence.electronSqliteVersion) ||
+    persistence.nativeAddon ||
+    persistence.extensionLoading ||
+    !persistence.fts5Required ||
+    persistence.backupStrategy !== 'vacuum-into' ||
+    !persistence.source.startsWith('https://nodejs.org/') ||
+    persistence.rationale.trim() === ''
+  ) {
+    add(
+      'persistence-runtime-invalid',
+      'persistenceRuntime',
+      'Expected the reviewed main-only built-in SQLite capability profile',
     );
   }
 

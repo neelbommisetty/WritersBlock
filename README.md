@@ -26,11 +26,13 @@ The binding behavior for the first vertical slice is in the [revision-first MVP 
 The reviewed Electron, build, packaging, IPC, renderer-state, and test choices
 for the desktop scaffold are recorded in the
 [desktop library stack decision](./docs/architecture/desktop-library-stack.md).
+The accepted portable Markdown plus built-in SQLite storage boundary is recorded
+in the [persistence stack decision](./docs/architecture/persistence-stack.md).
 
 ## Tooling
 
 Use Node.js 22.23.1 and pnpm 10.34.5. The supported development range remains
-Node.js `>=22.12.0 <23`, but local development uses the exact `.nvmrc` patch.
+Node.js `>=22.16.0 <23`, but local development uses the exact `.nvmrc` patch.
 Node type definitions stay on major 22; Electron's separately bundled runtime
 is documented in the desktop stack decision.
 
@@ -65,7 +67,9 @@ The exact, machine-checked desktop dependency snapshot is in
 [`config/desktop-toolchain-baseline.json`](./config/desktop-toolchain-baseline.json).
 `pnpm verify:toolchain` validates its Node engines, package policy ranges, peer
 intersections, licenses, Electron bundled-runtime exception, and checked-in
-workspace declarations without relying on live registry state.
+workspace declarations without relying on live registry state. It also runs a
+temporary cross-runtime SQLite/WAL/FTS5/backup compatibility probe using the
+pinned Node and Electron runtimes.
 
 CI workflows, including GitHub Actions, are intentionally deferred. If CI is
 introduced later, it must use this same pinned Node and pnpm baseline and run
