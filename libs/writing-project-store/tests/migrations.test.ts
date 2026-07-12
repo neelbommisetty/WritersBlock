@@ -307,6 +307,18 @@ describe('generated project-store migrations', () => {
       contentHash: hashContent(nextContent),
       artifactId: createArtifactId(),
     });
+    const unsupportedOperationVersion = ArtifactVersionSchema.parse({
+      ...records.version,
+      id: createArtifactVersionId(),
+      ordinal: 2,
+      parentVersionId: records.version.id,
+      content: nextContent,
+      contentHash: hashContent(nextContent),
+    });
+    const unsupportedOperationArtifact = ArtifactSchema.parse({
+      ...records.artifact,
+      currentVersionId: unsupportedOperationVersion.id,
+    });
     expect(() =>
       db
         .prepare(`INSERT INTO write_intents VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -324,6 +336,28 @@ describe('generated project-store migrations', () => {
           nextVersion.contentHash,
           JSON.stringify(records.artifact),
           JSON.stringify(nextVersion),
+          'staged',
+          records.version.createdAt,
+        ),
+    ).toThrow();
+
+    expect(() =>
+      db
+        .prepare(`INSERT INTO write_intents VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(
+          'intent-2',
+          1,
+          records.project.id,
+          records.artifact.id,
+          'move-artifact',
+          records.version.id,
+          unsupportedOperationVersion.id,
+          records.artifact.relativePath,
+          projectRelativeMarkdownPathKey(records.artifact.relativePath),
+          '.writersblock/staging/intent-2.md',
+          unsupportedOperationVersion.contentHash,
+          JSON.stringify(unsupportedOperationArtifact),
+          JSON.stringify(unsupportedOperationVersion),
           'staged',
           records.version.createdAt,
         ),

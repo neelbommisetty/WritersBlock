@@ -116,7 +116,7 @@ export const INITIAL_SCHEMA_STATEMENTS = [
     write_slot INTEGER NOT NULL UNIQUE CHECK (write_slot = 1),
     project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
     artifact_id TEXT NOT NULL,
-    operation TEXT NOT NULL CHECK (operation IN ('create-artifact', 'commit-version', 'move-artifact')),
+    operation TEXT NOT NULL CHECK (operation IN ('create-artifact', 'commit-version')),
     base_version_id TEXT,
     next_version_id TEXT NOT NULL,
     target_relative_path TEXT NOT NULL CHECK (${artifactPathCheck('target_relative_path')}),
