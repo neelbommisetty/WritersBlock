@@ -19,6 +19,9 @@ serialized Markdown/version writes, deterministic external-file reconciliation,
 checked built-in SQLite schema, verified local recovery, and bounded lifecycle
 checkpoints live in
 [`libs/writing-project-store`](./libs/writing-project-store/README.md). The
+bounded, non-destructive Markdown/plain-text onboarding scanner and conservative
+artifact-type suggestions live in
+[`packages/project-import`](./packages/project-import/README.md). The
 desktop shell now runs through a sandboxed, context-isolated process boundary
 with a traversal-safe custom protocol, restrictive CSP, typed preload bridge,
 and default-deny navigation and permission policy. New reusable code belongs
