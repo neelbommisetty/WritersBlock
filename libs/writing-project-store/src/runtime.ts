@@ -421,25 +421,28 @@ function closeDatabaseNoThrow(db: DatabaseSync | undefined): void {
 function reconciliationResult(
   changes: readonly ProjectReconciliationChange[],
 ): ProjectReconciliationResult {
-  if (changes.length === 0) return { status: 'clean', changes: [], issues: [] };
+  const [first, ...rest] = changes;
+  if (first === undefined) return { status: 'clean', changes: [], issues: [] };
   return {
     status: 'reconciled',
-    changes: changes as [ProjectReconciliationChange, ...ProjectReconciliationChange[]],
+    changes: [first, ...rest],
     issues: [],
   };
 }
 
-const FILESYSTEM_CHANGED_RESULT: ProjectReconciliationResult = {
-  status: 'needs-review',
-  changes: [],
-  issues: [
-    {
-      code: 'filesystem-changed',
-      artifactIds: [],
-      relativePaths: [],
-    },
-  ],
-};
+function filesystemChangedResult(): ProjectReconciliationResult {
+  return {
+    status: 'needs-review',
+    changes: [],
+    issues: [
+      {
+        code: 'filesystem-changed',
+        artifactIds: [],
+        relativePaths: [],
+      },
+    ],
+  };
+}
 
 function mapRuntimeError(error: unknown): never {
   if (error instanceof ProjectStoreError) throw error;
@@ -585,7 +588,7 @@ export function createProjectStoreRuntime(
           return store;
         }
         if (!isDeepStrictEqual(confirmedPlan, plan)) {
-          store.setReconciliation(FILESYSTEM_CHANGED_RESULT);
+          store.setReconciliation(filesystemChangedResult());
           return store;
         }
 
@@ -617,7 +620,7 @@ export function createProjectStoreRuntime(
           store.setReconciliation(reconciliationResult(changes));
         } catch (error) {
           if (error instanceof ProjectStoreError && error.code === 'write-conflict') {
-            store.setReconciliation(FILESYSTEM_CHANGED_RESULT);
+            store.setReconciliation(filesystemChangedResult());
             return store;
           }
           throw error;

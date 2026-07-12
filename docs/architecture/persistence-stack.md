@@ -27,9 +27,10 @@ The strict root `writersblock.json` manifest points to the fixed
 `.writersblock/staging/`, and `.writersblock/backups/` travel together.
 
 The checked initial schema covers only the project, artifacts, immutable
-versions, one serialized write intent, current-artifact FTS, and backup
-inventory needed by NEE-65 through NEE-67. Later features add their own tables
-instead of prematurely normalizing every durable domain record.
+versions, per-artifact file availability, one serialized write intent,
+current-artifact FTS, and backup inventory needed by NEE-65 through NEE-67.
+Later features add their own tables instead of prematurely normalizing every
+durable domain record.
 
 The authoritative ordered schema is TypeScript and a repository script emits a
 checksummed, statically imported migration registry. Build and test gates compare
@@ -84,6 +85,18 @@ uses validated intent records and file hashes to finish the next state or retain
 the prior state. Contradictory filesystem evidence is preserved and fails closed
 instead of being guessed through. Backup selection and corrupt-primary recovery
 remain separate NEE-67 work.
+
+External reconciliation is a separate SQLite-only import boundary after intent
+recovery. The main process performs bounded no-follow scans with strict UTF-8,
+portable path checks, deterministic ordering, and fixed depth/count/byte limits.
+Exact portable paths win; same-content moves preserve artifact identity only
+when the current hash is globally unique. An issue-free plan is rechecked before
+and inside `BEGIN IMMEDIATE`, including exact artifact/version/file-state
+baselines and filesystem evidence immediately before commit. Reconciliation may
+add immutable writer-edit/import versions, update paths and availability, and
+refresh FTS, but it never writes, renames, deletes, or reformats project files.
+Ambiguous, unsafe, or changing evidence returns a readable mutation-blocked
+review state instead of guessing.
 
 ## Alternatives rejected
 

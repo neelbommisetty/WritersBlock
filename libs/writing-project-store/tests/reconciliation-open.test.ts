@@ -227,7 +227,16 @@ describe('open-time project file reconciliation', () => {
     });
     expect(store.artifacts.get(initial.artifact.id)?.relativePath).toBe('new/chapter.md');
     expect(store.artifacts.listVersions(initial.artifact.id)).toEqual([initial.initialVersion]);
+    const reconciledArtifact = store.artifacts.get(initial.artifact.id);
+    const reconciledState = store.artifactFiles.get(initial.artifact.id);
     store.close();
+
+    const reopened = openWritingProjectStore({ projectDirectory: directory });
+    expect(reopened.reconciliation).toEqual({ status: 'clean', changes: [], issues: [] });
+    expect(reopened.artifacts.get(initial.artifact.id)).toEqual(reconciledArtifact);
+    expect(reopened.artifactFiles.get(initial.artifact.id)).toEqual(reconciledState);
+    expect(reopened.artifacts.listVersions(initial.artifact.id)).toEqual([initial.initialVersion]);
+    reopened.close();
   });
 
   it('applies a case-only path change and external edit against one baseline', async () => {
@@ -277,6 +286,8 @@ describe('open-time project file reconciliation', () => {
       }),
     );
     expect(readFileSync(join(directory, 'new-chapter.md'), 'utf8')).toBe('New');
+    const reconciledGraph = store.readGraph();
+    const reconciledStates = store.artifactFiles.list();
     store.close();
 
     const database = new DatabaseSync(join(directory, '.writersblock/project.sqlite3'), {
@@ -288,6 +299,12 @@ describe('open-time project file reconciliation', () => {
         .get()?.count,
     ).toBe(1);
     database.close();
+
+    const reopened = openWritingProjectStore({ projectDirectory: directory });
+    expect(reopened.reconciliation).toEqual({ status: 'clean', changes: [], issues: [] });
+    expect(reopened.readGraph()).toEqual(reconciledGraph);
+    expect(reopened.artifactFiles.list()).toEqual(reconciledStates);
+    reopened.close();
   });
 
   it('transitions a persisted missing file back to present without a new version', async () => {
@@ -295,7 +312,13 @@ describe('open-time project file reconciliation', () => {
     rmSync(join(directory, 'chapter.md'));
     const missing = deterministicRuntime().open({ projectDirectory: directory });
     expect(missing.artifactFiles.get(initial.artifact.id)?.status).toBe('missing');
+    const missingState = missing.artifactFiles.get(initial.artifact.id);
     missing.close();
+
+    const stillMissing = openWritingProjectStore({ projectDirectory: directory });
+    expect(stillMissing.reconciliation).toEqual({ status: 'clean', changes: [], issues: [] });
+    expect(stillMissing.artifactFiles.get(initial.artifact.id)).toEqual(missingState);
+    stillMissing.close();
 
     writeFileSync(join(directory, 'chapter.md'), 'Same');
     const present = deterministicRuntime().open({ projectDirectory: directory });
@@ -312,7 +335,41 @@ describe('open-time project file reconciliation', () => {
       changedAt: reconciledAt,
     });
     expect(present.artifacts.listVersions(initial.artifact.id)).toEqual([initial.initialVersion]);
+    const presentState = present.artifactFiles.get(initial.artifact.id);
     present.close();
+
+    const stillPresent = openWritingProjectStore({ projectDirectory: directory });
+    expect(stillPresent.reconciliation).toEqual({ status: 'clean', changes: [], issues: [] });
+    expect(stillPresent.artifactFiles.get(initial.artifact.id)).toEqual(presentState);
+    expect(stillPresent.artifacts.listVersions(initial.artifact.id)).toEqual([
+      initial.initialVersion,
+    ]);
+    stillPresent.close();
+  });
+
+  it('uses no project-file mutation capability while reconciling', async () => {
+    const { directory, initial } = await setup();
+    const path = join(directory, 'chapter.md');
+    writeFileSync(path, 'After');
+    const base = nodeProjectStoreDependencies.fileSystem;
+    const unexpectedMutation = () => {
+      throw new Error('reconciliation attempted a project-file mutation');
+    };
+    const fileSystem: ProjectFileSystem = {
+      ...base,
+      makeDirectory: unexpectedMutation,
+      writeUtf8Exclusive: unexpectedMutation,
+      rename: unexpectedMutation,
+      remove: unexpectedMutation,
+      syncFile: unexpectedMutation,
+      syncDirectory: unexpectedMutation,
+    };
+
+    const store = deterministicRuntime({ fileSystem }).open({ projectDirectory: directory });
+    expect(store.reconciliation.status).toBe('reconciled');
+    expect(store.artifacts.listVersions(initial.artifact.id)).toHaveLength(2);
+    expect(readFileSync(path, 'utf8')).toBe('After');
+    store.close();
   });
 
   it('returns a readable review state and blocks mutations for ambiguous identity', async () => {

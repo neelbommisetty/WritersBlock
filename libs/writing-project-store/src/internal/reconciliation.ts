@@ -92,6 +92,14 @@ function sortIssues(issues: readonly ProjectReconciliationIssue[]): ProjectRecon
     });
 }
 
+function needsReview(
+  issues: readonly ProjectReconciliationIssue[],
+): Extract<ProjectFileReconciliationPlan, { status: 'needs-review' }> {
+  const [first, ...rest] = sortIssues(issues);
+  if (first === undefined) throw new ProjectStoreError('store-invalid');
+  return { status: 'needs-review', actions: [], issues: [first, ...rest] };
+}
+
 function indexArtifacts(input: ProjectFileReconciliationPlanningInput): IndexedArtifact[] {
   if (!validateWritingProjectGraph(input.graph).valid) throw new ProjectStoreError('store-invalid');
   const versions = new Map(input.graph.artifactVersions.map((version) => [version.id, version]));
@@ -144,14 +152,7 @@ export function planProjectFileReconciliation(
   input: ProjectFileReconciliationPlanningInput,
 ): ProjectFileReconciliationPlan {
   const artifacts = indexArtifacts(input);
-  if (input.scan.issues.length > 0) {
-    const issues = sortIssues(input.scan.issues);
-    return {
-      status: 'needs-review',
-      actions: [],
-      issues: issues as [ProjectReconciliationIssue, ...ProjectReconciliationIssue[]],
-    };
-  }
+  if (input.scan.issues.length > 0) return needsReview(input.scan.issues);
 
   const files = [...input.scan.markdownFiles].sort((left, right) =>
     lexicalCompare(left.relativePath, right.relativePath),
@@ -259,14 +260,7 @@ export function planProjectFileReconciliation(
     });
   }
 
-  if (ambiguities.length > 0) {
-    const issues = sortIssues(ambiguities);
-    return {
-      status: 'needs-review',
-      actions: [],
-      issues: issues as [ProjectReconciliationIssue, ...ProjectReconciliationIssue[]],
-    };
-  }
+  if (ambiguities.length > 0) return needsReview(ambiguities);
 
   for (const indexed of unmatchedArtifacts) {
     if (safelyRenamedArtifactIds.has(indexed.artifact.id) || indexed.state.status === 'missing') {

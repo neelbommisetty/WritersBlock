@@ -60,6 +60,12 @@ function currentVersion(
   return version;
 }
 
+function requiredMapValue<K, V>(map: ReadonlyMap<K, V>, key: K): V {
+  const value = map.get(key);
+  if (value === undefined) throw new ProjectStoreError('store-invalid');
+  return value;
+}
+
 function validateActionBaseline(
   action: Exclude<ProjectFileReconciliationAction, { kind: 'addition' }>,
   artifacts: ReadonlyMap<ArtifactId, Artifact>,
@@ -95,6 +101,8 @@ function projectChanges(
   const changedStateIds = new Set<ArtifactId>();
   const refreshedSearchIds = new Set<ArtifactId>();
   const changes: ProjectReconciliationChange[] = [];
+  const baselineArtifacts = new Map(artifacts);
+  const baselineStates = new Map(states);
 
   for (const action of request.plan.actions) {
     if (action.kind === 'addition') {
@@ -153,11 +161,7 @@ function projectChanges(
       continue;
     }
 
-    validateActionBaseline(
-      action,
-      new Map(request.graph.artifacts.map((value) => [value.id, value])),
-      new Map(request.fileStates.map((value) => [value.artifactId, value])),
-    );
+    validateActionBaseline(action, baselineArtifacts, baselineStates);
     const artifact = artifacts.get(action.artifactId);
     if (artifact === undefined) throw new ProjectStoreError('store-invalid');
 
@@ -343,25 +347,26 @@ function applyProjection(
   const originalArtifacts = new Map(
     request.graph.artifacts.map((artifact) => [artifact.id, artifact]),
   );
+  const originalStates = new Map(request.fileStates.map((state) => [state.artifactId, state]));
 
   for (const id of projection.addedArtifactIds) {
-    const artifact = projection.artifacts.get(id)!;
-    const version = projection.versions.get(artifact.currentVersionId)!;
+    const artifact = requiredMapValue(projection.artifacts, id);
+    const version = requiredMapValue(projection.versions, artifact.currentVersionId);
     insertArtifact(database, artifact);
     insertVersion(database, version);
-    const state = projection.states.get(id)!;
+    const state = requiredMapValue(projection.states, id);
     database
       .prepare('INSERT INTO artifact_file_states VALUES (?, ?, ?, ?)')
       .run(id, artifact.projectId, state.status, state.changedAt);
   }
   for (const id of projection.addedVersionIds) {
-    const version = projection.versions.get(id)!;
+    const version = requiredMapValue(projection.versions, id);
     if (!projection.addedArtifactIds.has(version.artifactId)) insertVersion(database, version);
   }
   for (const id of projection.changedArtifactIds) {
     if (projection.addedArtifactIds.has(id)) continue;
-    const before = originalArtifacts.get(id)!;
-    const artifact = projection.artifacts.get(id)!;
+    const before = requiredMapValue(originalArtifacts, id);
+    const artifact = requiredMapValue(projection.artifacts, id);
     const result = database
       .prepare(
         `UPDATE artifacts SET
@@ -390,8 +395,8 @@ function applyProjection(
     if (result.changes !== 1) throw new ProjectStoreError('write-conflict');
   }
   for (const id of projection.changedStateIds) {
-    const before = request.fileStates.find((state) => state.artifactId === id)!;
-    const state = projection.states.get(id)!;
+    const before = requiredMapValue(originalStates, id);
+    const state = requiredMapValue(projection.states, id);
     const result = database
       .prepare(
         `UPDATE artifact_file_states SET status = ?, changed_at = ?
@@ -401,7 +406,7 @@ function applyProjection(
     if (result.changes !== 1) throw new ProjectStoreError('write-conflict');
   }
   for (const id of projection.refreshedSearchIds) {
-    const artifact = projection.artifacts.get(id)!;
+    const artifact = requiredMapValue(projection.artifacts, id);
     const version = currentVersion(artifact, projection.versions);
     database.prepare('DELETE FROM artifact_search WHERE artifact_id = ?').run(id);
     database

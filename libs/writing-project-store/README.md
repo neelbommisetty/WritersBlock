@@ -3,7 +3,7 @@
 `@writers-block/writing-project-store` is the main-process-only persistence
 boundary for portable WritersBlock project folders. Current accepted artifacts
 are UTF-8 Markdown; built-in SQLite stores stable identity, immutable version
-history, indexes, decisions, and recovery metadata.
+history, file availability, indexes, and recovery metadata.
 
 The public surface contains strict `writersblock.json` contracts, safe
 project-relative artifact paths, create/open/close lifecycle functions,
@@ -22,18 +22,17 @@ artifact-file availability repository. Availability is store-owned metadata
 (`present` or `missing`) and does not change the provider-independent Artifact
 domain record. Its main-only scanner recursively inventories Markdown with
 no-follow regular-file reads, strict UTF-8, portable-path checks, deterministic
-ordering, and fixed depth/count/byte limits. Classification and open-time
-reconciliation remain separate follow-up work. The Node adapter fails closed if
-the platform cannot provide `O_NOFOLLOW`; directory identity is revalidated
-around bounded enumeration, while the operating system remains responsible for
+ordering, and fixed depth/count/byte limits. The Node adapter fails closed if the
+platform cannot provide `O_NOFOLLOW`; directory identity is revalidated around
+bounded enumeration, while the operating system remains responsible for
 protecting against adversarial path swaps between individual filesystem calls.
 
-On open, the store recovers durable app writes, scans twice to revalidate a
-stable issue-free plan, and imports external edits, safe moves, additions, and
-availability transitions in one SQLite transaction. It never rewrites project
-files during reconciliation. Unsafe, ambiguous, or changing evidence returns a
-readable `needs-review` store and blocks mutations until the files are resolved
-and the project is reopened.
+On open, the store recovers durable app writes, scans and rechecks a stable
+issue-free plan before and inside one SQLite transaction, and imports external
+edits, safe moves, additions, and availability transitions. It never rewrites
+project files during reconciliation. Unsafe, ambiguous, or changing evidence
+returns a readable `needs-review` store and blocks mutations until the files are
+resolved and the project is reopened.
 
 The authoritative initial schema is
 `src/schema/initial-schema.ts`. Regenerate the statically bundled migration with:
