@@ -25,7 +25,12 @@ keys, records, content hashes, file states, FTS, and any bounded write intent.
 The writable connection repeats that verification before enabling WAL with
 FULL synchronization and a 1,000-page automatic checkpoint. Startup reports
 locked, corrupt, newer-version, invalid, and I/O failures as distinct bounded
-store errors so later recovery policy can act only on recognized corruption.
+store errors. Startup resumes a durable recovery marker first; otherwise it
+restores automatically only for a missing or positively corrupt primary and one
+uniquely newest compatible verified backup. The returned store exposes a
+bounded `normal` or `restored` startup status without paths or checksums.
+Locked, newer, logical-invalid, wrong-identity, unavailable, and tied evidence
+is never replaced.
 
 `createBackup()` is serialized with project writes and produces a local SQLite
 snapshot without touching project Markdown. It checkpoints committed WAL work,
@@ -58,7 +63,8 @@ contain only opaque ID, schema version, store revision, and byte size.
 Verified recovery is a forward-only, resumable operation. It copies the private
 candidate through no-follow descriptors into a mode-`0600` staging file,
 fsyncs and fully revalidates that copy, and then durably publishes strict,
-bounded immutable phase markers containing only opaque IDs and fixed recovery metadata. The
+bounded immutable phase markers containing only opaque IDs and fixed recovery
+metadata. The
 closed primary SQLite family (`project.sqlite3`, WAL, and SHM) is moved into a
 unique mode-`0700` retained quarantine before the staged database is atomically
 installed and verified again. Every retry derives owned paths from the marker's
@@ -67,6 +73,12 @@ symlinked, hardlinked, malformed, missing, or changed evidence fails closed.
 An immutable completion record makes marker cleanup resumable. Only recovery
 markers are removed; backups, quarantine, abandoned staging,
 and project Markdown are never deleted or rewritten by recovery.
+
+After intent recovery and Markdown reconciliation, a successful open performs a
+bounded PASSIVE WAL checkpoint inspection; busy/partial progress is nonfatal.
+An idle `close()` requires a non-busy TRUNCATE checkpoint before closing and
+leaves the store open for retry when truncation is busy. Backup creation keeps
+its separate FULL checkpoint policy.
 
 The store also exposes bounded reconciliation result contracts and a read-only
 artifact-file availability repository. Availability is store-owned metadata

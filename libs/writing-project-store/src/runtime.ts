@@ -30,6 +30,8 @@ import type {
   OpenWritingProjectStoreInput,
   ProjectRepository,
   ProjectBackupSummary,
+  ProjectBackupRestoreResult,
+  ProjectStoreStartupStatus,
   ProjectReconciliationChange,
   ProjectReconciliationResult,
   WritingProjectStore,
@@ -49,6 +51,7 @@ import { applyProjectFileReconciliation } from './internal/reconciliation-apply.
 import { planProjectFileReconciliation } from './internal/reconciliation.js';
 import { readStoreRevision } from './internal/store-metadata.js';
 import { createProjectBackup } from './internal/backups.js';
+import { inspectBackupCandidates } from './internal/backup-candidates.js';
 import { hasPendingProjectBackupRestore, restoreProjectBackup } from './internal/backup-restore.js';
 import {
   configureConnectionSafety,
@@ -113,10 +116,18 @@ function verifyOwnedProjectPaths(paths: ProjectPaths, fileSystem: ProjectFileSys
     const kind = fileSystem.entryKind(path);
     if (kind === 'missing') throw new ProjectStoreError('project-not-found');
     if (kind !== expected) throw new ProjectStoreError('store-invalid');
+    if (expected === 'file' && path === paths.database) {
+      if (fileSystem.ownedFileIdentity(path) === undefined) {
+        throw new ProjectStoreError('store-invalid');
+      }
+    }
   }
   for (const companion of [`${paths.database}-wal`, `${paths.database}-shm`]) {
     const kind = fileSystem.entryKind(companion);
     if (kind !== 'missing' && kind !== 'file') throw new ProjectStoreError('store-invalid');
+    if (kind === 'file' && fileSystem.ownedFileIdentity(companion) === undefined) {
+      throw new ProjectStoreError('store-invalid');
+    }
   }
 }
 
@@ -132,6 +143,21 @@ function verifyOwnedProjectScaffoldPaths(paths: ProjectPaths, fileSystem: Projec
     const kind = fileSystem.entryKind(path);
     if (kind === 'missing') throw new ProjectStoreError('project-not-found');
     if (kind !== expected) throw new ProjectStoreError('store-invalid');
+  }
+}
+
+function verifyMissingPrimaryRecoveryFamily(
+  paths: ProjectPaths,
+  fileSystem: ProjectFileSystem,
+): void {
+  if (fileSystem.observeOwnedFile(paths.database).status !== 'missing') {
+    throw new ProjectStoreError('store-invalid');
+  }
+  for (const companion of [`${paths.database}-wal`, `${paths.database}-shm`]) {
+    const observation = fileSystem.observeOwnedFile(companion);
+    if (observation.status !== 'missing' && observation.status !== 'owned') {
+      throw new ProjectStoreError('store-invalid');
+    }
   }
 }
 
@@ -206,6 +232,19 @@ function loadArtifactFileAvailabilities(db: DatabaseSync): ArtifactFileAvailabil
     });
 }
 
+function runWalCheckpoint(database: DatabaseSync, mode: 'PASSIVE' | 'TRUNCATE'): void {
+  const row = database.prepare(`PRAGMA wal_checkpoint(${mode})`).get();
+  for (const key of ['busy', 'log', 'checkpointed'] as const) {
+    const value = row?.[key];
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+      throw new ProjectStoreError('store-invalid');
+    }
+  }
+  if (mode === 'TRUNCATE' && (row?.busy !== 0 || row.log !== 0 || row.checkpointed !== 0)) {
+    throw new ProjectStoreError('store-locked');
+  }
+}
+
 class SqliteProjectStore implements WritingProjectStore {
   #closed = false;
   #pendingWrites = 0;
@@ -244,6 +283,7 @@ class SqliteProjectStore implements WritingProjectStore {
 
   constructor(
     readonly manifest: ProjectManifest,
+    readonly startup: ProjectStoreStartupStatus,
     private readonly db: DatabaseSync,
     private readonly fileSystem: ProjectFileSystem,
     private readonly paths: ProjectPaths,
@@ -294,6 +334,14 @@ class SqliteProjectStore implements WritingProjectStore {
   close(): void {
     if (this.#closed) return;
     if (this.#pendingWrites > 0) throw new ProjectStoreError('store-busy');
+    try {
+      runWalCheckpoint(this.db, 'TRUNCATE');
+    } catch (error) {
+      const classification = classifySqliteFailure(error);
+      if (classification === 'locked') throw new ProjectStoreError('store-locked');
+      if (error instanceof ProjectStoreError) throw error;
+      throw new ProjectStoreError('store-io-failed');
+    }
     try {
       this.db.close();
     } catch {
@@ -557,6 +605,39 @@ function mapRuntimeError(error: unknown): never {
   throw new ProjectStoreError('store-io-failed');
 }
 
+function restoreRecoverablePrimary(
+  reason: 'missing' | 'corrupt',
+  paths: ProjectPaths,
+  manifest: ProjectManifest,
+  dependencies: ProjectStoreDependencies,
+): ProjectBackupRestoreResult {
+  const selection = inspectBackupCandidates({
+    backupDirectory: paths.backups,
+    databases: dependencies.databases,
+    fileSystem: dependencies.fileSystem,
+    manifest,
+  });
+  if (selection.status === 'newer') throw new ProjectStoreError('store-version-newer');
+  if (selection.status === 'ambiguous') {
+    throw new ProjectStoreError('store-recovery-required');
+  }
+  if (selection.status === 'unavailable') throw new ProjectStoreError('store-io-failed');
+  if (selection.status !== 'selected') {
+    throw new ProjectStoreError(reason === 'missing' ? 'project-not-found' : 'store-corrupt');
+  }
+  return restoreProjectBackup({
+    hiddenDirectory: paths.hidden,
+    databasePath: paths.database,
+    backupDirectory: paths.backups,
+    manifest,
+    databases: dependencies.databases,
+    fileSystem: dependencies.fileSystem,
+    candidate: selection.candidate,
+    createAttemptId: () =>
+      ProjectRecoveryAttemptIdSchema.parse(dependencies.backup.createBackupId()),
+  });
+}
+
 export function createProjectStoreRuntime(
   dependencies: ProjectStoreDependencies,
 ): ProjectStoreRuntime {
@@ -594,6 +675,7 @@ export function createProjectStoreRuntime(
         dependencies.fileSystem.syncDirectory(dirname(paths.manifest));
         return new SqliteProjectStore(
           manifest,
+          { status: 'normal' },
           db,
           dependencies.fileSystem,
           paths,
@@ -627,8 +709,9 @@ export function createProjectStoreRuntime(
       try {
         verifyOwnedProjectScaffoldPaths(paths, dependencies.fileSystem);
         let manifest = parseProjectManifestJson(dependencies.fileSystem.readUtf8(paths.manifest));
+        let startup: ProjectStoreStartupStatus = { status: 'normal' };
         if (hasPendingProjectBackupRestore(paths.hidden, dependencies.fileSystem)) {
-          restoreProjectBackup({
+          const restored = restoreProjectBackup({
             hiddenDirectory: paths.hidden,
             databasePath: paths.database,
             backupDirectory: paths.backups,
@@ -638,16 +721,50 @@ export function createProjectStoreRuntime(
             createAttemptId: () =>
               ProjectRecoveryAttemptIdSchema.parse(dependencies.backup.createBackupId()),
           });
+          startup = {
+            status: 'restored',
+            backupId: restored.backup.id,
+            primaryPreserved: restored.primaryPreserved,
+          };
+        } else if (dependencies.fileSystem.entryKind(paths.database) === 'missing') {
+          verifyMissingPrimaryRecoveryFamily(paths, dependencies.fileSystem);
+          const restored = restoreRecoverablePrimary('missing', paths, manifest, dependencies);
+          startup = {
+            status: 'restored',
+            backupId: restored.backup.id,
+            primaryPreserved: restored.primaryPreserved,
+          };
         }
         verifyOwnedProjectPaths(paths, dependencies.fileSystem);
         manifest = parseProjectManifestJson(dependencies.fileSystem.readUtf8(paths.manifest));
-        const probed = verifyDatabaseBeforeWritableOpen(paths.database, manifest, dependencies);
+        let probed: VerifiedProjectDatabase;
+        try {
+          probed = verifyDatabaseBeforeWritableOpen(paths.database, manifest, dependencies);
+        } catch (error) {
+          if (
+            startup.status !== 'restored' &&
+            error instanceof ProjectStoreError &&
+            error.code === 'store-corrupt'
+          ) {
+            const restored = restoreRecoverablePrimary('corrupt', paths, manifest, dependencies);
+            startup = {
+              status: 'restored',
+              backupId: restored.backup.id,
+              primaryPreserved: restored.primaryPreserved,
+            };
+            verifyOwnedProjectPaths(paths, dependencies.fileSystem);
+            probed = verifyDatabaseBeforeWritableOpen(paths.database, manifest, dependencies);
+          } else {
+            throw error;
+          }
+        }
         verifyOwnedProjectPaths(paths, dependencies.fileSystem);
         db = dependencies.databases.open(paths.database);
         prepareWritableDatabase(db, manifest, probed);
         manifest = publishCurrentManifest(manifest, paths, dependencies.fileSystem);
         const store = new SqliteProjectStore(
           manifest,
+          startup,
           db,
           dependencies.fileSystem,
           paths,
@@ -655,6 +772,10 @@ export function createProjectStoreRuntime(
           dependencies.backup,
           dependencies.completedWritePhase,
         );
+        const finishStartup = () => {
+          runWalCheckpoint(db!, 'PASSIVE');
+          return store;
+        };
         const graph = store.readGraph();
         recoverArtifactWrite({
           database: db,
@@ -676,9 +797,9 @@ export function createProjectStoreRuntime(
             changes: [],
             issues: plan.issues,
           });
-          return store;
+          return finishStartup();
         }
-        if (plan.actions.length === 0) return store;
+        if (plan.actions.length === 0) return finishStartup();
 
         const confirmedPlan = planProjectFileReconciliation({
           graph: recoveredGraph,
@@ -691,11 +812,11 @@ export function createProjectStoreRuntime(
             changes: [],
             issues: confirmedPlan.issues,
           });
-          return store;
+          return finishStartup();
         }
         if (!isDeepStrictEqual(confirmedPlan, plan)) {
           store.setReconciliation(filesystemChangedResult());
-          return store;
+          return finishStartup();
         }
 
         try {
@@ -727,11 +848,11 @@ export function createProjectStoreRuntime(
         } catch (error) {
           if (error instanceof ProjectStoreError && error.code === 'write-conflict') {
             store.setReconciliation(filesystemChangedResult());
-            return store;
+            return finishStartup();
           }
           throw error;
         }
-        return store;
+        return finishStartup();
       } catch (error) {
         closeDatabaseNoThrow(db);
         mapRuntimeError(error);

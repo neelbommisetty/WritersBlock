@@ -518,7 +518,6 @@ function startRestore(request: RestoreProjectBackupRequest): {
       shm: captureOriginal(request, 'shm'),
     },
   });
-  if (marker.originals.database.status !== 'present') recoveryRequired();
   persistMarker(marker, paths, request.fileSystem);
   request.completedPhase?.('marker-staged');
   return { marker, paths };
@@ -734,7 +733,7 @@ export function restoreProjectBackup(
         storeRevision: marker.candidate.storeRevision,
         byteSize: marker.candidate.byteSize,
       }),
-      primaryPreserved: true,
+      primaryPreserved: marker.originals.database.status === 'present',
     };
   } catch (error) {
     if (error instanceof ProjectStoreError && error.code === 'store-recovery-required') {

@@ -39,7 +39,7 @@ export type BackupCandidateSelection =
         ...VerifiedBackupCandidate[],
       ];
     }
-  | { readonly status: 'invalid' | 'newer' | 'unavailable' };
+  | { readonly status: 'invalid' | 'newer' | 'none' | 'unavailable' };
 
 export interface InspectBackupCandidatesRequest {
   readonly backupDirectory: string;
@@ -208,7 +208,7 @@ export function inspectBackupCandidates(
       return revision === 0 ? left.summary.id.localeCompare(right.summary.id) : revision;
     });
   if (valid.length === 0) {
-    return { status: strictNames.length === 0 ? 'unavailable' : 'invalid' };
+    return { status: strictNames.length === 0 ? 'none' : 'invalid' };
   }
   const newestRevision = Math.max(...valid.map((candidate) => candidate.summary.storeRevision));
   const newest = valid.filter((candidate) => candidate.summary.storeRevision === newestRevision);
@@ -234,5 +234,6 @@ export function toPublicBackupSelection(
       ],
     };
   }
-  return selection;
+  if (selection.status === 'none') return { status: 'unavailable' };
+  return { status: selection.status };
 }

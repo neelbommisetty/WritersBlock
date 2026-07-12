@@ -116,10 +116,23 @@ database and resumes the exact marked attempt from staged, quarantined, or
 installed evidence. A deterministic completion record is published before
 phase-marker cleanup, so cleanup itself is idempotent. Marker files are the only
 recovery artifacts removed: the backup, quarantine, contradictory evidence, and
-abandoned pre-marker staging directories remain preserved. Automatic selection
-and initiation after a newly detected corrupt primary is a separate startup
-integration decision; an already durable restore attempt always takes
-precedence.
+abandoned pre-marker staging directories remain preserved. Without a durable
+marker, startup initiates recovery only for a literally missing primary or a
+positive SQLite corruption classification and one uniquely newest compatible
+verified backup. Locked, newer, logical-invalid, wrong-identity, tied, and
+I/O-unavailable evidence is never replaced. Successful opens expose only a
+bounded `normal` or `restored` status with the opaque backup ID and whether an
+original primary was preserved.
+
+After migration, durable intent recovery, and external reconciliation, every
+successful open performs one bounded `PRAGMA wal_checkpoint(PASSIVE)`
+inspection. Busy or partial PASSIVE progress is nonfatal and never reclassified
+as corruption. At an idle close boundary the store runs
+`PRAGMA wal_checkpoint(TRUNCATE)` and closes only after SQLite reports a
+non-busy empty log. A busy/incomplete close checkpoint returns `store-locked`
+and leaves the store open for retry. Startup and close checkpointing never
+manually remove WAL or SHM; the backup path retains its separate FULL checkpoint
+before `VACUUM INTO`.
 
 External reconciliation is a separate SQLite-only import boundary after intent
 recovery. The main process performs bounded no-follow scans with strict UTF-8,

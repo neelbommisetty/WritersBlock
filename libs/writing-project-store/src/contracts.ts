@@ -69,8 +69,16 @@ export interface ProjectBackupRestoreResult {
   readonly status: 'restored';
   readonly attemptId: ProjectRecoveryAttemptId;
   readonly backup: ProjectBackupCandidateSummary;
-  readonly primaryPreserved: true;
+  readonly primaryPreserved: boolean;
 }
+
+export type ProjectStoreStartupStatus =
+  | { readonly status: 'normal' }
+  | {
+      readonly status: 'restored';
+      readonly backupId: ProjectBackupId;
+      readonly primaryPreserved: boolean;
+    };
 
 export interface ProjectRepository {
   get(): Project;
@@ -165,6 +173,7 @@ export type ProjectReconciliationResult =
 
 export interface WritingProjectStore {
   readonly manifest: ProjectManifest;
+  readonly startup: ProjectStoreStartupStatus;
   readonly storeRevision: number;
   readonly reconciliation: ProjectReconciliationResult;
   readonly projects: ProjectRepository;
