@@ -6,6 +6,7 @@ import {
   createConversationId,
   createMessageId,
   createProjectId,
+  createRevisionProposalId,
 } from '@writers-block/writing-project-domain';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -67,6 +68,7 @@ describe('collaboration pane', () => {
             },
           ],
           conversationId: createConversationId(),
+          kind: 'response',
           runId: createAgentRunId(),
           status: 'completed',
           text: 'The warning establishes that the harbor is unsafe.',
@@ -122,6 +124,7 @@ describe('collaboration pane', () => {
           assistantMessageId: createMessageId(),
           citations: [],
           conversationId: createConversationId(),
+          kind: 'response',
           runId: createAgentRunId(),
           status: 'completed',
           text: '1. The harbor timing is unclear. Next: reconcile the two timestamps.',
@@ -137,5 +140,67 @@ describe('collaboration pane', () => {
     expect(markup).toContain('Request a focused writing review');
     expect(markup).toContain('Review findings');
     expect(markup).toContain('>Review</button>');
+  });
+
+  it('shows an immutable revision proposal and derives stale state from the artifact version', () => {
+    const markup = render({
+      instruction: 'Make the warning more immediate.',
+      lastCompleted: {
+        instruction: 'Make the warning more immediate.',
+        mode: 'revise',
+        value: {
+          assistantMessageId: createMessageId(),
+          citations: [],
+          conversationId: createConversationId(),
+          kind: 'proposal',
+          proposal: {
+            artifactId,
+            artifactTitle: 'Opening',
+            baseVersionId: createArtifactVersionId(),
+            originalText: 'harbor warning',
+            proposalId: createRevisionProposalId(),
+            range: { end: 18, start: 4, unit: 'utf16-code-unit' },
+            rationale: 'The shorter phrase lands faster.',
+            replacementMarkdown: 'harbor alarm',
+            status: 'proposed',
+          },
+          runId: createAgentRunId(),
+          status: 'completed',
+          text: 'One revision proposal.',
+        },
+      },
+      mode: 'revise',
+      run: { status: 'completed' },
+    });
+
+    expect(markup).toContain('value="revise"');
+    expect(markup).toContain('Revision proposal');
+    expect(markup).toContain('Original selection');
+    expect(markup).toContain('harbor warning');
+    expect(markup).toContain('Proposed replacement');
+    expect(markup).toContain('harbor alarm');
+    expect(markup).toContain('Stale proposal');
+    expect(markup).toContain('cannot be accepted');
+    expect(markup).not.toContain('Accept proposal');
+  });
+
+  it('disables Revise when no passage is selected', () => {
+    const markup = renderToStaticMarkup(
+      <CollaborationPane
+        artifact={{
+          ...artifact,
+          selection: { end: 0, start: 0, text: '', unit: 'utf16-code-unit' },
+        }}
+        onCancel={vi.fn()}
+        onCitationNavigate={vi.fn()}
+        onInstructionChange={vi.fn()}
+        onModeChange={vi.fn()}
+        onRun={vi.fn()}
+        state={{ instruction: 'Revise it.', mode: 'revise', run: { status: 'idle' } }}
+      />,
+    );
+
+    expect(markup).toContain('Select a saved passage in Work');
+    expect(markup).toContain('disabled="" type="submit">Revise');
   });
 });

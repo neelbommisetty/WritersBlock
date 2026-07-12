@@ -14,6 +14,7 @@ import {
 import { ProjectStoreError } from '../errors.js';
 import type { ArtifactWritePhase, ProjectFileSystem } from './ports.js';
 import { advanceStoreRevision } from './store-metadata.js';
+import { markRevisionProposalsStale } from './revision-proposals.js';
 
 export type ArtifactWriteOperation = 'create-artifact' | 'commit-version';
 
@@ -237,6 +238,7 @@ export function finalizeArtifactWrite(
     insertVersion(database, version);
     if (operation === 'commit-version' && baseVersionId !== null) {
       updateArtifact(database, artifact, baseVersionId);
+      markRevisionProposalsStale(database, artifact, version.createdAt);
     }
     markArtifactFilePresent(database, artifact, version.createdAt);
     database.prepare('DELETE FROM artifact_search WHERE artifact_id = ?').run(artifact.id);

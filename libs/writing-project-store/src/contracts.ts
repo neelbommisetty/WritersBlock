@@ -8,6 +8,7 @@ import type {
   Message,
   ProjectRelativeMarkdownPath,
   Project,
+  RevisionProposal,
   Timestamp,
   WritingProjectGraph,
 } from '@writers-block/writing-project-domain';
@@ -203,6 +204,7 @@ export interface RecordAgentExchangeCommand {
   readonly instructionMessage: Message;
   readonly run: AgentRun;
   readonly assistantMessage: Message;
+  readonly revisionProposal?: RevisionProposal;
 }
 
 export interface CreateWritingProjectStoreInput {

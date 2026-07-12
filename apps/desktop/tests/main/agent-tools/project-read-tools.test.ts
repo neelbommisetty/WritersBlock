@@ -120,6 +120,18 @@ describe('main-only project read tools', () => {
     expect(
       tools.readArtifact({ artifactId: value.artifact.id, versionId: value.prior.id }),
     ).toMatchObject({ text: 'Earlier harbor opening.', versionId: value.prior.id });
+    expect(() =>
+      tools.readArtifact(
+        { artifactId: value.artifact.id, versionId: value.prior.id },
+        { requireCurrent: true },
+      ),
+    ).toThrow(new ProjectReadToolError('STALE_PROJECT'));
+    expect(
+      tools.readArtifact(
+        { artifactId: value.artifact.id, versionId: value.version.id },
+        { requireCurrent: true },
+      ),
+    ).toMatchObject({ versionId: value.version.id });
   });
 
   it('returns exact bounded search evidence for case and diacritic-insensitive FTS hits', () => {

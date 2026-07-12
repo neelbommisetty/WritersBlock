@@ -215,6 +215,8 @@ export function createApplicationService(
               versionId: citation.artifact.versionId,
             })),
             conversationId: result.conversationId,
+            kind: result.kind,
+            ...(result.kind === 'proposal' ? { proposal: result.proposal } : {}),
             runId: result.runId,
             status: 'completed',
             text: result.text,

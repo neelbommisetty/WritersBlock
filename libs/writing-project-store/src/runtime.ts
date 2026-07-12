@@ -11,6 +11,7 @@ import {
   hashContent,
   MessageSchema,
   ProjectSchema,
+  RevisionProposalSchema,
   projectRelativeMarkdownPathKey,
   TimestampSchema,
   validateWritingProjectGraph,
@@ -22,6 +23,7 @@ import {
   type Conversation,
   type Message,
   type Project,
+  type RevisionProposal,
   type WritingProjectGraph,
 } from '@writers-block/writing-project-domain';
 import { z } from 'zod';
@@ -59,6 +61,7 @@ import {
   loadMessages,
   recordAgentExchange,
 } from './internal/agent-history.js';
+import { loadRevisionProposals } from './internal/revision-proposals.js';
 import { recoverArtifactWrite } from './internal/recovery.js';
 import { applyProjectFileReconciliation } from './internal/reconciliation-apply.js';
 import { planProjectFileReconciliation } from './internal/reconciliation.js';
@@ -338,7 +341,7 @@ class SqliteProjectStore implements WritingProjectStore {
         messages: loadMessages(this.db),
         agentRuns: loadAgentRuns(this.db),
         toolActivities: [],
-        revisionProposals: [],
+        revisionProposals: loadRevisionProposals(this.db),
         decisions: [],
         projectMemories: [],
         evaluations: [],
@@ -475,14 +478,21 @@ class SqliteProjectStore implements WritingProjectStore {
     instructionMessage: Message;
     run: AgentRun;
     assistantMessage: Message;
+    revisionProposal?: RevisionProposal;
   } {
     try {
-      return {
+      const parsed = {
         conversation: ConversationSchema.parse(command.conversation),
         instructionMessage: MessageSchema.parse(command.instructionMessage),
         run: AgentRunSchema.parse(command.run),
         assistantMessage: MessageSchema.parse(command.assistantMessage),
       };
+      return command.revisionProposal === undefined
+        ? parsed
+        : {
+            ...parsed,
+            revisionProposal: RevisionProposalSchema.parse(command.revisionProposal),
+          };
     } catch {
       throw new ProjectStoreError('write-conflict');
     }

@@ -5,6 +5,7 @@ import {
   createConversationId,
   createMessageId,
   createProjectId,
+  createRevisionProposalId,
 } from '@writers-block/writing-project-domain';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -30,6 +31,7 @@ describe('application service artifact workspace', () => {
       assistantMessageId: createMessageId(),
       citations: [],
       conversationId: createConversationId(),
+      kind: 'response' as const,
       runId: createAgentRunId(),
       text: 'Grounded answer.',
       usage: { inputTokens: 10, outputTokens: 4, totalTokens: 14 },
@@ -60,6 +62,7 @@ describe('application service artifact workspace', () => {
           assistantMessageId: ReturnType<typeof createMessageId>;
           citations: [];
           conversationId: ReturnType<typeof createConversationId>;
+          kind: 'response';
           runId: ReturnType<typeof createAgentRunId>;
           text: string;
           usage: { inputTokens: number; outputTokens: number; totalTokens: number };
@@ -144,11 +147,79 @@ describe('application service artifact workspace', () => {
       assistantMessageId: createMessageId(),
       citations: [],
       conversationId: createConversationId(),
+      kind: 'response',
       runId: createAgentRunId(),
       text: 'Too late.',
       usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
     });
     await expect(first).resolves.toMatchObject({ error: { code: 'CANCELLED' }, ok: false });
+  });
+
+  it('projects one revision proposal without exposing main-only provenance', async () => {
+    const projectId = createProjectId();
+    const artifactId = createArtifactId();
+    const versionId = createArtifactVersionId();
+    const proposal = {
+      artifactId,
+      artifactTitle: 'Opening',
+      baseVersionId: versionId,
+      originalText: 'The harbor is unsafe.',
+      proposalId: createRevisionProposalId(),
+      range: { end: 21, start: 0, unit: 'utf16-code-unit' as const },
+      rationale: 'A direct warning increases urgency.',
+      replacementMarkdown: 'Run. The harbor is unsafe.',
+      status: 'proposed' as const,
+    };
+    const run = vi.fn<ProjectAgentRuntime['run']>().mockResolvedValue({
+      assistantMessageId: createMessageId(),
+      citations: [],
+      conversationId: createConversationId(),
+      kind: 'proposal',
+      proposal,
+      runId: createAgentRunId(),
+      text: 'Revision proposal.',
+      usage: { inputTokens: 10, outputTokens: 4, totalTokens: 14 },
+    });
+    const service = createApplicationService({
+      agentRuntime: { run },
+      getAppVersion: () => '0.1.0',
+      session: {
+        listProjectArtifacts: vi.fn(),
+        readArtifact: vi.fn(),
+        saveArtifact: vi.fn(),
+      },
+    });
+    const requestId = crypto.randomUUID();
+
+    const result = await service.runAgent({
+      context: { artifactId, range: proposal.range, versionId },
+      instruction: 'Increase urgency.',
+      mode: 'revise',
+      projectId,
+      protocolVersion: 1,
+      requestId,
+    });
+
+    expect(run.mock.calls[0]?.[0]).toEqual({
+      instruction: 'Increase urgency.',
+      mode: 'revise',
+      projectId,
+      sources: [
+        {
+          artifactId,
+          category: 'selected-text',
+          range: proposal.range,
+          versionId,
+        },
+      ],
+    });
+    expect(run.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+    expect(result).toMatchObject({
+      ok: true,
+      requestId,
+      value: { kind: 'proposal', proposal },
+    });
+    expect(JSON.stringify(result)).not.toMatch(/fingerprint|contentHash|provider|model/iu);
   });
 
   it('maps runtime failures to bounded recovery actions', async () => {

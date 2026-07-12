@@ -4,12 +4,16 @@ import {
   GroundedCitationSchema,
   MessageIdSchema,
   ProjectIdSchema,
+  RevisionProposalIdSchema,
   SourceManifestEntrySchema,
   TextRangeSchema,
 } from '@writers-block/writing-project-domain';
 import { z } from 'zod';
 
-import { CollaborationModeSchema } from '../../contracts/collaboration.js';
+import {
+  CollaborationModeSchema,
+  MAX_COLLABORATION_REPLACEMENT_CHARACTERS,
+} from '../../contracts/collaboration.js';
 
 export const MAX_AGENT_INSTRUCTION_CHARACTERS = 12_000;
 export const MAX_AGENT_INITIAL_SOURCES = 8;
@@ -32,7 +36,22 @@ export const ProjectAgentRunInputSchema = z
     projectId: ProjectIdSchema,
     sources: z.array(InitialAgentSourceSchema).max(MAX_AGENT_INITIAL_SOURCES).default([]),
   })
-  .strict();
+  .strict()
+  .superRefine((input, context) => {
+    if (input.mode !== 'revise') return;
+    const source = input.sources[0];
+    if (
+      input.sources.length !== 1 ||
+      source?.category !== 'selected-text' ||
+      source.range.end <= source.range.start
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Revision runs require exactly one non-empty selected-text source',
+        path: ['sources'],
+      });
+    }
+  });
 
 const TokenUsageSchema = z
   .object({
@@ -42,16 +61,48 @@ const TokenUsageSchema = z
   })
   .strict();
 
-export const ProjectAgentRunResultSchema = z
+const ProjectAgentRunResultBaseShape = {
+  assistantMessageId: MessageIdSchema,
+  citations: z.array(GroundedCitationSchema).max(MAX_AGENT_CITATIONS),
+  conversationId: ConversationIdSchema,
+  runId: AgentRunIdSchema,
+  text: z.string().min(1).max(100_000),
+  usage: TokenUsageSchema,
+} as const;
+
+const ProjectAgentResponseResultSchema = z
   .object({
-    assistantMessageId: MessageIdSchema,
-    citations: z.array(GroundedCitationSchema).max(MAX_AGENT_CITATIONS),
-    conversationId: ConversationIdSchema,
-    runId: AgentRunIdSchema,
-    text: z.string().min(1).max(100_000),
-    usage: TokenUsageSchema,
+    ...ProjectAgentRunResultBaseShape,
+    kind: z.literal('response'),
   })
   .strict();
+
+export const ProjectRevisionProposalProjectionSchema = z
+  .object({
+    artifactId: SourceManifestEntrySchema.shape.source.shape.artifactId,
+    artifactTitle: z.string().trim().min(1).max(240),
+    baseVersionId: SourceManifestEntrySchema.shape.source.shape.versionId,
+    originalText: z.string().max(MAX_COLLABORATION_REPLACEMENT_CHARACTERS),
+    proposalId: RevisionProposalIdSchema,
+    range: TextRangeSchema,
+    rationale: z.string().trim().min(1).max(4_000),
+    replacementMarkdown: z.string().max(MAX_COLLABORATION_REPLACEMENT_CHARACTERS),
+    status: z.literal('proposed'),
+  })
+  .strict();
+
+const ProjectAgentProposalResultSchema = z
+  .object({
+    ...ProjectAgentRunResultBaseShape,
+    kind: z.literal('proposal'),
+    proposal: ProjectRevisionProposalProjectionSchema,
+  })
+  .strict();
+
+export const ProjectAgentRunResultSchema = z.discriminatedUnion('kind', [
+  ProjectAgentResponseResultSchema,
+  ProjectAgentProposalResultSchema,
+]);
 
 export type ProjectAgentRunInput = z.input<typeof ProjectAgentRunInputSchema>;
 export type ProjectAgentRunResult = z.infer<typeof ProjectAgentRunResultSchema>;

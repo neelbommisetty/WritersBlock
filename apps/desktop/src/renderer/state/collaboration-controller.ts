@@ -1,4 +1,5 @@
 import { DESKTOP_PROTOCOL_VERSION, type DesktopApi } from '../../contracts/desktop-api.js';
+import type { RunAgentRequest } from '../../contracts/collaboration.js';
 import type { ArtifactWorkspaceState } from './artifact-state.js';
 import {
   canStartCollaborationRun,
@@ -59,21 +60,27 @@ export function createCollaborationController({
     const submittedInstruction = state.instruction.trim();
     const submittedMode = state.mode;
     const { end, start } = artifact.selection;
-    const request = {
-      context:
-        end > start
-          ? {
-              artifactId: artifact.artifact.artifactId,
-              range: { end, start, unit: 'utf16-code-unit' as const },
-              versionId: artifact.artifact.versionId,
-            }
-          : null,
+    const context =
+      end > start
+        ? {
+            artifactId: artifact.artifact.artifactId,
+            range: { end, start, unit: 'utf16-code-unit' as const },
+            versionId: artifact.artifact.versionId,
+          }
+        : null;
+    const requestBase = {
       instruction: submittedInstruction,
-      mode: submittedMode,
       projectId: artifact.artifact.projectId,
       protocolVersion: DESKTOP_PROTOCOL_VERSION,
       requestId,
     } as const;
+    let request: RunAgentRequest;
+    if (submittedMode === 'revise') {
+      if (context === null) return;
+      request = { ...requestBase, context, mode: 'revise' };
+    } else {
+      request = { ...requestBase, context, mode: submittedMode };
+    }
     const runIdentity: ActiveRun = {
       projectId: artifact.artifact.projectId,
       requestId,

@@ -47,6 +47,14 @@ changes project Markdown. Durable in-flight/failed run lifecycle, multi-turn
 conversation updates, tool-activity rows, and usage or cost history remain
 deferred.
 
+Schema v5 adds normalized revision-proposal ownership and lookup columns while
+retaining immutable hunks inside the validated proposal JSON. The successful
+exchange command may insert exactly one initial proposal in the same transaction
+as its conversation, instruction, succeeded run, and assistant message. A later
+artifact version or reconciled external edit transitions still-actionable
+proposals with an older base to `stale` in the current-version transaction;
+stored status never replaces the acceptance-time current-base check.
+
 The main-only store owns project search. Its public `artifactSearch` repository
 accepts bounded plain-text input, converts only literal Unicode terms into a
 bound FTS5 query, optionally filters by artifact type, and returns active

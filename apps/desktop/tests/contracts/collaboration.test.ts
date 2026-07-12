@@ -49,6 +49,7 @@ describe('collaboration IPC contracts', () => {
             assistantMessageId: createMessageId(),
             citations: [{ ...context, artifactTitle: 'Opening' }],
             conversationId: createConversationId(),
+            kind: 'response',
             runId: createAgentRunId(),
             status: 'completed',
             text: 'A grounded response.',
@@ -69,6 +70,29 @@ describe('collaboration IPC contracts', () => {
     for (const [schema, payload] of payloads) {
       expect(schema.parse(JSON.parse(JSON.stringify(payload)))).toEqual(payload);
     }
+  });
+
+  it('requires a saved non-empty selected range for revision requests', () => {
+    const base = {
+      context: {
+        artifactId: createArtifactId(),
+        range: { end: 9, start: 2, unit: 'utf16-code-unit' as const },
+        versionId: createArtifactVersionId(),
+      },
+      instruction: 'Make this warning more immediate.',
+      mode: 'revise' as const,
+      projectId: createProjectId(),
+      protocolVersion: 1 as const,
+      requestId: randomUUID(),
+    };
+    expect(RunAgentRequestSchema.safeParse(base).success).toBe(true);
+    expect(RunAgentRequestSchema.safeParse({ ...base, context: null }).success).toBe(false);
+    expect(
+      RunAgentRequestSchema.safeParse({
+        ...base,
+        context: { ...base.context, range: { ...base.context.range, end: 2 } },
+      }).success,
+    ).toBe(false);
   });
 
   it('rejects unknown authority fields, renderer text, and unbounded instructions', () => {

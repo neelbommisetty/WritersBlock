@@ -5,6 +5,7 @@ import {
   ConversationIdSchema,
   MessageIdSchema,
   ProjectIdSchema,
+  RevisionProposalIdSchema,
   TextRangeSchema,
 } from '@writers-block/writing-project-domain';
 import { z } from 'zod';
@@ -14,8 +15,9 @@ import { DESKTOP_PROTOCOL_VERSION } from './desktop-api.js';
 export const MAX_COLLABORATION_INSTRUCTION_CHARACTERS = 12_000;
 export const MAX_COLLABORATION_RESULT_CHARACTERS = 100_000;
 export const MAX_COLLABORATION_CITATIONS = 100;
+export const MAX_COLLABORATION_REPLACEMENT_CHARACTERS = 20_000;
 
-export const CollaborationModeSchema = z.enum(['ask', 'review']);
+export const CollaborationModeSchema = z.enum(['ask', 'review', 'revise']);
 
 const RequestIdSchema = z.uuid();
 const ProtocolVersionSchema = z.literal(DESKTOP_PROTOCOL_VERSION);
@@ -35,12 +37,35 @@ export const CollaborationContextSchema = z
   })
   .strict();
 
-export const RunAgentRequestSchema = RequestBaseSchema.extend({
-  context: CollaborationContextSchema.nullable(),
+const CollaborationRevisionContextSchema = CollaborationContextSchema.superRefine(
+  (context, refinement) => {
+    if (context.range.end <= context.range.start) {
+      refinement.addIssue({
+        code: 'custom',
+        message: 'Revision requests require a non-empty selected range',
+        path: ['range'],
+      });
+    }
+  },
+);
+
+const RunAgentRequestFields = {
   instruction: z.string().trim().min(1).max(MAX_COLLABORATION_INSTRUCTION_CHARACTERS),
-  mode: CollaborationModeSchema,
   projectId: ProjectIdSchema,
-}).strict();
+} as const;
+
+export const RunAgentRequestSchema = z.discriminatedUnion('mode', [
+  RequestBaseSchema.extend({
+    ...RunAgentRequestFields,
+    context: CollaborationContextSchema.nullable(),
+    mode: z.enum(['ask', 'review']),
+  }).strict(),
+  RequestBaseSchema.extend({
+    ...RunAgentRequestFields,
+    context: CollaborationRevisionContextSchema,
+    mode: z.literal('revise'),
+  }).strict(),
+]);
 
 export const CancelAgentRequestSchema = RequestBaseSchema.extend({
   projectId: ProjectIdSchema,
@@ -56,16 +81,48 @@ export const CollaborationCitationSchema = z
   })
   .strict();
 
-const AgentRunValueSchema = z
+const AgentRunValueBaseShape = {
+  assistantMessageId: MessageIdSchema,
+  citations: z.array(CollaborationCitationSchema).max(MAX_COLLABORATION_CITATIONS),
+  conversationId: ConversationIdSchema,
+  runId: AgentRunIdSchema,
+  status: z.literal('completed'),
+  text: z.string().min(1).max(MAX_COLLABORATION_RESULT_CHARACTERS),
+} as const;
+
+const AgentResponseValueSchema = z
   .object({
-    assistantMessageId: MessageIdSchema,
-    citations: z.array(CollaborationCitationSchema).max(MAX_COLLABORATION_CITATIONS),
-    conversationId: ConversationIdSchema,
-    runId: AgentRunIdSchema,
-    status: z.literal('completed'),
-    text: z.string().min(1).max(MAX_COLLABORATION_RESULT_CHARACTERS),
+    ...AgentRunValueBaseShape,
+    kind: z.literal('response'),
   })
   .strict();
+
+export const CollaborationRevisionProposalSchema = z
+  .object({
+    artifactId: ArtifactIdSchema,
+    artifactTitle: z.string().trim().min(1).max(240),
+    baseVersionId: ArtifactVersionIdSchema,
+    originalText: z.string().max(MAX_COLLABORATION_REPLACEMENT_CHARACTERS),
+    proposalId: RevisionProposalIdSchema,
+    range: TextRangeSchema,
+    rationale: z.string().trim().min(1).max(4_000),
+    replacementMarkdown: z.string().max(MAX_COLLABORATION_REPLACEMENT_CHARACTERS),
+    status: z.enum(['proposed', 'stale']),
+  })
+  .strict();
+
+const AgentProposalValueSchema = z
+  .object({
+    ...AgentRunValueBaseShape,
+    kind: z.literal('proposal'),
+    proposal: CollaborationRevisionProposalSchema,
+  })
+  .strict();
+
+const AgentRunValueSchema = z.discriminatedUnion('kind', [
+  AgentResponseValueSchema,
+  AgentProposalValueSchema,
+]);
 
 export const AgentRunErrorCodeSchema = z.enum([
   'AUTHENTICATION_FAILED',
@@ -126,5 +183,6 @@ export type CancelAgentRequest = z.infer<typeof CancelAgentRequestSchema>;
 export type CancelAgentResult = z.infer<typeof CancelAgentResultSchema>;
 export type CollaborationCitation = z.infer<typeof CollaborationCitationSchema>;
 export type CollaborationMode = z.infer<typeof CollaborationModeSchema>;
+export type CollaborationRevisionProposal = z.infer<typeof CollaborationRevisionProposalSchema>;
 export type RunAgentRequest = z.infer<typeof RunAgentRequestSchema>;
 export type RunAgentResult = z.infer<typeof RunAgentResultSchema>;

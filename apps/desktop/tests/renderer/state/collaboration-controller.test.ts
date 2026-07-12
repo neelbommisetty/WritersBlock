@@ -6,6 +6,7 @@ import {
   createConversationId,
   createMessageId,
   createProjectId,
+  createRevisionProposalId,
 } from '@writers-block/writing-project-domain';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -69,6 +70,7 @@ describe('collaboration controller', () => {
             },
           ],
           conversationId: createConversationId(),
+          kind: 'response',
           runId: createAgentRunId(),
           status: 'completed',
           text: 'The warning establishes the risk.',
@@ -199,6 +201,7 @@ describe('collaboration controller', () => {
             assistantMessageId: createMessageId(),
             citations: [],
             conversationId: createConversationId(),
+            kind: 'response',
             runId: createAgentRunId(),
             status: 'completed',
             text: 'The sequence has one continuity risk.',
@@ -265,5 +268,85 @@ describe('collaboration controller', () => {
       expect.objectContaining({ targetRequestId: runRequestId }),
     );
     expect(state).toEqual({ instruction: '', mode: 'ask', run: { status: 'idle' } });
+  });
+
+  it('submits Revise only for a non-empty saved selection and retains the proposal', async () => {
+    let state: CollaborationState = {
+      instruction: 'Make the warning more immediate.',
+      mode: 'revise',
+      run: { status: 'idle' },
+    };
+    const requestId = '00000000-0000-4000-8000-000000000040';
+    const api = {
+      cancelAgent: vi.fn(),
+      runAgent: vi.fn().mockResolvedValue({
+        ok: true,
+        requestId,
+        value: {
+          assistantMessageId: createMessageId(),
+          citations: [],
+          conversationId: createConversationId(),
+          kind: 'proposal',
+          proposal: {
+            artifactId,
+            artifactTitle: 'Opening',
+            baseVersionId: versionId,
+            originalText: 'harbor warning',
+            proposalId: createRevisionProposalId(),
+            range: { end: 18, start: 4, unit: 'utf16-code-unit' },
+            rationale: 'The shorter warning lands faster.',
+            replacementMarkdown: 'harbor alarm',
+            status: 'proposed',
+          },
+          runId: createAgentRunId(),
+          status: 'completed',
+          text: 'One revision proposal.',
+        },
+      }),
+    };
+    const controller = createCollaborationController({
+      api,
+      createRequestId: () => requestId,
+      dispatch: (action) => {
+        state = collaborationReducer(state, action);
+      },
+      getArtifactState: () => artifact,
+      getState: () => state,
+    });
+
+    await controller.run();
+
+    expect(api.runAgent).toHaveBeenCalledWith({
+      context: {
+        artifactId,
+        range: { end: 18, start: 4, unit: 'utf16-code-unit' },
+        versionId,
+      },
+      instruction: 'Make the warning more immediate.',
+      mode: 'revise',
+      projectId,
+      protocolVersion: 1,
+      requestId,
+    });
+    expect(state).toMatchObject({
+      lastCompleted: { mode: 'revise', value: { kind: 'proposal' } },
+      run: { status: 'completed' },
+    });
+
+    state = { instruction: 'Try again.', mode: 'revise', run: { status: 'idle' } };
+    const noSelection = {
+      ...artifact,
+      selection: { end: 0, start: 0, text: '', unit: 'utf16-code-unit' as const },
+    };
+    const blocked = createCollaborationController({
+      api,
+      dispatch: (action) => {
+        state = collaborationReducer(state, action);
+      },
+      getArtifactState: () => noSelection,
+      getState: () => state,
+    });
+    await blocked.run();
+    expect(api.runAgent).toHaveBeenCalledOnce();
   });
 });

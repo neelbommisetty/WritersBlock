@@ -4,6 +4,7 @@ import {
   AgentRunSchema,
   ConversationSchema,
   MessageSchema,
+  checkProposalBase,
   validateWritingProjectGraph,
   type AgentRun,
   type Conversation,
@@ -14,6 +15,7 @@ import {
 import type { RecordAgentExchangeCommand } from '../contracts.js';
 import { ProjectStoreError } from '../errors.js';
 import { advanceStoreRevision } from './store-metadata.js';
+import { insertRevisionProposal } from './revision-proposals.js';
 import { transaction } from './writes.js';
 
 interface Row {
@@ -109,7 +111,7 @@ export function loadAgentRuns(database: DatabaseSync): AgentRun[] {
 }
 
 function validateExchange(graph: WritingProjectGraph, command: RecordAgentExchangeCommand): void {
-  const { assistantMessage, conversation, instructionMessage, run } = command;
+  const { assistantMessage, conversation, instructionMessage, revisionProposal, run } = command;
   if (
     graph.conversations.some((record) => record.id === conversation.id) ||
     conversation.status !== 'active' ||
@@ -127,11 +129,39 @@ function validateExchange(graph: WritingProjectGraph, command: RecordAgentExchan
     throw new ProjectStoreError('write-conflict');
   }
 
+  if (revisionProposal !== undefined) {
+    const artifact = graph.artifacts.find(
+      (candidate) => candidate.id === revisionProposal.targetArtifactId,
+    );
+    const initialProposal =
+      revisionProposal.status === 'proposed' &&
+      revisionProposal.revisionAttempt === 0 &&
+      revisionProposal.previousProposalId === null &&
+      revisionProposal.evaluationId === null &&
+      revisionProposal.decisionId === null &&
+      revisionProposal.supersededByProposalId === null;
+    const sharedProvenance =
+      JSON.stringify(revisionProposal.provenance) === JSON.stringify(assistantMessage.provenance);
+    if (
+      !initialProposal ||
+      !sharedProvenance ||
+      revisionProposal.instruction !== instructionMessage.content ||
+      revisionProposal.targetRange.end <= revisionProposal.targetRange.start ||
+      checkProposalBase(revisionProposal, artifact, graph.artifactVersions).kind !== 'current'
+    ) {
+      throw new ProjectStoreError('write-conflict');
+    }
+  }
+
   const nextGraph: WritingProjectGraph = {
     ...graph,
     conversations: [...graph.conversations, conversation],
     messages: [...graph.messages, instructionMessage, assistantMessage],
     agentRuns: [...graph.agentRuns, run],
+    revisionProposals:
+      revisionProposal === undefined
+        ? graph.revisionProposals
+        : [...graph.revisionProposals, revisionProposal],
   };
   if (!validateWritingProjectGraph(nextGraph).valid) {
     throw new ProjectStoreError('write-conflict');
@@ -211,6 +241,9 @@ export function recordAgentExchange(
       insertMessage(database, command.instructionMessage);
       insertRun(database, command.run);
       insertMessage(database, command.assistantMessage);
+      if (command.revisionProposal !== undefined) {
+        insertRevisionProposal(database, command.revisionProposal);
+      }
       advanceStoreRevision(database);
     });
   } catch (error) {

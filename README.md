@@ -13,11 +13,12 @@ desktop health, a writer-facing create/open/import onboarding flow, editable
 import review, a grouped project navigator, and a minimal raw Markdown artifact
 editor with stable cross-space selection, honest unavailable states, and generic
 recovery UI. Collaboration now shows the saved active artifact and exact
-selection, offers explicit Ask and Review modes, supports cancellation and
+selection, offers explicit Ask, Review, and Revise modes, supports cancellation and
 retry, keeps the last completed result visible across space switches, and
 navigates bounded artifact/range citations back to Work. Ask separates confirmed
 facts, interpretation, and uncertainty; Review returns a short prioritized set
-of findings with concrete next actions.
+of findings with concrete next actions; Revise creates one immutable proposal
+for the saved selected range while leaving the manuscript unchanged.
 
 The main process also owns a project-scoped AI SDK runtime. It uses AI SDK
 Core's provider-neutral tool loop and registry with one direct OpenAI Responses
@@ -28,8 +29,9 @@ assistant message atomically. The provider runtime stays main-only; the named
 renderer request onto it. Provider SDKs, credentials, tools, usage, and model
 identity remain main-only. Adding a future provider is an adapter and
 registry-entry change rather than a rewrite of project tools or run semantics.
-AI SDK structured output plus strict Zod schemas validate the two fixed workflow
-shapes before WritersBlock formats and persists visible text; this is not a
+AI SDK structured output plus strict Zod schemas validate the two answer shapes
+and the bounded revision shape before WritersBlock formats and persists visible
+evidence; this is not a
 generalized workflow or prompt-authoring framework.
 
 The revision-first product contract is approved, and the provider-, storage-,
@@ -38,7 +40,8 @@ and UI-independent Writing Project model lives in
 strict portable manifest, create/open/close lifecycle, read repositories,
 serialized Markdown/version writes, deterministic external-file reconciliation,
 checked built-in SQLite schema, bounded literal artifact search, atomic
-successful agent history, verified local recovery, and bounded lifecycle
+successful agent history and revision proposals, durable proposal staleness,
+verified local recovery, and bounded lifecycle
 checkpoints live in
 [`libs/writing-project-store`](./libs/writing-project-store/README.md). The
 bounded, non-destructive Markdown/plain-text onboarding scanner and conservative

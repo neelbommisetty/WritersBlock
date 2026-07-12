@@ -146,7 +146,7 @@ function initializedDatabase(value: Project): DatabaseSync {
         (slot, format, schema_version, project_id, created_at, store_revision)
        VALUES (?, ?, ?, ?, ?, ?)`,
     )
-    .run(1, 'writersblock-project-store', 4, value.id, value.createdAt, 0);
+    .run(1, 'writersblock-project-store', 5, value.id, value.createdAt, 0);
   database.exec('COMMIT');
   return database;
 }

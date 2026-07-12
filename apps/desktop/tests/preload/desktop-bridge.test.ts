@@ -264,6 +264,7 @@ describe('preload desktop bridge', () => {
       assistantMessageId: createMessageId(),
       citations: [],
       conversationId: createConversationId(),
+      kind: 'response' as const,
       runId: createAgentRunId(),
       status: 'completed' as const,
       text: 'A grounded response.',

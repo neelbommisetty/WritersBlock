@@ -30,14 +30,27 @@ function isSavedActiveArtifact(
   );
 }
 
-function contextCopy(artifact: ArtifactWorkspaceState): string {
+function contextCopy(artifact: ArtifactWorkspaceState, mode: CollaborationMode): string {
   if (!isSavedActiveArtifact(artifact)) {
     return 'Open and save an available artifact before running a request.';
   }
   const { end, start } = artifact.selection;
+  if (mode === 'revise' && end <= start) {
+    return 'Select a saved passage in Work before requesting a revision.';
+  }
   return end > start
     ? `Selected range ${start}–${end} · UTF-16 code units`
     : 'No passage selected · the collaborator may inspect the project with read-only tools.';
+}
+
+function modeLabel(mode: CollaborationMode): string {
+  if (mode === 'ask') return 'Ask';
+  return mode === 'review' ? 'Review' : 'Revise';
+}
+
+function completedLabel(mode: CollaborationMode): string {
+  if (mode === 'ask') return 'Answer';
+  return mode === 'review' ? 'Review findings' : 'Revision proposal';
 }
 
 function runStatusCopy(state: CollaborationState): string | null {
@@ -67,8 +80,18 @@ export function CollaborationPane({
   state,
 }: CollaborationPaneProps) {
   const active = isSavedActiveArtifact(artifact);
+  const hasSelectedRange =
+    artifact.status === 'ready' && artifact.selection.end > artifact.selection.start;
   const working = state.run.status === 'working';
   const statusCopy = runStatusCopy(state);
+  const completed = state.lastCompleted;
+  const proposal = completed?.value.kind === 'proposal' ? completed.value.proposal : undefined;
+  const proposalIsStale =
+    proposal !== undefined &&
+    (proposal.status === 'stale' ||
+      (artifact.status === 'ready' &&
+        artifact.artifact.artifactId === proposal.artifactId &&
+        artifact.artifact.versionId !== proposal.baseVersionId));
 
   return (
     <div className="collaboration-pane">
@@ -79,7 +102,7 @@ export function CollaborationPane({
             ? artifact.artifact.title
             : 'No artifact selected'}
         </h3>
-        <p>{contextCopy(artifact)}</p>
+        <p>{contextCopy(artifact, state.mode)}</p>
       </section>
 
       <form
@@ -107,6 +130,19 @@ export function CollaborationPane({
             </label>
             <label>
               <input
+                checked={state.mode === 'revise'}
+                name="collaboration-mode"
+                onChange={() => onModeChange('revise')}
+                type="radio"
+                value="revise"
+              />
+              <span>
+                <strong>Revise</strong>
+                <small>Propose one replacement for the selected passage.</small>
+              </span>
+            </label>
+            <label>
+              <input
                 checked={state.mode === 'review'}
                 name="collaboration-mode"
                 onChange={() => onModeChange('review')}
@@ -123,7 +159,9 @@ export function CollaborationPane({
         <label htmlFor="collaboration-instruction">
           {state.mode === 'ask'
             ? 'Ask about this writing project'
-            : 'Request a focused writing review'}
+            : state.mode === 'review'
+              ? 'Request a focused writing review'
+              : 'Describe the change for this selected passage'}
         </label>
         <textarea
           disabled={working}
@@ -133,7 +171,9 @@ export function CollaborationPane({
           placeholder={
             state.mode === 'ask'
               ? 'What should the collaborator investigate?'
-              : 'What should the collaborator review? Name the passage or concern.'
+              : state.mode === 'review'
+                ? 'What should the collaborator review? Name the passage or concern.'
+                : 'How should this selected passage change?'
           }
           rows={6}
           value={state.instruction}
@@ -145,8 +185,15 @@ export function CollaborationPane({
               {state.run.cancellationRequested ? 'Canceling…' : 'Cancel'}
             </button>
           ) : (
-            <button disabled={!active || !canStartCollaborationRun(state)} type="submit">
-              {state.mode === 'ask' ? 'Ask' : 'Review'}
+            <button
+              disabled={
+                !active ||
+                !canStartCollaborationRun(state) ||
+                (state.mode === 'revise' && !hasSelectedRange)
+              }
+              type="submit"
+            >
+              {modeLabel(state.mode)}
             </button>
           )}
         </div>
@@ -162,18 +209,45 @@ export function CollaborationPane({
         </p>
       )}
 
-      {state.lastCompleted === undefined ? null : (
+      {completed === undefined ? null : (
         <article className="collaboration-result">
           <header>
-            <p>{state.lastCompleted.mode === 'ask' ? 'Answer' : 'Review findings'}</p>
-            <h3>{state.lastCompleted.instruction}</h3>
+            <p>{completedLabel(completed.mode)}</p>
+            <h3>{completed.instruction}</h3>
           </header>
-          <div className="collaboration-result__answer">{state.lastCompleted.value.text}</div>
-          {state.lastCompleted.value.citations.length === 0 ? null : (
+          {proposal === undefined ? (
+            <div className="collaboration-result__answer">{completed.value.text}</div>
+          ) : (
+            <section className="collaboration-proposal" aria-label="Immutable revision proposal">
+              <div className="collaboration-proposal__status" role="status">
+                {proposalIsStale ? 'Stale proposal' : 'Proposed revision'}
+              </div>
+              <div className="collaboration-proposal__comparison">
+                <div>
+                  <h4>Original selection</h4>
+                  <pre>{proposal.originalText}</pre>
+                </div>
+                <div>
+                  <h4>Proposed replacement</h4>
+                  <pre>{proposal.replacementMarkdown}</pre>
+                </div>
+              </div>
+              <div>
+                <h4>Rationale</h4>
+                <p>{proposal.rationale}</p>
+              </div>
+              <p className="collaboration-proposal__note">
+                {proposalIsStale
+                  ? 'The artifact has changed since this proposal was created. It cannot be accepted.'
+                  : 'The manuscript is unchanged. Accept or reject controls arrive in the next revision step.'}
+              </p>
+            </section>
+          )}
+          {completed.value.citations.length === 0 ? null : (
             <section aria-labelledby="collaboration-citations-title">
               <h4 id="collaboration-citations-title">Citations</h4>
               <ol className="collaboration-citations">
-                {state.lastCompleted.value.citations.map((citation) => (
+                {completed.value.citations.map((citation) => (
                   <li
                     key={`${citation.artifactId}:${citation.versionId}:${citation.range?.start ?? 'all'}:${citation.range?.end ?? 'all'}`}
                   >

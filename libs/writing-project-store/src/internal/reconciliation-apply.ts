@@ -23,6 +23,7 @@ import type {
   ProjectFileReconciliationPlan,
 } from './reconciliation.js';
 import { advanceStoreRevision } from './store-metadata.js';
+import { markRevisionProposalsStale } from './revision-proposals.js';
 
 export interface ApplyProjectFileReconciliationRequest {
   readonly database: DatabaseSync;
@@ -394,6 +395,9 @@ function applyProjection(
         JSON.stringify(before),
       );
     if (result.changes !== 1) throw new ProjectStoreError('write-conflict');
+    if (before.currentVersionId !== artifact.currentVersionId) {
+      markRevisionProposalsStale(database, artifact, artifact.updatedAt);
+    }
   }
   for (const id of projection.changedStateIds) {
     const before = requiredMapValue(originalStates, id);

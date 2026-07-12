@@ -13,16 +13,24 @@ import {
   ConversationSchema,
   GroundedCitationSchema,
   MessageSchema,
+  RevisionHunkSchema,
+  RevisionProposalSchema,
   TimestampSchema,
+  computeProposalFingerprint,
   createAgentRunId,
   createConversationId,
   createMessageId,
+  createRevisionHunkId,
+  createRevisionProposalId,
   hashContent,
   type AgentRunId,
   type ConversationId,
   type GroundedCitation,
   type MessageId,
   type ProjectId,
+  type RevisionHunkId,
+  type RevisionProposal,
+  type RevisionProposalId,
   type SourceManifestEntry,
 } from '@writers-block/writing-project-domain';
 import {
@@ -45,10 +53,13 @@ import type { AgentRunOperationalAttempt } from '../instrumentation/index.js';
 import {
   ASK_AGENT_OUTPUT,
   REVIEW_AGENT_OUTPUT,
+  REVISION_AGENT_OUTPUT,
+  RevisionAgentOutputSchema,
   agentWorkflowInstructions,
   agentWorkflowReference,
   formatAskAgentOutput,
   formatReviewAgentOutput,
+  formatRevisionAgentOutput,
 } from './agent-workflow-policy.js';
 import {
   MAX_AGENT_CITATIONS,
@@ -92,6 +103,8 @@ export interface ProjectAgentRuntimeDependencies {
   readonly models: AgentModelProviderRegistry;
   readonly nextConversationId?: () => ConversationId;
   readonly nextMessageId?: () => MessageId;
+  readonly nextRevisionHunkId?: () => RevisionHunkId;
+  readonly nextRevisionProposalId?: () => RevisionProposalId;
   readonly nextRunId?: () => AgentRunId;
   readonly now?: () => string;
   readonly recordAgentExchange: (
@@ -240,6 +253,8 @@ export function createProjectAgentRuntime({
   models,
   nextConversationId = createConversationId,
   nextMessageId = createMessageId,
+  nextRevisionHunkId = createRevisionHunkId,
+  nextRevisionProposalId = createRevisionProposalId,
   nextRunId = createAgentRunId,
   now = () => new Date().toISOString(),
   recordAgentExchange,
@@ -260,7 +275,6 @@ export function createProjectAgentRuntime({
       try {
         if (options.signal?.aborted === true) throw new ProjectAgentRunError('CANCELLED', true);
         const startedAt = TimestampSchema.parse(now());
-        const resolved = models.resolve();
         const projectTools = createProjectReadTools(parsed.data.projectId);
         const collectedSources = new Map<string, CollectedSource>();
         const initialSources: ReturnType<ProjectReadTools['readArtifact']>[] = [];
@@ -272,7 +286,10 @@ export function createProjectAgentRuntime({
               range: source.range,
               versionId: source.versionId,
             },
-            { signal: options.signal },
+            {
+              requireCurrent: parsed.data.mode === 'revise',
+              signal: options.signal,
+            },
           );
           initialSourceCharacters += snapshot.text.length;
           if (initialSourceCharacters > MAX_AGENT_INITIAL_SOURCE_CHARACTERS) {
@@ -288,6 +305,8 @@ export function createProjectAgentRuntime({
           });
           initialSources.push(snapshot);
         }
+
+        const resolved = models.resolve();
 
         let toolFailure: ProjectAgentRunError | undefined;
         const tools = {
@@ -380,21 +399,27 @@ export function createProjectAgentRuntime({
           prompt: promptWithSources(parsed.data.instruction, initialSources),
           timeout: MVP_AGENT_RUNTIME_POLICY.timeout,
         };
-        const generated =
-          parsed.data.mode === 'ask'
-            ? await new ToolLoopAgent({
-                ...agentSettings,
-                output: ASK_AGENT_OUTPUT,
-              }).generate(generationInput)
-            : await new ToolLoopAgent({
+        const generated = await (parsed.data.mode === 'ask'
+          ? new ToolLoopAgent({
+              ...agentSettings,
+              output: ASK_AGENT_OUTPUT,
+            }).generate(generationInput)
+          : parsed.data.mode === 'review'
+            ? new ToolLoopAgent({
                 ...agentSettings,
                 output: REVIEW_AGENT_OUTPUT,
-              }).generate(generationInput);
+              }).generate(generationInput)
+            : new ToolLoopAgent({
+                ...agentSettings,
+                output: REVISION_AGENT_OUTPUT,
+              }).generate(generationInput));
         if (toolFailure !== undefined) throw toolFailure;
         const formatted =
           parsed.data.mode === 'ask'
             ? formatAskAgentOutput(generated.output)
-            : formatReviewAgentOutput(generated.output);
+            : parsed.data.mode === 'review'
+              ? formatReviewAgentOutput(generated.output)
+              : formatRevisionAgentOutput(generated.output);
 
         const completedAt = TimestampSchema.parse(now());
         const conversationId = nextConversationId();
@@ -409,6 +434,13 @@ export function createProjectAgentRuntime({
         }
         const text = formatted.text;
         const workflow = agentWorkflowReference(parsed.data.mode);
+        const provenance = {
+          instructionMessageId,
+          model: resolved.reference,
+          runId,
+          sources,
+          workflow,
+        };
         const conversation = ConversationSchema.parse({
           createdAt: startedAt,
           id: conversationId,
@@ -456,27 +488,105 @@ export function createProjectAgentRuntime({
           id: assistantMessageId,
           kind: 'message',
           projectId: parsed.data.projectId,
-          provenance: {
-            instructionMessageId,
-            model: resolved.reference,
-            runId,
-            sources,
-            workflow,
-          },
+          provenance,
           role: 'assistant',
           schemaVersion: 1,
         });
-        await recordAgentExchange(parsed.data.projectId, {
-          assistantMessage,
-          conversation,
-          instructionMessage,
-          run,
-        });
+        let revisionProposal: RevisionProposal | undefined;
+        let revisionArtifactTitle: string | undefined;
+        if (parsed.data.mode === 'revise') {
+          const selected = initialSources[0];
+          if (selected === undefined) {
+            throw new ProjectAgentRunError('INVALID_REQUEST', false);
+          }
+          const revisionOutput = RevisionAgentOutputSchema.parse(generated.output);
+          if (revisionOutput.replacementMarkdown === selected.text) {
+            throw new ProjectAgentRunError('PROVIDER_RESPONSE_INVALID', true);
+          }
+          revisionArtifactTitle = selected.title;
+          const proposalId = nextRevisionProposalId();
+          const hunk = RevisionHunkSchema.parse({
+            baseVersionId: selected.versionId,
+            createdAt: completedAt,
+            id: nextRevisionHunkId(),
+            kind: 'revision-hunk',
+            ordinal: 0,
+            originalText: selected.text,
+            originalTextHash: hashContent(selected.text),
+            projectId: parsed.data.projectId,
+            proposalId,
+            range: selected.range,
+            replacementMarkdown: revisionOutput.replacementMarkdown,
+            schemaVersion: 1,
+            targetArtifactId: selected.artifactId,
+          });
+          const proposalWithoutFingerprint = {
+            baseVersionId: selected.versionId,
+            citations,
+            createdAt: completedAt,
+            decisionId: null,
+            evaluationId: null,
+            hunks: [hunk],
+            id: proposalId,
+            instruction: parsed.data.instruction,
+            kind: 'revision-proposal',
+            previousProposalId: null,
+            projectId: parsed.data.projectId,
+            protectedConstraints: [],
+            provenance,
+            rationale: revisionOutput.rationale,
+            revisionAttempt: 0,
+            schemaVersion: 1,
+            status: 'proposed',
+            supersededByProposalId: null,
+            targetArtifactId: selected.artifactId,
+            targetRange: selected.range,
+            updatedAt: completedAt,
+          } satisfies Omit<RevisionProposal, 'fingerprint'>;
+          revisionProposal = RevisionProposalSchema.parse({
+            ...proposalWithoutFingerprint,
+            fingerprint: computeProposalFingerprint(proposalWithoutFingerprint),
+          });
+        }
+        try {
+          await recordAgentExchange(parsed.data.projectId, {
+            assistantMessage,
+            conversation,
+            instructionMessage,
+            ...(revisionProposal === undefined ? {} : { revisionProposal }),
+            run,
+          });
+        } catch (error) {
+          if (
+            revisionProposal !== undefined &&
+            error instanceof ProjectStoreError &&
+            error.code === 'write-conflict'
+          ) {
+            throw new ProjectAgentRunError('STALE_PROJECT', true);
+          }
+          throw error;
+        }
 
         const result = ProjectAgentRunResultSchema.parse({
           assistantMessageId,
           citations,
           conversationId,
+          kind: revisionProposal === undefined ? 'response' : 'proposal',
+          ...(revisionProposal === undefined
+            ? {}
+            : {
+                proposal: {
+                  artifactId: revisionProposal.targetArtifactId,
+                  artifactTitle: revisionArtifactTitle,
+                  baseVersionId: revisionProposal.baseVersionId,
+                  originalText: revisionProposal.hunks[0]?.originalText,
+                  proposalId: revisionProposal.id,
+                  range: revisionProposal.targetRange,
+                  rationale: revisionProposal.rationale,
+                  replacementMarkdown: revisionProposal.hunks[0]?.replacementMarkdown,
+                  status: revisionProposal.status,
+                },
+              }),
           runId,
           text,
           usage: {

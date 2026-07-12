@@ -36,6 +36,8 @@ export class ProjectReadToolError extends Error {
 }
 
 export interface ProjectReadToolOptions {
+  /** Main-owned guard for mutation-adjacent reads. Never exposed in provider tool input. */
+  readonly requireCurrent?: boolean;
   readonly signal?: AbortSignal;
 }
 
@@ -186,6 +188,9 @@ export function createProjectReadTools({
       const artifact = store.artifacts.get(parsed.data.artifactId);
       if (artifact === undefined || artifact.lifecycleStatus !== 'active') {
         throw new ProjectReadToolError('ARTIFACT_NOT_FOUND');
+      }
+      if (options.requireCurrent === true && artifact.currentVersionId !== parsed.data.versionId) {
+        throw new ProjectReadToolError('STALE_PROJECT');
       }
       const version = store.artifacts.getVersion(parsed.data.versionId);
       if (version === undefined || version.artifactId !== artifact.id) {

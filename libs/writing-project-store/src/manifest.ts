@@ -9,8 +9,8 @@ export const PROJECT_MANIFEST_FILENAME = 'writersblock.json' as const;
 export const PROJECT_FORMAT = 'writersblock-project' as const;
 export const CURRENT_MANIFEST_VERSION = 1 as const;
 export const PROJECT_STORE_RELATIVE_PATH = '.writersblock/project.sqlite3' as const;
-export const CURRENT_DATABASE_VERSION = 4 as const;
-const SUPPORTED_DATABASE_VERSIONS = [1, 2, 3, CURRENT_DATABASE_VERSION] as const;
+export const CURRENT_DATABASE_VERSION = 5 as const;
+const SUPPORTED_DATABASE_VERSIONS = [1, 2, 3, 4, CURRENT_DATABASE_VERSION] as const;
 
 export const ProjectManifestSchema = z
   .object({

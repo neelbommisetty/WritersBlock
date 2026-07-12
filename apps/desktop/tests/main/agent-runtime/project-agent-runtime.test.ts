@@ -5,8 +5,10 @@ import {
   createArtifactId,
   createArtifactVersionId,
   createProjectId,
+  computeProposalFingerprint,
   hashContent,
 } from '@writers-block/writing-project-domain';
+import { ProjectStoreError } from '@writers-block/writing-project-store';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -154,6 +156,7 @@ describe('project-scoped AI SDK runtime', () => {
     });
 
     expect(result).toMatchObject({
+      kind: 'response',
       citations: [
         {
           artifact: {
@@ -190,6 +193,171 @@ describe('project-scoped AI SDK runtime', () => {
     expect(command.run.workflow).toEqual({ key: 'ask', version: '1' });
     expect(command?.assistantMessage.citations).toEqual(result.citations);
     expect(JSON.stringify(result)).not.toMatch(/api|prompt|provider|path/iu);
+  });
+
+  it('builds and persists one immutable proposal from a current selected range', async () => {
+    const model = modelWithResponses(
+      structuredResponse({
+        rationale: 'The shorter line makes the warning immediate.',
+        replacementMarkdown: 'Run from the harbor.',
+      }),
+    );
+    const tools = projectTools();
+    const recordAgentExchange = exchangeRecorder();
+    const runtime = createProjectAgentRuntime({
+      createProjectReadTools: () => tools,
+      models: modelRegistry(model),
+      now: timestamps(),
+      recordAgentExchange,
+    });
+
+    const result = await runtime.run({
+      instruction: 'Make this warning more immediate.',
+      mode: 'revise',
+      projectId,
+      sources: [
+        {
+          artifactId,
+          category: 'selected-text',
+          range: { end: 4, start: 0, unit: 'utf16-code-unit' },
+          versionId,
+        },
+      ],
+    });
+
+    expect(tools.readArtifact).toHaveBeenCalledWith(
+      { artifactId, range: { end: 4, start: 0, unit: 'utf16-code-unit' }, versionId },
+      { requireCurrent: true, signal: undefined },
+    );
+    expect(result).toMatchObject({
+      kind: 'proposal',
+      proposal: {
+        artifactId,
+        artifactTitle: 'Harbor opening',
+        baseVersionId: versionId,
+        originalText: 'café',
+        range: { end: 4, start: 0, unit: 'utf16-code-unit' },
+        rationale: 'The shorter line makes the warning immediate.',
+        replacementMarkdown: 'Run from the harbor.',
+        status: 'proposed',
+      },
+    });
+    expect(recordAgentExchange).toHaveBeenCalledOnce();
+    const command = recordAgentExchange.mock.calls[0]?.[1];
+    if (command?.revisionProposal === undefined) throw new Error('Expected a proposal exchange.');
+    expect(command.revisionProposal).toMatchObject({
+      baseVersionId: versionId,
+      citations: result.citations,
+      instruction: 'Make this warning more immediate.',
+      provenance: { runId: command.run.id },
+      status: 'proposed',
+      targetArtifactId: artifactId,
+      targetRange: { end: 4, start: 0, unit: 'utf16-code-unit' },
+    });
+    expect(command.revisionProposal.hunks).toEqual([
+      expect.objectContaining({
+        baseVersionId: versionId,
+        ordinal: 0,
+        originalText: 'café',
+        originalTextHash: hashContent('café'),
+        replacementMarkdown: 'Run from the harbor.',
+      }),
+    ]);
+    expect(command.revisionProposal.fingerprint).toBe(
+      computeProposalFingerprint(command.revisionProposal),
+    );
+    expect(command.assistantMessage.citations).toEqual(command.revisionProposal.citations);
+  });
+
+  it('rejects stale, missing-selection, and unchanged revisions without persistence', async () => {
+    const model = modelWithResponses(
+      structuredResponse({ rationale: 'No effective change.', replacementMarkdown: 'café' }),
+    );
+    const tools = projectTools();
+    const recordAgentExchange = exchangeRecorder();
+    const runtime = createProjectAgentRuntime({
+      createProjectReadTools: () => tools,
+      models: modelRegistry(model),
+      now: timestamps(),
+      recordAgentExchange,
+    });
+
+    await expect(
+      runtime.run({ instruction: 'Change this.', mode: 'revise', projectId }),
+    ).rejects.toEqual(new ProjectAgentRunError('INVALID_REQUEST', false));
+    expect(model.doGenerateCalls).toHaveLength(0);
+
+    tools.readArtifact.mockImplementationOnce(() => {
+      throw new ProjectReadToolError('STALE_PROJECT');
+    });
+    await expect(
+      runtime.run({
+        instruction: 'Change this.',
+        mode: 'revise',
+        projectId,
+        sources: [
+          {
+            artifactId,
+            category: 'selected-text',
+            range: { end: 4, start: 0, unit: 'utf16-code-unit' },
+            versionId,
+          },
+        ],
+      }),
+    ).rejects.toEqual(new ProjectAgentRunError('STALE_PROJECT', true));
+    expect(model.doGenerateCalls).toHaveLength(0);
+
+    await expect(
+      runtime.run({
+        instruction: 'Change this.',
+        mode: 'revise',
+        projectId,
+        sources: [
+          {
+            artifactId,
+            category: 'selected-text',
+            range: { end: 4, start: 0, unit: 'utf16-code-unit' },
+            versionId,
+          },
+        ],
+      }),
+    ).rejects.toEqual(new ProjectAgentRunError('PROVIDER_RESPONSE_INVALID', true));
+    expect(recordAgentExchange).not.toHaveBeenCalled();
+  });
+
+  it('discards a generated proposal when the base changes before the atomic write', async () => {
+    const model = modelWithResponses(
+      structuredResponse({
+        rationale: 'Increase urgency.',
+        replacementMarkdown: 'Run from the harbor.',
+      }),
+    );
+    const recordAgentExchange = vi
+      .fn<ProjectAgentRuntimeDependencies['recordAgentExchange']>()
+      .mockRejectedValue(new ProjectStoreError('write-conflict'));
+    const runtime = createProjectAgentRuntime({
+      createProjectReadTools: () => projectTools(),
+      models: modelRegistry(model),
+      now: timestamps(),
+      recordAgentExchange,
+    });
+
+    await expect(
+      runtime.run({
+        instruction: 'Change this.',
+        mode: 'revise',
+        projectId,
+        sources: [
+          {
+            artifactId,
+            category: 'selected-text',
+            range: { end: 4, start: 0, unit: 'utf16-code-unit' },
+            versionId,
+          },
+        ],
+      }),
+    ).rejects.toEqual(new ProjectAgentRunError('STALE_PROJECT', true));
+    expect(recordAgentExchange).toHaveBeenCalledOnce();
   });
 
   it('rejects an answered Ask without collected project evidence but permits clarification', async () => {

@@ -25,6 +25,7 @@ const completedValue: CompletedAgentRunValue = {
     },
   ],
   conversationId: createConversationId(),
+  kind: 'response' as const,
   runId: createAgentRunId(),
   status: 'completed',
   text: 'The answer is grounded in the opening.',

@@ -222,17 +222,28 @@ identity, usage, credentials, source hashes, excerpts, tool payloads, and raw
 errors. Streaming, history loading, model selection, and generic agent IPC are
 not part of this boundary.
 
-The run request admits only the strict `ask | review` mode discriminator; it
-does not admit workflow instructions. Main selects one of two fixed AI SDK
-`Output.object` definitions backed by strict bounded Zod schemas. Ask validates
+The run request admits only the strict `ask | review | revise` mode
+discriminator; it does not admit workflow instructions. Revise additionally
+requires one non-empty pinned saved range. Main selects one of three fixed AI
+SDK `Output.object` definitions backed by strict bounded Zod schemas. Ask validates
 an answered-or-clarification result and formats explicit facts,
 interpretations, and uncertainty. Review validates one to five consecutive
-prioritized findings with rationale, uncertainty, and next action. WritersBlock
+prioritized findings with rationale, uncertainty, and next action. Revise
+validates only one bounded replacement and rationale; main re-reads the current
+original text and constructs the immutable domain proposal, hunk, hashes,
+provenance, citations, and fingerprint. WritersBlock
 formats the validated object deterministically, requires exact collected
 project citations for answered Ask and Review results, and persists the fixed
 `ask@1` or `review@1` workflow reference with the visible output. A generalized
 workflow registry, renderer prompt templates, semantic claim-to-citation links,
 and multi-pass review remain deferred.
+
+Successful result DTOs are discriminated as `response` or `proposal`. Proposal
+results expose only bounded original/replacement/rationale text, artifact
+title/version/range, proposal identity/status, citations, and common run
+correlation fields. Fingerprints, hashes, provider/model data, usage, store
+paths, and decision authority remain main-only. Accept/reject is a separate
+ticket and Revise never changes canonical Markdown.
 
 The preload validates renderer arguments for fast feedback. The main process
 then validates the request again after validating the sender, because the main

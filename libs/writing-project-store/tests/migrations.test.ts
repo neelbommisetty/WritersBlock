@@ -164,21 +164,22 @@ describe('generated project-store migrations', () => {
     ]);
     expect(migrateProjectDatabase(db, '2026-07-11T12:00:00.000Z')).toEqual({
       previousVersion: 0,
-      currentVersion: 4,
+      currentVersion: 5,
       appliedMigrationIds: [
         '0001-initial',
         '0002-store-revision',
         '0003-verified-backup-inventory',
         '0004-agent-history',
+        '0005-revision-proposals',
       ],
     });
     expect(migrateProjectDatabase(db, '2026-07-11T13:00:00.000Z')).toEqual({
-      previousVersion: 4,
-      currentVersion: 4,
+      previousVersion: 5,
+      currentVersion: 5,
       appliedMigrationIds: [],
     });
     expect(pragma(db, 'application_id')).toBe(1_463_962_699);
-    expect(pragma(db, 'user_version')).toBe(4);
+    expect(pragma(db, 'user_version')).toBe(5);
     expect(schemaNames(db)).toEqual(
       expect.arrayContaining([
         'artifact_search',
@@ -189,6 +190,7 @@ describe('generated project-store migrations', () => {
         'conversations',
         'messages',
         'agent_runs',
+        'revision_proposals',
         'projects',
         'store_metadata',
         'store_migrations',
@@ -232,15 +234,16 @@ describe('generated project-store migrations', () => {
 
     expect(migrateProjectDatabase(db, '2026-07-11T13:00:00.000Z')).toEqual({
       previousVersion: 1,
-      currentVersion: 4,
+      currentVersion: 5,
       appliedMigrationIds: [
         '0002-store-revision',
         '0003-verified-backup-inventory',
         '0004-agent-history',
+        '0005-revision-proposals',
       ],
     });
     expect(db.prepare('SELECT schema_version, store_revision FROM store_metadata').get()).toEqual({
-      schema_version: 4,
+      schema_version: 5,
       store_revision: 0,
     });
   });
@@ -267,8 +270,12 @@ describe('generated project-store migrations', () => {
 
     expect(migrateProjectDatabase(db, '2026-07-11T13:00:00.000Z')).toEqual({
       previousVersion: 2,
-      currentVersion: 4,
-      appliedMigrationIds: ['0003-verified-backup-inventory', '0004-agent-history'],
+      currentVersion: 5,
+      appliedMigrationIds: [
+        '0003-verified-backup-inventory',
+        '0004-agent-history',
+        '0005-revision-proposals',
+      ],
     });
     expect(
       db
@@ -323,11 +330,11 @@ describe('generated project-store migrations', () => {
 
     expect(migrateProjectDatabase(db, '2026-07-11T13:00:00.000Z')).toEqual({
       previousVersion: 3,
-      currentVersion: 4,
-      appliedMigrationIds: ['0004-agent-history'],
+      currentVersion: 5,
+      appliedMigrationIds: ['0004-agent-history', '0005-revision-proposals'],
     });
     expect(db.prepare('SELECT schema_version FROM store_metadata').get()).toEqual({
-      schema_version: 4,
+      schema_version: 5,
     });
     expect(schemaNames(db)).toEqual(
       expect.arrayContaining(['agent_runs', 'conversations', 'messages']),
@@ -606,12 +613,12 @@ describe('generated project-store migrations', () => {
 
   it('rejects a newer database before changing its schema', () => {
     const db = openDatabase();
-    db.exec('CREATE TABLE sentinel (value TEXT); PRAGMA user_version = 5;');
+    db.exec('CREATE TABLE sentinel (value TEXT); PRAGMA user_version = 6;');
     const before = schemaNames(db);
     expect(() => migrateProjectDatabase(db)).toThrowError(
       expect.objectContaining<Partial<DatabaseMigrationError>>({ code: 'database-version-newer' }),
     );
-    expect(pragma(db, 'user_version')).toBe(5);
+    expect(pragma(db, 'user_version')).toBe(6);
     expect(schemaNames(db)).toEqual(before);
   });
 
@@ -629,6 +636,6 @@ describe('generated project-store migrations', () => {
     expect(() => migrateProjectDatabase(drifted)).toThrowError(
       expect.objectContaining<Partial<DatabaseMigrationError>>({ code: 'database-invalid' }),
     );
-    expect(pragma(drifted, 'user_version')).toBe(4);
+    expect(pragma(drifted, 'user_version')).toBe(5);
   });
 });

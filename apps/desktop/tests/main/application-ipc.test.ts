@@ -136,6 +136,7 @@ describe('main application IPC', () => {
         assistantMessageId: createMessageId(),
         citations: [],
         conversationId: createConversationId(),
+        kind: 'response',
         runId: createAgentRunId(),
         status: 'completed',
         text: 'Grounded.',

@@ -9,8 +9,12 @@ The public surface contains strict `writersblock.json` contracts, safe
 project-relative artifact paths, create/open/close lifecycle functions,
 validated read repositories, and serialized artifact create/version-commit
 commands. `recordAgentExchange()` atomically appends one new conversation,
-writer instruction, succeeded run, and assistant response after a successful
-MVP provider call; failed and cancelled calls do not create partial history.
+writer instruction, succeeded run, assistant response, and optionally one
+initial immutable revision proposal after a successful MVP provider call;
+failed, cancelled, invalid, or stale-base calls do not create partial history.
+Later artifact-version finalization and external reconciliation durably mark
+open proposals stale in the same SQLite transaction that advances the current
+version, while acceptance must still recheck the base at write time.
 The `artifactSearch` repository accepts only bounded plain-text terms
 and returns active artifact/current-version identities in deterministic FTS5
 rank order; SQL, raw MATCH grammar, prose, paths, and database handles remain

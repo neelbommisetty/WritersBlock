@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ReviewAgentOutputSchema,
+  RevisionAgentOutputSchema,
   agentWorkflowInstructions,
   agentWorkflowReference,
   formatAskAgentOutput,
   formatReviewAgentOutput,
+  formatRevisionAgentOutput,
 } from '../../../src/main/agent-runtime/agent-workflow-policy.js';
 
 describe('fixed Ask and Review workflow policy', () => {
@@ -78,7 +80,24 @@ describe('fixed Ask and Review workflow policy', () => {
   it('keeps fixed durable refs and read-only instructions owned by main', () => {
     expect(agentWorkflowReference('ask')).toEqual({ key: 'ask', version: '1' });
     expect(agentWorkflowReference('review')).toEqual({ key: 'review', version: '1' });
+    expect(agentWorkflowReference('revise')).toEqual({ key: 'revise', version: '1' });
     expect(agentWorkflowInstructions('ask')).toMatch(/read-only|Do not edit/iu);
     expect(agentWorkflowInstructions('review')).toMatch(/one to five|never rewrite/iu);
+    expect(agentWorkflowInstructions('revise')).toMatch(/exactly one replacement|Never expand/iu);
+  });
+
+  it('bounds one structured revision to replacement prose and rationale', () => {
+    const output = {
+      rationale: 'The shorter warning creates immediate pressure.',
+      replacementMarkdown: 'Run. The harbor is compromised.',
+    };
+    expect(RevisionAgentOutputSchema.parse(output)).toEqual(output);
+    expect(formatRevisionAgentOutput(output)).toEqual({
+      requiresGrounding: true,
+      text: 'Revision proposal\n\nReplacement\n\nRun. The harbor is compromised.\n\nRationale\n\nThe shorter warning creates immediate pressure.',
+    });
+    expect(
+      RevisionAgentOutputSchema.safeParse({ ...output, targetRange: { end: 4, start: 0 } }).success,
+    ).toBe(false);
   });
 });
