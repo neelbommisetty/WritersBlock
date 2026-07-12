@@ -8,7 +8,11 @@ import type {
   Timestamp,
   WritingProjectGraph,
 } from '@writers-block/writing-project-domain';
-import { TimestampSchema } from '@writers-block/writing-project-domain';
+import {
+  ArtifactIdSchema,
+  ArtifactVersionIdSchema,
+  TimestampSchema,
+} from '@writers-block/writing-project-domain';
 import { z } from 'zod';
 
 import type { ProjectManifest } from './manifest.js';
@@ -51,6 +55,33 @@ export interface ArtifactRepository {
   list(): readonly Artifact[];
   getVersion(id: ArtifactVersionId): ArtifactVersion | undefined;
   listVersions(artifactId: ArtifactId): readonly ArtifactVersion[];
+}
+
+export const ArtifactSearchInputSchema = z
+  .object({
+    artifactTypeKey: z
+      .string()
+      .min(1)
+      .max(100)
+      .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u)
+      .optional(),
+    limit: z.number().int().positive().max(20).optional(),
+    query: z.string().trim().min(1).max(256),
+  })
+  .strict();
+
+export const ArtifactSearchHitSchema = z
+  .object({
+    artifactId: ArtifactIdSchema,
+    versionId: ArtifactVersionIdSchema,
+  })
+  .strict();
+
+export type ArtifactSearchInput = z.infer<typeof ArtifactSearchInputSchema>;
+export type ArtifactSearchHit = z.infer<typeof ArtifactSearchHitSchema>;
+
+export interface ArtifactSearchRepository {
+  search(input: ArtifactSearchInput): readonly ArtifactSearchHit[];
 }
 
 export type ArtifactFileAvailabilityStatus = 'missing' | 'present';
@@ -140,6 +171,7 @@ export interface WritingProjectStore {
   readonly reconciliation: ProjectReconciliationResult;
   readonly projects: ProjectRepository;
   readonly artifacts: ArtifactRepository;
+  readonly artifactSearch: ArtifactSearchRepository;
   readonly artifactFiles: ArtifactFileAvailabilityRepository;
   readGraph(): WritingProjectGraph;
   createBackup(): Promise<ProjectBackupSummary>;

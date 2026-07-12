@@ -178,6 +178,7 @@ function emptySession(): ProjectSession {
   return {
     activate: vi.fn(),
     close: vi.fn(),
+    createProjectReadTools: vi.fn(),
     current: vi.fn(),
     hasPendingSave: vi.fn(() => false),
     listProjectArtifacts: vi.fn(),

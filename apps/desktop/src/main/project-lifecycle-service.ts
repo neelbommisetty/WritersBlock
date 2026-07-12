@@ -89,6 +89,7 @@ function mapStoreError(error: unknown): ProjectLifecycleError {
       return new ProjectLifecycleError('DESTINATION_EXISTS', 'choose-another-folder');
     case 'project-not-found':
     case 'project-path-invalid':
+    case 'search-query-invalid':
     case 'store-invalid':
       return new ProjectLifecycleError('PROJECT_INVALID', 'choose-another-folder');
     case 'store-version-newer':

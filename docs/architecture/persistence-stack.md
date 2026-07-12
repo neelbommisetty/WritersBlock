@@ -36,6 +36,13 @@ current-artifact FTS, and backup inventory needed by NEE-65 through NEE-67.
 Later features add their own tables instead of prematurely normalizing every
 durable domain record.
 
+The main-only store owns project search. Its public `artifactSearch` repository
+accepts bounded plain-text input, converts only literal Unicode terms into a
+bound FTS5 query, optionally filters by artifact type, and returns active
+artifact/current-version identifiers ordered by rank and stable artifact ID.
+Callers never receive SQL, raw FTS grammar, database handles, paths, or indexed
+content through this repository.
+
 The authoritative ordered schema is TypeScript and a repository script emits a
 checksummed, statically imported migration registry. Build and test gates compare
 the generated file byte-for-byte, so runtime code never discovers loose SQL

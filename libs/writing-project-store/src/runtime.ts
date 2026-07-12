@@ -22,6 +22,7 @@ import { z } from 'zod';
 
 import type {
   ArtifactRepository,
+  ArtifactSearchRepository,
   ArtifactFileAvailability,
   ArtifactFileAvailabilityRepository,
   CommitArtifactVersionCommand,
@@ -44,6 +45,7 @@ import type {
   ProjectDatabaseFactory,
 } from './internal/ports.js';
 import { executeArtifactWrite } from './internal/writes.js';
+import { searchProjectArtifacts } from './internal/artifact-search.js';
 import { recoverArtifactWrite } from './internal/recovery.js';
 import { applyProjectFileReconciliation } from './internal/reconciliation-apply.js';
 import { planProjectFileReconciliation } from './internal/reconciliation.js';
@@ -275,6 +277,13 @@ class SqliteProjectStore implements WritingProjectStore {
       this.readGraph().artifactVersions.find((version) => version.id === id),
     listVersions: (artifactId: ArtifactId) =>
       this.readGraph().artifactVersions.filter((version) => version.artifactId === artifactId),
+  };
+
+  readonly artifactSearch: ArtifactSearchRepository = {
+    search: (input) => {
+      this.assertOpen();
+      return searchProjectArtifacts(this.db, input);
+    },
   };
 
   readonly artifactFiles: ArtifactFileAvailabilityRepository = {

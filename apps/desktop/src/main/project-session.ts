@@ -19,10 +19,12 @@ import {
   type SaveArtifactValue,
 } from '../contracts/artifact-workspace.js';
 import { ProjectSummarySchema, type ProjectSummary } from '../contracts/project-onboarding.js';
+import { createProjectReadTools, type ProjectReadTools } from './agent-tools/project-read-tools.js';
 
 export interface ProjectSession {
   activate(store: WritingProjectStore): ProjectSummary;
   close(): void;
+  createProjectReadTools(projectId: ProjectId): ProjectReadTools;
   current(): ProjectSummary | undefined;
   hasPendingSave(): boolean;
   listProjectArtifacts(): ProjectArtifactInventoryState;
@@ -204,6 +206,9 @@ export function createProjectSession({
       }
       if (firstFailure instanceof Error) throw firstFailure;
       if (firstFailure !== undefined) throw new Error('Project session close failed.');
+    },
+    createProjectReadTools(projectId) {
+      return createProjectReadTools({ getActiveStore: () => active, projectId });
     },
     current() {
       return active === undefined ? undefined : summarize(active);

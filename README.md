@@ -19,8 +19,8 @@ and UI-independent Writing Project model lives in
 [`libs/writing-project-domain`](./libs/writing-project-domain/README.md). The
 strict portable manifest, create/open/close lifecycle, read repositories,
 serialized Markdown/version writes, deterministic external-file reconciliation,
-checked built-in SQLite schema, verified local recovery, and bounded lifecycle
-checkpoints live in
+checked built-in SQLite schema, bounded literal artifact search, verified local
+recovery, and bounded lifecycle checkpoints live in
 [`libs/writing-project-store`](./libs/writing-project-store/README.md). The
 bounded, non-destructive Markdown/plain-text onboarding scanner and conservative
 artifact-type suggestions live in
@@ -66,6 +66,10 @@ in the [persistence stack decision](./docs/architecture/persistence-stack.md).
 The main-only active-project ownership and opaque renderer grant contract is
 recorded in the
 [project onboarding boundary](./docs/architecture/project-onboarding-boundary.md).
+Provider-facing project context stays behind a separate main-only,
+active-project-bound facade that lists artifact identities, reads exact retained
+version ranges, and returns bounded search snippets with UTF-16 citation ranges.
+It is not exposed through preload or renderer IPC.
 
 ## Tooling
 

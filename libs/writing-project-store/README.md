@@ -8,7 +8,10 @@ history, file availability, indexes, and recovery metadata.
 The public surface contains strict `writersblock.json` contracts, safe
 project-relative artifact paths, create/open/close lifecycle functions,
 validated read repositories, and serialized artifact create/version-commit
-commands. Writes fsync staged Markdown, commit a complete durable intent,
+commands. The `artifactSearch` repository accepts only bounded plain-text terms
+and returns active artifact/current-version identities in deterministic FTS5
+rank order; SQL, raw MATCH grammar, prose, paths, and database handles remain
+private. Writes fsync staged Markdown, commit a complete durable intent,
 atomically promote the file, then finalize immutable history, the current
 pointer, and FTS in SQLite. The checked migration runner and injectable
 Node/SQLite ports remain behind the main-only runtime; tests may access the
