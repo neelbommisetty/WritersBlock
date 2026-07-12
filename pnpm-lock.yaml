@@ -52,6 +52,12 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@writers-block/writing-project-domain':
+        specifier: workspace:*
+        version: link:../../libs/writing-project-domain
+      '@writers-block/writing-project-store':
+        specifier: workspace:*
+        version: link:../../libs/writing-project-store
       react:
         specifier: 19.2.7
         version: 19.2.7

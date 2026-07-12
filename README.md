@@ -33,6 +33,9 @@ for the desktop scaffold are recorded in the
 [desktop library stack decision](./docs/architecture/desktop-library-stack.md).
 The accepted portable Markdown plus built-in SQLite storage boundary is recorded
 in the [persistence stack decision](./docs/architecture/persistence-stack.md).
+The main-only active-project ownership and opaque renderer grant contract is
+recorded in the
+[project onboarding boundary](./docs/architecture/project-onboarding-boundary.md).
 
 ## Tooling
 
