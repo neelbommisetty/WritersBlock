@@ -105,7 +105,11 @@ const REQUIRED_REPOSITORY_PACKAGES = [
   'zod',
 ] as const;
 
-const REQUIRED_WORKSPACES = new Map([['apps/desktop/package.json', '@writers-block/desktop']]);
+const REQUIRED_WORKSPACES = new Map([
+  ['apps/desktop/package.json', '@writers-block/desktop'],
+  ['libs/writing-project-domain/package.json', '@writers-block/writing-project-domain'],
+  ['libs/writing-project-store/package.json', '@writers-block/writing-project-store'],
+]);
 
 const REQUIRED_DESKTOP_DEPENDENCIES = {
   dependencies: ['react', 'react-dom', 'zod'],

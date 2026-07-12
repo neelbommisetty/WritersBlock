@@ -38,6 +38,7 @@
 - React reducer/context state is ephemeral. Persisted project state must remain authoritative outside the renderer.
 - Current accepted artifact prose is canonical UTF-8 Markdown. SQLite is canonical for stable identity, immutable version history, decisions, indexes, reconciliation, and recovery metadata; use verified SQLite snapshots so history does not depend on one database file.
 - Use the fixed connection and backup profile in `docs/architecture/persistence-stack.md`. Keep extension loading disabled, bind runtime values, and do not add an ORM or native SQLite addon without a new architecture review.
+- `libs/writing-project-store/src/schema/initial-schema.ts` is the authoritative ordered SQLite schema. Regenerate its statically bundled migration with the package script; never hand-edit `src/migrations/generated.ts` or discover loose migration files at runtime.
 - When common behavior is already provided by a well-supported reviewed package, depend on it rather than adding a bespoke helper. Any new cross-cutting runtime, storage, state, IPC, analytics, provider, native, build, or test dependency requires an architecture review first.
 
 ## Toolchain and workspace workflow
@@ -67,6 +68,7 @@
   pnpm --filter @writers-block/desktop package:release
   pnpm test:smoke
   pnpm --filter @writers-block/desktop verify:release
+  pnpm --filter @writers-block/writing-project-store generate:migrations
   ```
 
 - Use Vitest for fast contract, reducer, security-policy, and component tests. Mock the application-service boundary rather than pretending Electron security behavior is a unit test.

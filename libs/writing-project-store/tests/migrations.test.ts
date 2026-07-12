@@ -1,0 +1,359 @@
+import { createHash } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+
+import {
+  ArtifactSchema,
+  ArtifactVersionSchema,
+  BUILTIN_ARTIFACT_TYPES,
+  createArtifactId,
+  createArtifactVersionId,
+  createProjectId,
+  hashContent,
+  ProjectSchema,
+  projectRelativeMarkdownPathKey,
+  TimestampSchema,
+  type Artifact,
+  type ArtifactVersion,
+  type Project,
+} from '@writers-block/writing-project-domain';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { DatabaseMigrationError, migrateProjectDatabase } from '../src/migrations/apply.js';
+import { BUNDLED_MIGRATIONS } from '../src/migrations/generated.js';
+
+const databases: DatabaseSync[] = [];
+
+function openDatabase(): DatabaseSync {
+  const db = new DatabaseSync(':memory:', {
+    allowExtension: false,
+    enableDoubleQuotedStringLiterals: false,
+    enableForeignKeyConstraints: true,
+  });
+  databases.push(db);
+  return db;
+}
+
+function pragma(db: DatabaseSync, name: 'application_id' | 'user_version'): number {
+  const row = db.prepare(`PRAGMA ${name}`).get();
+  const value = row === undefined ? undefined : Object.values(row)[0];
+  if (typeof value !== 'number') throw new Error('Expected numeric pragma');
+  return value;
+}
+
+function schemaNames(db: DatabaseSync): string[] {
+  return db
+    .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
+    .all()
+    .map((row) => String(row.name));
+}
+
+interface CoreRecords {
+  readonly project: Project;
+  readonly artifact: Artifact;
+  readonly version: ArtifactVersion;
+}
+
+function createCoreRecords(): CoreRecords {
+  const createdAt = TimestampSchema.parse('2026-07-11T12:00:00.000Z');
+  const projectId = createProjectId();
+  const artifactId = createArtifactId();
+  const versionId = createArtifactVersionId();
+  const content = 'Opening line';
+  const project = ProjectSchema.parse({
+    schemaVersion: 1,
+    kind: 'project',
+    id: projectId,
+    name: 'Portable novel',
+    description: null,
+    createdAt,
+    updatedAt: createdAt,
+    futureProjectField: 'preserved',
+  });
+  const version = ArtifactVersionSchema.parse({
+    schemaVersion: 1,
+    kind: 'artifact-version',
+    id: versionId,
+    projectId,
+    artifactId,
+    ordinal: 1,
+    parentVersionId: null,
+    content,
+    contentHash: hashContent(content),
+    origin: { type: 'writer-edit' },
+    createdAt,
+    futureVersionField: 'preserved',
+  });
+  const artifact = ArtifactSchema.parse({
+    schemaVersion: 1,
+    kind: 'artifact',
+    id: artifactId,
+    projectId,
+    artifactType: BUILTIN_ARTIFACT_TYPES.manuscript,
+    title: 'Chapter one',
+    relativePath: 'chapters/one.md',
+    canonicalStatus: 'canonical',
+    lifecycleStatus: 'active',
+    currentVersionId: versionId,
+    createdAt,
+    updatedAt: createdAt,
+  });
+  return { project, artifact, version };
+}
+
+function insertCoreRecords(db: DatabaseSync, records: CoreRecords): void {
+  const { project, artifact, version } = records;
+  db.exec('BEGIN IMMEDIATE');
+  db.prepare('INSERT INTO projects VALUES (?, ?, ?, ?, ?, ?)').run(
+    1,
+    project.id,
+    project.schemaVersion,
+    JSON.stringify(project),
+    project.createdAt,
+    project.updatedAt,
+  );
+  db.prepare('INSERT INTO store_metadata VALUES (?, ?, ?, ?, ?)').run(
+    1,
+    'writersblock-project-store',
+    1,
+    project.id,
+    project.createdAt,
+  );
+  db.prepare('INSERT INTO artifacts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    artifact.id,
+    artifact.projectId,
+    artifact.schemaVersion,
+    artifact.artifactType.key,
+    artifact.relativePath,
+    projectRelativeMarkdownPathKey(artifact.relativePath),
+    artifact.currentVersionId,
+    artifact.canonicalStatus,
+    artifact.lifecycleStatus,
+    JSON.stringify(artifact),
+    artifact.createdAt,
+    artifact.updatedAt,
+  );
+  db.prepare('INSERT INTO artifact_versions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    version.id,
+    version.projectId,
+    version.artifactId,
+    version.schemaVersion,
+    version.ordinal,
+    version.parentVersionId,
+    version.contentHash,
+    version.origin.type,
+    JSON.stringify(version),
+    version.createdAt,
+  );
+  db.exec('COMMIT');
+}
+
+afterEach(() => {
+  while (databases.length > 0) databases.pop()?.close();
+});
+
+describe('generated project-store migrations', () => {
+  it('bundles a deterministic checksum and applies the initial schema once', () => {
+    const migration = BUNDLED_MIGRATIONS[0];
+    expect(migration.checksum).toBe(
+      `sha256:${createHash('sha256').update(migration.sql).digest('hex')}`,
+    );
+
+    const db = openDatabase();
+    expect(migrateProjectDatabase(db, '2026-07-11T12:00:00.000Z')).toEqual({
+      previousVersion: 0,
+      currentVersion: 1,
+      appliedMigrationIds: ['0001-initial'],
+    });
+    expect(migrateProjectDatabase(db, '2026-07-11T13:00:00.000Z')).toEqual({
+      previousVersion: 1,
+      currentVersion: 1,
+      appliedMigrationIds: [],
+    });
+    expect(pragma(db, 'application_id')).toBe(1_463_962_699);
+    expect(pragma(db, 'user_version')).toBe(1);
+    expect(schemaNames(db)).toEqual(
+      expect.arrayContaining([
+        'artifact_search',
+        'artifact_versions',
+        'artifacts',
+        'backup_snapshots',
+        'projects',
+        'store_metadata',
+        'store_migrations',
+        'write_intents',
+      ]),
+    );
+  });
+
+  it('supports a deferred artifact and first-version insert transaction', () => {
+    const db = openDatabase();
+    migrateProjectDatabase(db);
+    const records = createCoreRecords();
+    insertCoreRecords(db, records);
+
+    const projectJson = String(db.prepare('SELECT record_json FROM projects').get()?.record_json);
+    const artifactJson = String(db.prepare('SELECT record_json FROM artifacts').get()?.record_json);
+    const versionJson = String(
+      db.prepare('SELECT record_json FROM artifact_versions').get()?.record_json,
+    );
+    expect(ProjectSchema.parse(JSON.parse(projectJson))).toEqual(records.project);
+    expect(ArtifactSchema.parse(JSON.parse(artifactJson))).toEqual(records.artifact);
+    expect(ArtifactVersionSchema.parse(JSON.parse(versionJson))).toEqual(records.version);
+    expect(JSON.parse(projectJson)).toHaveProperty('futureProjectField', 'preserved');
+    expect(JSON.parse(versionJson)).toHaveProperty('futureVersionField', 'preserved');
+  });
+
+  it('rejects projection drift, unsafe SQL paths, and contradictory recovery intents', () => {
+    const projectionDb = openDatabase();
+    migrateProjectDatabase(projectionDb);
+    const records = createCoreRecords();
+    expect(() =>
+      projectionDb
+        .prepare('INSERT INTO projects VALUES (?, ?, ?, ?, ?, ?)')
+        .run(
+          1,
+          records.project.id,
+          1,
+          JSON.stringify(records.project),
+          records.project.createdAt,
+          '2026-07-11T13:00:00.000Z',
+        ),
+    ).toThrow();
+
+    const db = openDatabase();
+    migrateProjectDatabase(db);
+    insertCoreRecords(db, records);
+
+    const unsafeArtifact = {
+      ...records.artifact,
+      id: createArtifactId(),
+      relativePath: 'C:/bad.md',
+    };
+    expect(() =>
+      db
+        .prepare('INSERT INTO artifacts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(
+          unsafeArtifact.id,
+          unsafeArtifact.projectId,
+          1,
+          unsafeArtifact.artifactType.key,
+          unsafeArtifact.relativePath,
+          'c:/bad.md',
+          createArtifactVersionId(),
+          unsafeArtifact.canonicalStatus,
+          unsafeArtifact.lifecycleStatus,
+          JSON.stringify(unsafeArtifact),
+          unsafeArtifact.createdAt,
+          unsafeArtifact.updatedAt,
+        ),
+    ).toThrow();
+
+    const duplicateArtifact = ArtifactSchema.parse({
+      ...records.artifact,
+      id: createArtifactId(),
+      currentVersionId: createArtifactVersionId(),
+    });
+    expect(() =>
+      db
+        .prepare('INSERT INTO artifacts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(
+          duplicateArtifact.id,
+          duplicateArtifact.projectId,
+          1,
+          duplicateArtifact.artifactType.key,
+          duplicateArtifact.relativePath,
+          projectRelativeMarkdownPathKey(duplicateArtifact.relativePath),
+          duplicateArtifact.currentVersionId,
+          duplicateArtifact.canonicalStatus,
+          duplicateArtifact.lifecycleStatus,
+          JSON.stringify(duplicateArtifact),
+          duplicateArtifact.createdAt,
+          duplicateArtifact.updatedAt,
+        ),
+    ).toThrow();
+
+    const duplicateOrdinalContent = 'Alternative opening';
+    const duplicateOrdinal = ArtifactVersionSchema.parse({
+      ...records.version,
+      id: createArtifactVersionId(),
+      parentVersionId: records.version.id,
+      content: duplicateOrdinalContent,
+      contentHash: hashContent(duplicateOrdinalContent),
+    });
+    expect(() =>
+      db
+        .prepare('INSERT INTO artifact_versions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(
+          duplicateOrdinal.id,
+          duplicateOrdinal.projectId,
+          duplicateOrdinal.artifactId,
+          1,
+          duplicateOrdinal.ordinal,
+          duplicateOrdinal.parentVersionId,
+          duplicateOrdinal.contentHash,
+          duplicateOrdinal.origin.type,
+          JSON.stringify(duplicateOrdinal),
+          duplicateOrdinal.createdAt,
+        ),
+    ).toThrow();
+
+    const nextContent = 'Revised opening line';
+    const nextVersion = ArtifactVersionSchema.parse({
+      ...records.version,
+      id: createArtifactVersionId(),
+      ordinal: 2,
+      parentVersionId: records.version.id,
+      content: nextContent,
+      contentHash: hashContent(nextContent),
+      artifactId: createArtifactId(),
+    });
+    expect(() =>
+      db
+        .prepare(`INSERT INTO write_intents VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(
+          'intent-1',
+          1,
+          records.project.id,
+          records.artifact.id,
+          'commit-version',
+          records.version.id,
+          nextVersion.id,
+          records.artifact.relativePath,
+          projectRelativeMarkdownPathKey(records.artifact.relativePath),
+          '.writersblock/staging/intent-1.md',
+          nextVersion.contentHash,
+          JSON.stringify(nextVersion),
+          'staged',
+          records.version.createdAt,
+        ),
+    ).toThrow();
+  });
+
+  it('rejects a newer database before changing its schema', () => {
+    const db = openDatabase();
+    db.exec('CREATE TABLE sentinel (value TEXT); PRAGMA user_version = 2;');
+    const before = schemaNames(db);
+    expect(() => migrateProjectDatabase(db)).toThrowError(
+      expect.objectContaining<Partial<DatabaseMigrationError>>({ code: 'database-version-newer' }),
+    );
+    expect(pragma(db, 'user_version')).toBe(2);
+    expect(schemaNames(db)).toEqual(before);
+  });
+
+  it('rejects unrecognized and checksum-drifted databases without migration', () => {
+    const unrecognized = openDatabase();
+    unrecognized.exec('CREATE TABLE sentinel (value TEXT)');
+    expect(() => migrateProjectDatabase(unrecognized)).toThrowError(
+      expect.objectContaining<Partial<DatabaseMigrationError>>({ code: 'database-invalid' }),
+    );
+    expect(schemaNames(unrecognized)).toEqual(['sentinel']);
+
+    const drifted = openDatabase();
+    migrateProjectDatabase(drifted);
+    drifted.prepare('UPDATE store_migrations SET checksum = ?').run(`sha256:${'0'.repeat(64)}`);
+    expect(() => migrateProjectDatabase(drifted)).toThrowError(
+      expect.objectContaining<Partial<DatabaseMigrationError>>({ code: 'database-invalid' }),
+    );
+    expect(pragma(drifted, 'user_version')).toBe(1);
+  });
+});

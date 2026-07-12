@@ -255,7 +255,7 @@ export const ProjectSchema = z
   .superRefine(addTimestampOrderIssue);
 export type Project = z.infer<typeof ProjectSchema>;
 
-const ProjectRelativeMarkdownPathSchema = z
+export const ProjectRelativeMarkdownPathSchema = z
   .string()
   .min(1)
   .max(1_024)
@@ -264,6 +264,9 @@ const ProjectRelativeMarkdownPathSchema = z
     if (
       path.startsWith('/') ||
       path.includes('\\') ||
+      path.includes('\0') ||
+      /^[a-zA-Z]:/.test(path) ||
+      path !== path.normalize('NFC') ||
       segments.some((segment) => segment === '' || segment === '.' || segment === '..')
     ) {
       context.addIssue({
@@ -277,7 +280,19 @@ const ProjectRelativeMarkdownPathSchema = z
         message: 'Canonical artifact paths must use the .md extension',
       });
     }
+    if (segments[0]?.toLowerCase() === '.writersblock') {
+      context.addIssue({
+        code: 'custom',
+        message: 'Canonical artifact paths cannot use the reserved .writersblock directory',
+      });
+    }
   });
+
+export type ProjectRelativeMarkdownPath = z.infer<typeof ProjectRelativeMarkdownPathSchema>;
+
+export function projectRelativeMarkdownPathKey(path: ProjectRelativeMarkdownPath): string {
+  return ProjectRelativeMarkdownPathSchema.parse(path).normalize('NFC').toLowerCase();
+}
 
 export const ArtifactSchema = z
   .object({

@@ -19,13 +19,22 @@ The persistence adapter uses Node's built-in `node:sqlite` `DatabaseSync` API.
 It is main-process-only and must sit behind the domain-oriented API of
 `libs/writing-project-store/`; Electron, filesystem, SQLite, and SQL types must
 not leak into `@writers-block/writing-project-domain` or the renderer. The store
-will depend on the domain workspace with `workspace:*` when its implementation
-lands.
+depends on the domain workspace with `workspace:*`.
 
 This is a portable project-folder design, not a global application database.
-The manifest, Markdown, hidden store database, recovery journal, and backups
-travel together. The exact paths and schemas belong to NEE-64 and later store
-implementation tickets.
+The strict root `writersblock.json` manifest points to the fixed
+`.writersblock/project.sqlite3` store. Markdown, the hidden store database,
+`.writersblock/staging/`, and `.writersblock/backups/` travel together.
+
+The checked initial schema covers only the project, artifacts, immutable
+versions, one serialized write intent, current-artifact FTS, and backup
+inventory needed by NEE-65 through NEE-67. Later features add their own tables
+instead of prematurely normalizing every durable domain record.
+
+The authoritative ordered schema is TypeScript and a repository script emits a
+checksummed, statically imported migration registry. Build and test gates compare
+the generated file byte-for-byte, so runtime code never discovers loose SQL
+files inside ASAR and generated migrations are never hand-edited.
 
 ## Runtime capability profile
 

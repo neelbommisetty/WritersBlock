@@ -1,0 +1,36 @@
+{
+  "name": "@writers-block/writing-project-store",
+  "version": "0.1.0",
+  "description": "Main-process portable Markdown and SQLite Writing Project store",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "pnpm check:migrations && tsc --project tsconfig.build.json",
+    "check:migrations": "node --experimental-strip-types scripts/generate-migrations.ts --check",
+    "generate:migrations": "node --experimental-strip-types scripts/generate-migrations.ts",
+    "lint": "eslint src tests scripts",
+    "test": "pnpm check:migrations && vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit --project tsconfig.json"
+  },
+  "engines": {
+    "node": ">=22.16.0 <23"
+  },
+  "dependencies": {
+    "@writers-block/writing-project-domain": "workspace:*",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "5.9.3",
+    "vitest": "4.1.10"
+  }
+}

@@ -4,3 +4,4 @@ dist/
 **/dist/
 .turbo/
 **/.turbo/
+libs/writing-project-store/src/migrations/generated.ts
