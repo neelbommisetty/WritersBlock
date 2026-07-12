@@ -9,15 +9,18 @@ import {
   type LifecycleStatusEvent,
 } from '../contracts/desktop-api.js';
 import {
-  ActiveManuscriptResultSchema,
-  ManuscriptSaveErrorSchema,
-  ManuscriptWorkspaceErrorSchema,
-  ReadActiveManuscriptRequestSchema,
-  SaveActiveManuscriptRequestSchema,
-  SaveActiveManuscriptResultSchema,
-  type ActiveManuscriptResult,
-  type SaveActiveManuscriptResult,
-} from '../contracts/manuscript-workspace.js';
+  ArtifactSaveErrorSchema,
+  ArtifactWorkspaceErrorSchema,
+  ListProjectArtifactsRequestSchema,
+  ListProjectArtifactsResultSchema,
+  ReadArtifactRequestSchema,
+  ReadArtifactResultSchema,
+  SaveArtifactRequestSchema,
+  SaveArtifactResultSchema,
+  type ListProjectArtifactsResult,
+  type ReadArtifactResult,
+  type SaveArtifactResult,
+} from '../contracts/artifact-workspace.js';
 import {
   CancelImportRequestSchema,
   ConfirmImportRequestSchema,
@@ -64,9 +67,9 @@ const NOOP_OPERATIONAL_EVENTS: DesktopOperationalRecorder = Object.freeze({
   beginDirectorySelection: () =>
     Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginHealth: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
-  beginManuscriptSnapshot: () =>
-    Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
-  beginManuscriptSave: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
+  beginArtifactList: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
+  beginArtifactRead: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
+  beginArtifactSave: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginImportCancel: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginImportConfirm: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginImportPreview: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
@@ -102,12 +105,12 @@ function onboardingFailure(
   };
 }
 
-function manuscriptFailure(
+function artifactFailure(
   code: 'INTERNAL_ERROR' | 'INVALID_REQUEST' | 'INVALID_RESPONSE' | 'UNAUTHORIZED_SENDER',
   requestId?: string,
-): ActiveManuscriptResult {
+): Extract<ListProjectArtifactsResult | ReadArtifactResult, { ok: false }> {
   return {
-    error: ManuscriptWorkspaceErrorSchema.parse({
+    error: ArtifactWorkspaceErrorSchema.parse({
       code,
       ...(requestId === undefined ? {} : { requestId }),
     }),
@@ -115,12 +118,12 @@ function manuscriptFailure(
   };
 }
 
-function manuscriptSaveFailure(
+function artifactSaveFailure(
   code: 'INTERNAL_ERROR' | 'INVALID_REQUEST' | 'INVALID_RESPONSE' | 'UNAUTHORIZED_SENDER',
   requestId?: string,
-): SaveActiveManuscriptResult {
+): SaveArtifactResult {
   return {
-    error: ManuscriptSaveErrorSchema.parse({
+    error: ArtifactSaveErrorSchema.parse({
       code,
       recoveryAction: 'retry',
       ...(requestId === undefined ? {} : { requestId }),
@@ -227,14 +230,16 @@ export function registerApplicationIpc(options: RegisterApplicationIpcOptions): 
   });
 
   options.ipcMain.handle(
-    DESKTOP_CHANNELS.readActiveManuscript,
-    async (event, input): Promise<ActiveManuscriptResult> => {
-      const attempt = (
-        options.operationalEvents ?? NOOP_OPERATIONAL_EVENTS
-      ).beginManuscriptSnapshot();
-      const complete = (result: ActiveManuscriptResult): ActiveManuscriptResult => {
-        if (result.ok) attempt.succeeded(result.value.status);
-        else attempt.failed(result.error.code);
+    DESKTOP_CHANNELS.listProjectArtifacts,
+    async (event, input): Promise<ListProjectArtifactsResult> => {
+      const attempt = (options.operationalEvents ?? NOOP_OPERATIONAL_EVENTS).beginArtifactList();
+      const complete = (result: ListProjectArtifactsResult): ListProjectArtifactsResult => {
+        if (result.ok) {
+          attempt.succeeded(
+            result.value.status,
+            result.value.status === 'ready' ? result.value.artifacts.length : 0,
+          );
+        } else attempt.failed(result.error.code);
         return result;
       };
       let isAuthorized = false;
@@ -243,38 +248,80 @@ export function registerApplicationIpc(options: RegisterApplicationIpcOptions): 
       } catch {
         isAuthorized = false;
       }
-      if (!isAuthorized) return complete(manuscriptFailure('UNAUTHORIZED_SENDER'));
+      if (!isAuthorized) return complete(artifactFailure('UNAUTHORIZED_SENDER'));
 
-      const request = ReadActiveManuscriptRequestSchema.safeParse(input);
+      const request = ListProjectArtifactsRequestSchema.safeParse(input);
       if (!request.success) {
-        return complete(manuscriptFailure('INVALID_REQUEST', safeRequestId(input)));
+        return complete(artifactFailure('INVALID_REQUEST', safeRequestId(input)));
       }
 
       try {
-        const result = ActiveManuscriptResultSchema.safeParse(
-          await options.service.readActiveManuscript(request.data),
+        const result = ListProjectArtifactsResultSchema.safeParse(
+          await options.service.listProjectArtifacts(request.data),
         );
         if (!result.success) {
-          return complete(manuscriptFailure('INVALID_RESPONSE', request.data.requestId));
+          return complete(artifactFailure('INVALID_RESPONSE', request.data.requestId));
         }
         const responseRequestId = result.data.ok
           ? result.data.requestId
           : result.data.error.requestId;
         if (responseRequestId !== request.data.requestId) {
-          return complete(manuscriptFailure('INVALID_RESPONSE', request.data.requestId));
+          return complete(artifactFailure('INVALID_RESPONSE', request.data.requestId));
         }
         return complete(result.data);
       } catch {
-        return complete(manuscriptFailure('INTERNAL_ERROR', request.data.requestId));
+        return complete(artifactFailure('INTERNAL_ERROR', request.data.requestId));
       }
     },
   );
 
   options.ipcMain.handle(
-    DESKTOP_CHANNELS.saveActiveManuscript,
-    async (event, input): Promise<SaveActiveManuscriptResult> => {
-      const attempt = (options.operationalEvents ?? NOOP_OPERATIONAL_EVENTS).beginManuscriptSave();
-      const complete = (result: SaveActiveManuscriptResult): SaveActiveManuscriptResult => {
+    DESKTOP_CHANNELS.readArtifact,
+    async (event, input): Promise<ReadArtifactResult> => {
+      const attempt = (options.operationalEvents ?? NOOP_OPERATIONAL_EVENTS).beginArtifactRead();
+      const complete = (result: ReadArtifactResult): ReadArtifactResult => {
+        if (result.ok) attempt.succeeded(result.value.status);
+        else attempt.failed(result.error.code);
+        return result;
+      };
+      let isAuthorized = false;
+      try {
+        isAuthorized = options.isAuthorizedSender(event);
+      } catch {
+        isAuthorized = false;
+      }
+      if (!isAuthorized) return complete(artifactFailure('UNAUTHORIZED_SENDER'));
+
+      const request = ReadArtifactRequestSchema.safeParse(input);
+      if (!request.success) {
+        return complete(artifactFailure('INVALID_REQUEST', safeRequestId(input)));
+      }
+
+      try {
+        const result = ReadArtifactResultSchema.safeParse(
+          await options.service.readArtifact(request.data),
+        );
+        if (!result.success) {
+          return complete(artifactFailure('INVALID_RESPONSE', request.data.requestId));
+        }
+        const responseRequestId = result.data.ok
+          ? result.data.requestId
+          : result.data.error.requestId;
+        if (responseRequestId !== request.data.requestId) {
+          return complete(artifactFailure('INVALID_RESPONSE', request.data.requestId));
+        }
+        return complete(result.data);
+      } catch {
+        return complete(artifactFailure('INTERNAL_ERROR', request.data.requestId));
+      }
+    },
+  );
+
+  options.ipcMain.handle(
+    DESKTOP_CHANNELS.saveArtifact,
+    async (event, input): Promise<SaveArtifactResult> => {
+      const attempt = (options.operationalEvents ?? NOOP_OPERATIONAL_EVENTS).beginArtifactSave();
+      const complete = (result: SaveArtifactResult): SaveArtifactResult => {
         if (result.ok) attempt.succeeded(result.value.status);
         else attempt.failed(result.error.code);
         return result;
@@ -286,29 +333,29 @@ export function registerApplicationIpc(options: RegisterApplicationIpcOptions): 
       } catch {
         isAuthorized = false;
       }
-      if (!isAuthorized) return complete(manuscriptSaveFailure('UNAUTHORIZED_SENDER'));
+      if (!isAuthorized) return complete(artifactSaveFailure('UNAUTHORIZED_SENDER'));
 
-      const request = SaveActiveManuscriptRequestSchema.safeParse(input);
+      const request = SaveArtifactRequestSchema.safeParse(input);
       if (!request.success) {
-        return complete(manuscriptSaveFailure('INVALID_REQUEST', safeRequestId(input)));
+        return complete(artifactSaveFailure('INVALID_REQUEST', safeRequestId(input)));
       }
 
       try {
-        const result = SaveActiveManuscriptResultSchema.safeParse(
-          await options.service.saveActiveManuscript(request.data),
+        const result = SaveArtifactResultSchema.safeParse(
+          await options.service.saveArtifact(request.data),
         );
         if (!result.success) {
-          return complete(manuscriptSaveFailure('INVALID_RESPONSE', request.data.requestId));
+          return complete(artifactSaveFailure('INVALID_RESPONSE', request.data.requestId));
         }
         const responseRequestId = result.data.ok
           ? result.data.requestId
           : result.data.error.requestId;
         if (responseRequestId !== request.data.requestId) {
-          return complete(manuscriptSaveFailure('INVALID_RESPONSE', request.data.requestId));
+          return complete(artifactSaveFailure('INVALID_RESPONSE', request.data.requestId));
         }
         return complete(result.data);
       } catch {
-        return complete(manuscriptSaveFailure('INTERNAL_ERROR', request.data.requestId));
+        return complete(artifactSaveFailure('INTERNAL_ERROR', request.data.requestId));
       }
     },
   );
@@ -367,8 +414,9 @@ export function registerApplicationIpc(options: RegisterApplicationIpcOptions): 
 
   return () => {
     options.ipcMain.removeHandler(DESKTOP_CHANNELS.health);
-    options.ipcMain.removeHandler(DESKTOP_CHANNELS.readActiveManuscript);
-    options.ipcMain.removeHandler(DESKTOP_CHANNELS.saveActiveManuscript);
+    options.ipcMain.removeHandler(DESKTOP_CHANNELS.listProjectArtifacts);
+    options.ipcMain.removeHandler(DESKTOP_CHANNELS.readArtifact);
+    options.ipcMain.removeHandler(DESKTOP_CHANNELS.saveArtifact);
     if (options.onboarding === undefined) return;
     for (const channel of [
       DESKTOP_CHANNELS.cancelImport,

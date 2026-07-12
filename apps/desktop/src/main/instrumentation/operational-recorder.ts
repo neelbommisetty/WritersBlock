@@ -1,10 +1,11 @@
 import type { DesktopError } from '../../contracts/desktop-api.js';
 import type {
-  ActiveManuscriptState,
-  ManuscriptSaveError,
-  ManuscriptWorkspaceError,
-  SaveActiveManuscriptValue,
-} from '../../contracts/manuscript-workspace.js';
+  ArtifactSaveError,
+  ArtifactSnapshot,
+  ArtifactWorkspaceError,
+  ProjectArtifactInventoryState,
+  SaveArtifactValue,
+} from '../../contracts/artifact-workspace.js';
 import type { OnboardingError } from '../../contracts/project-onboarding.js';
 import type { ProjectId } from '@writers-block/writing-project-domain';
 import type { DesktopOperationalEvent } from './desktop-events.js';
@@ -20,14 +21,19 @@ export interface HealthOperationalAttempt {
   succeeded(): void;
 }
 
-export interface ManuscriptSnapshotOperationalAttempt {
-  failed(code: ManuscriptWorkspaceError['code']): void;
-  succeeded(state: ActiveManuscriptState['status']): void;
+export interface ArtifactListOperationalAttempt {
+  failed(code: ArtifactWorkspaceError['code']): void;
+  succeeded(state: ProjectArtifactInventoryState['status'], artifactCount: number): void;
 }
 
-export interface ManuscriptSaveOperationalAttempt {
-  failed(code: ManuscriptSaveError['code']): void;
-  succeeded(status: SaveActiveManuscriptValue['status']): void;
+export interface ArtifactReadOperationalAttempt {
+  failed(code: ArtifactWorkspaceError['code']): void;
+  succeeded(state: ArtifactSnapshot['status']): void;
+}
+
+export interface ArtifactSaveOperationalAttempt {
+  failed(code: ArtifactSaveError['code']): void;
+  succeeded(status: SaveArtifactValue['status']): void;
 }
 
 export type ProjectOperation = 'create' | 'open' | 'recent';
@@ -68,8 +74,9 @@ export interface ImportCancelOperationalAttempt {
 export interface DesktopOperationalRecorder {
   beginDirectorySelection(purpose: DirectorySelectionPurpose): DirectorySelectionOperationalAttempt;
   beginHealth(): HealthOperationalAttempt;
-  beginManuscriptSnapshot(): ManuscriptSnapshotOperationalAttempt;
-  beginManuscriptSave(): ManuscriptSaveOperationalAttempt;
+  beginArtifactList(): ArtifactListOperationalAttempt;
+  beginArtifactRead(): ArtifactReadOperationalAttempt;
+  beginArtifactSave(): ArtifactSaveOperationalAttempt;
   beginImportCancel(): ImportCancelOperationalAttempt;
   beginImportConfirm(): ImportConfirmOperationalAttempt;
   beginImportPreview(): ImportPreviewOperationalAttempt;
@@ -199,36 +206,37 @@ export function createDesktopOperationalRecorder({
         },
       });
     },
-    beginManuscriptSnapshot(): ManuscriptSnapshotOperationalAttempt {
+    beginArtifactList(): ArtifactListOperationalAttempt {
       const startedAt = readNow();
       let completed = false;
       return Object.freeze({
-        failed(errorCode: ManuscriptWorkspaceError['code']): void {
+        failed(errorCode: ArtifactWorkspaceError['code']): void {
           if (completed) return;
           completed = true;
           try {
             write({
               ...commonFields(startedAt),
               errorCode,
-              event: 'desktop.manuscript.snapshot.failed',
+              event: 'desktop.artifact.list.failed',
               method: 'INVOKE',
               outcome: 'failure',
-              route: 'workspace:read-active-manuscript',
+              route: 'workspace:list-artifacts',
             });
           } catch {
             // Version or clock adapters are contained like sink failures.
           }
         },
-        succeeded(state: ActiveManuscriptState['status']): void {
+        succeeded(state: ProjectArtifactInventoryState['status'], artifactCount: number): void {
           if (completed) return;
           completed = true;
           try {
             write({
               ...commonFields(startedAt),
-              event: 'desktop.manuscript.snapshot.succeeded',
+              artifactCount,
+              event: 'desktop.artifact.list.succeeded',
               method: 'INVOKE',
               outcome: 'success',
-              route: 'workspace:read-active-manuscript',
+              route: 'workspace:list-artifacts',
               state,
             });
           } catch {
@@ -237,36 +245,74 @@ export function createDesktopOperationalRecorder({
         },
       });
     },
-    beginManuscriptSave(): ManuscriptSaveOperationalAttempt {
+    beginArtifactRead(): ArtifactReadOperationalAttempt {
       const startedAt = readNow();
       let completed = false;
       return Object.freeze({
-        failed(errorCode: ManuscriptSaveError['code']): void {
+        failed(errorCode: ArtifactWorkspaceError['code']): void {
           if (completed) return;
           completed = true;
           try {
             write({
               ...commonFields(startedAt),
               errorCode,
-              event: 'desktop.manuscript.save.failed',
+              event: 'desktop.artifact.read.failed',
               method: 'INVOKE',
               outcome: 'failure',
-              route: 'workspace:save-active-manuscript',
+              route: 'workspace:read-artifact',
             });
           } catch {
             // Version or clock adapters are contained like sink failures.
           }
         },
-        succeeded(status: SaveActiveManuscriptValue['status']): void {
+        succeeded(state: ArtifactSnapshot['status']): void {
           if (completed) return;
           completed = true;
           try {
             write({
               ...commonFields(startedAt),
-              event: 'desktop.manuscript.save.succeeded',
+              event: 'desktop.artifact.read.succeeded',
               method: 'INVOKE',
               outcome: 'success',
-              route: 'workspace:save-active-manuscript',
+              route: 'workspace:read-artifact',
+              state,
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+      });
+    },
+    beginArtifactSave(): ArtifactSaveOperationalAttempt {
+      const startedAt = readNow();
+      let completed = false;
+      return Object.freeze({
+        failed(errorCode: ArtifactSaveError['code']): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              errorCode,
+              event: 'desktop.artifact.save.failed',
+              method: 'INVOKE',
+              outcome: 'failure',
+              route: 'workspace:save-artifact',
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+        succeeded(status: SaveArtifactValue['status']): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              event: 'desktop.artifact.save.succeeded',
+              method: 'INVOKE',
+              outcome: 'success',
+              route: 'workspace:save-artifact',
               status,
             });
           } catch {

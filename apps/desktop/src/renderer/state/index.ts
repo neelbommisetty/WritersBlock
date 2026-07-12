@@ -6,23 +6,34 @@ export type {
 } from './health-controller.js';
 export { useWorkspaceState, WorkspaceStateProvider } from './workspace-context.js';
 export type { WorkspaceContextValue, WorkspaceStateProviderProps } from './workspace-context.js';
-export { createManuscriptController } from './manuscript-controller.js';
+export { createArtifactController } from './artifact-controller.js';
+export type { ArtifactController, ArtifactControllerDependencies } from './artifact-controller.js';
+export { artifactWorkspaceReducer, INITIAL_ARTIFACT_WORKSPACE_STATE } from './artifact-state.js';
 export type {
-  ManuscriptController,
-  ManuscriptControllerDependencies,
-} from './manuscript-controller.js';
+  ArtifactSaveFailureReason,
+  ArtifactSaveState,
+  ArtifactWorkspaceAction,
+  ArtifactWorkspaceCommand,
+  ArtifactWorkspaceDispatch,
+  ArtifactWorkspaceState,
+} from './artifact-state.js';
+export { createProjectNavigatorController } from './project-navigator-controller.js';
+export type {
+  ProjectNavigatorController,
+  ProjectNavigatorControllerDependencies,
+} from './project-navigator-controller.js';
 export {
-  INITIAL_MANUSCRIPT_WORKSPACE_STATE,
-  manuscriptWorkspaceReducer,
-} from './manuscript-state.js';
+  groupProjectArtifacts,
+  INITIAL_PROJECT_NAVIGATOR_STATE,
+  preferredArtifact,
+  projectNavigatorReducer,
+} from './project-navigator-state.js';
 export type {
-  ManuscriptSaveFailureReason,
-  ManuscriptSaveState,
-  ManuscriptWorkspaceAction,
-  ManuscriptWorkspaceCommand,
-  ManuscriptWorkspaceDispatch,
-  ManuscriptWorkspaceState,
-} from './manuscript-state.js';
+  ProjectArtifactGroup,
+  ProjectArtifactSummary,
+  ProjectNavigatorAction,
+  ProjectNavigatorState,
+} from './project-navigator-state.js';
 export { createOnboardingController } from './onboarding-controller.js';
 export type {
   ConfirmProjectImportInput,

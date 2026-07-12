@@ -10,8 +10,9 @@ MVP. `apps/desktop` now contains the runnable Electron scaffold: an isolated
 main process, a bundled CommonJS preload, and a browser-only React renderer.
 It renders the semantic Project, Work, and Collaboration shell with typed
 desktop health, a writer-facing create/open/import onboarding flow, editable
-import review, a minimal raw Markdown manuscript editor with stable selection
-ranges, honest unavailable states, and generic recovery UI.
+import review, a grouped project navigator, and a minimal raw Markdown artifact
+editor with stable cross-space selection, honest unavailable states, and generic
+recovery UI.
 
 The revision-first product contract is approved, and the provider-, storage-,
 and UI-independent Writing Project model lives in
@@ -30,10 +31,10 @@ default-deny navigation and permission policy, and window-scoped native
 directory grants for create, open, and import onboarding. Renderer requests use
 opaque one-shot grants and import item IDs; import-source content, local paths,
 hashes, SQLite, and raw Electron capabilities remain main-process only. The Work
-space can request one bounded active-manuscript snapshot and explicitly save a
-draft through separate named bridges. Main constructs the next immutable domain
-version and delegates the durable Markdown/SQLite write to the store
-coordinator. Import
+space can request a bounded content-free active-artifact index, read one exact
+selected Markdown artifact, and explicitly save its draft through separate
+named bridges. Main constructs the next immutable domain version and delegates
+the durable Markdown/SQLite write to the store coordinator. Import
 destinations use an explicit parent-folder grant plus a validated new directory
 name so atomic publication still targets an absent final directory. New reusable code belongs
 in the workspace layout defined in [AGENTS.md](./AGENTS.md):
@@ -50,11 +51,10 @@ directory-import counts, selection state, and a project ID when one exists.
 They never include paths, directory labels, request/grant/preview IDs, hashes,
 project or manuscript prose, raw errors, or credentials.
 
-Active manuscript reads use the separate `desktop.manuscript.snapshot.*` event
-family. It records only duration, outcome, fixed route/method, bounded snapshot
-state, or safe error code—never manuscript identity or content.
-Explicit saves follow the same rule through `desktop.manuscript.save.*`, with
-only saved/unchanged state or a bounded safe error code.
+Artifact inventory, reads, and saves use the separate `desktop.artifact.list.*`,
+`desktop.artifact.read.*`, and `desktop.artifact.save.*` event families. They
+record only duration, outcome, fixed route/method, bounded count/state/status,
+or safe error code—never artifact identity, type, title, path, or content.
 
 The reviewed Electron, build, packaging, IPC, renderer-state, and test choices
 for the desktop scaffold are recorded in the

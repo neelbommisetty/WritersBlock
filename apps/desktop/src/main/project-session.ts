@@ -11,11 +11,13 @@ import {
 import { ProjectStoreError, type WritingProjectStore } from '@writers-block/writing-project-store';
 
 import {
-  ActiveManuscriptStateSchema,
-  MAX_RENDERER_MANUSCRIPT_CHARACTERS,
-  type ActiveManuscriptState,
-  type SaveActiveManuscriptValue,
-} from '../contracts/manuscript-workspace.js';
+  ArtifactSnapshotSchema,
+  MAX_RENDERER_ARTIFACT_CHARACTERS,
+  ProjectArtifactInventoryStateSchema,
+  type ArtifactSnapshot,
+  type ProjectArtifactInventoryState,
+  type SaveArtifactValue,
+} from '../contracts/artifact-workspace.js';
 import { ProjectSummarySchema, type ProjectSummary } from '../contracts/project-onboarding.js';
 
 export interface ProjectSession {
@@ -23,21 +25,25 @@ export interface ProjectSession {
   close(): void;
   current(): ProjectSummary | undefined;
   hasPendingSave(): boolean;
-  readActiveManuscript(): ActiveManuscriptState;
-  saveActiveManuscript(input: SaveActiveManuscriptInput): Promise<SaveActiveManuscriptValue>;
+  listProjectArtifacts(): ProjectArtifactInventoryState;
+  readArtifact(input: ReadArtifactInput): ArtifactSnapshot;
+  saveArtifact(input: SaveArtifactInput): Promise<SaveArtifactValue>;
   waitForPendingSaves(): Promise<void>;
 }
 
-export interface SaveActiveManuscriptInput {
+export interface ReadArtifactInput {
   readonly artifactId: ArtifactId;
-  readonly baseVersionId: ArtifactVersionId;
-  readonly content: string;
   readonly projectId: ProjectId;
 }
 
-export type ProjectSessionSaveErrorCode =
+export interface SaveArtifactInput extends ReadArtifactInput {
+  readonly baseVersionId: ArtifactVersionId;
+  readonly content: string;
+}
+
+export type ProjectSessionArtifactErrorCode =
+  | 'ARTIFACT_UNAVAILABLE'
   | 'INTERNAL_ERROR'
-  | 'MANUSCRIPT_UNAVAILABLE'
   | 'NO_ACTIVE_PROJECT'
   | 'PROJECT_NEEDS_REVIEW'
   | 'RECOVERY_REQUIRED'
@@ -45,10 +51,10 @@ export type ProjectSessionSaveErrorCode =
   | 'STALE_PROJECT'
   | 'STALE_VERSION';
 
-export class ProjectSessionSaveError extends Error {
-  constructor(readonly code: ProjectSessionSaveErrorCode) {
+export class ProjectSessionArtifactError extends Error {
+  constructor(readonly code: ProjectSessionArtifactErrorCode) {
     super(code);
-    this.name = 'ProjectSessionSaveError';
+    this.name = 'ProjectSessionArtifactError';
   }
 }
 
@@ -72,49 +78,72 @@ function summarize(store: WritingProjectStore): ProjectSummary {
   });
 }
 
-function readActiveManuscript(store: WritingProjectStore): ActiveManuscriptState {
+function projectState(store: WritingProjectStore): 'needs-review' | 'ready' {
+  return store.reconciliation.status === 'needs-review' ? 'needs-review' : 'ready';
+}
+
+function compareText(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+function listProjectArtifacts(store: WritingProjectStore): ProjectArtifactInventoryState {
   const project = store.projects.get();
-  const manuscripts = store.artifacts
-    .list()
-    .filter(
-      (artifact) =>
-        artifact.artifactType.key === 'manuscript' && artifact.lifecycleStatus === 'active',
-    )
-    .sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
-  if (manuscripts.length === 0) {
-    return ActiveManuscriptStateSchema.parse({ status: 'no-manuscript' });
-  }
   const availability = new Map(
     store.artifactFiles.list().map((state) => [state.artifactId, state.status]),
   );
-  const selected = manuscripts[0];
-  const fileAvailability = availability.get(selected.id);
-  if (fileAvailability === undefined)
-    throw new Error('Active manuscript file state is unavailable.');
-  const version = store.artifacts.getVersion(selected.currentVersionId);
-  if (version === undefined) throw new Error('Active manuscript version is unavailable.');
-  const projectState = store.reconciliation.status === 'needs-review' ? 'needs-review' : 'ready';
-  if (version.content.length > MAX_RENDERER_MANUSCRIPT_CHARACTERS) {
-    return ActiveManuscriptStateSchema.parse({
-      artifactId: selected.id,
-      availability: fileAvailability,
-      projectId: project.id,
-      projectState,
-      status: 'too-large',
-      title: selected.title,
-      versionId: version.id,
+  const artifacts = store.artifacts
+    .list()
+    .filter((artifact) => artifact.lifecycleStatus === 'active')
+    .sort(
+      (left, right) =>
+        compareText(left.artifactType.key, right.artifactType.key) ||
+        compareText(left.title, right.title) ||
+        compareText(left.id, right.id),
+    )
+    .map((artifact) => {
+      const fileAvailability = availability.get(artifact.id);
+      if (fileAvailability === undefined) throw new Error('Artifact file state is unavailable.');
+      return {
+        artifactId: artifact.id,
+        artifactType: artifact.artifactType,
+        availability: fileAvailability,
+        title: artifact.title,
+      };
     });
-  }
-  return ActiveManuscriptStateSchema.parse({
-    artifactId: selected.id,
-    availability: fileAvailability,
-    content: version.content,
+  return ProjectArtifactInventoryStateSchema.parse({
+    artifacts,
     projectId: project.id,
-    projectState,
+    projectState: projectState(store),
     status: 'ready',
-    title: selected.title,
-    versionId: version.id,
   });
+}
+
+function readArtifact(store: WritingProjectStore, input: ReadArtifactInput): ArtifactSnapshot {
+  const project = store.projects.get();
+  if (project.id !== input.projectId) throw new ProjectSessionArtifactError('STALE_PROJECT');
+  const artifact = store.artifacts.get(input.artifactId);
+  if (artifact === undefined || artifact.lifecycleStatus !== 'active') {
+    throw new ProjectSessionArtifactError('ARTIFACT_UNAVAILABLE');
+  }
+  const fileAvailability = store.artifactFiles.get(artifact.id)?.status;
+  if (fileAvailability === undefined) throw new Error('Artifact file state is unavailable.');
+  const version = store.artifacts.getVersion(artifact.currentVersionId);
+  if (version === undefined || version.artifactId !== artifact.id) {
+    throw new Error('Artifact version is unavailable.');
+  }
+  const identity = {
+    artifactId: artifact.id,
+    artifactType: artifact.artifactType,
+    availability: fileAvailability,
+    projectId: project.id,
+    projectState: projectState(store),
+    title: artifact.title,
+    versionId: version.id,
+  };
+  if (version.content.length > MAX_RENDERER_ARTIFACT_CHARACTERS) {
+    return ArtifactSnapshotSchema.parse({ ...identity, status: 'too-large' });
+  }
+  return ArtifactSnapshotSchema.parse({ ...identity, content: version.content, status: 'ready' });
 }
 
 export function createProjectSession({
@@ -182,36 +211,36 @@ export function createProjectSession({
     hasPendingSave() {
       return pendingSaves.size > 0;
     },
-    readActiveManuscript() {
+    listProjectArtifacts() {
       return active === undefined
-        ? ActiveManuscriptStateSchema.parse({ status: 'no-project' })
-        : readActiveManuscript(active);
+        ? ProjectArtifactInventoryStateSchema.parse({ status: 'no-project' })
+        : listProjectArtifacts(active);
     },
-    async saveActiveManuscript(input) {
+    readArtifact(input) {
+      if (active === undefined) throw new ProjectSessionArtifactError('NO_ACTIVE_PROJECT');
+      return readArtifact(active, input);
+    },
+    async saveArtifact(input) {
       const store = active;
-      if (store === undefined) throw new ProjectSessionSaveError('NO_ACTIVE_PROJECT');
+      if (store === undefined) throw new ProjectSessionArtifactError('NO_ACTIVE_PROJECT');
       const project = store.projects.get();
-      if (project.id !== input.projectId) throw new ProjectSessionSaveError('STALE_PROJECT');
+      if (project.id !== input.projectId) throw new ProjectSessionArtifactError('STALE_PROJECT');
       if (store.reconciliation.status === 'needs-review') {
-        throw new ProjectSessionSaveError('PROJECT_NEEDS_REVIEW');
+        throw new ProjectSessionArtifactError('PROJECT_NEEDS_REVIEW');
       }
       const artifact = store.artifacts.get(input.artifactId);
-      if (
-        artifact === undefined ||
-        artifact.artifactType.key !== 'manuscript' ||
-        artifact.lifecycleStatus !== 'active'
-      ) {
-        throw new ProjectSessionSaveError('MANUSCRIPT_UNAVAILABLE');
+      if (artifact === undefined || artifact.lifecycleStatus !== 'active') {
+        throw new ProjectSessionArtifactError('ARTIFACT_UNAVAILABLE');
       }
       if (store.artifactFiles.get(artifact.id)?.status !== 'present') {
-        throw new ProjectSessionSaveError('MANUSCRIPT_UNAVAILABLE');
+        throw new ProjectSessionArtifactError('ARTIFACT_UNAVAILABLE');
       }
       if (artifact.currentVersionId !== input.baseVersionId) {
-        throw new ProjectSessionSaveError('STALE_VERSION');
+        throw new ProjectSessionArtifactError('STALE_VERSION');
       }
       const currentVersion = store.artifacts.getVersion(input.baseVersionId);
       if (currentVersion === undefined || currentVersion.artifactId !== artifact.id) {
-        throw new ProjectSessionSaveError('STALE_VERSION');
+        throw new ProjectSessionArtifactError('STALE_VERSION');
       }
       if (currentVersion.content === input.content) {
         return {
@@ -249,16 +278,16 @@ export function createProjectSession({
       } catch (error) {
         if (error instanceof ProjectStoreError) {
           if (error.code === 'reconciliation-required') {
-            throw new ProjectSessionSaveError('PROJECT_NEEDS_REVIEW');
+            throw new ProjectSessionArtifactError('PROJECT_NEEDS_REVIEW');
           }
           if (error.code === 'write-conflict') {
-            throw new ProjectSessionSaveError('SAVE_CONFLICT');
+            throw new ProjectSessionArtifactError('SAVE_CONFLICT');
           }
           if (error.code === 'store-recovery-required') {
-            throw new ProjectSessionSaveError('RECOVERY_REQUIRED');
+            throw new ProjectSessionArtifactError('RECOVERY_REQUIRED');
           }
         }
-        throw new ProjectSessionSaveError('INTERNAL_ERROR');
+        throw new ProjectSessionArtifactError('INTERNAL_ERROR');
       } finally {
         pendingSaves.delete(commit);
       }

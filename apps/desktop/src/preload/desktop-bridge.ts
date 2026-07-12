@@ -10,15 +10,18 @@ import {
   type LifecycleStatusEvent,
 } from '../contracts/desktop-api.js';
 import {
-  ActiveManuscriptResultSchema,
-  ManuscriptSaveErrorSchema,
-  ManuscriptWorkspaceErrorSchema,
-  ReadActiveManuscriptRequestSchema,
-  SaveActiveManuscriptRequestSchema,
-  SaveActiveManuscriptResultSchema,
-  type ActiveManuscriptResult,
-  type SaveActiveManuscriptResult,
-} from '../contracts/manuscript-workspace.js';
+  ArtifactSaveErrorSchema,
+  ArtifactWorkspaceErrorSchema,
+  ListProjectArtifactsRequestSchema,
+  ListProjectArtifactsResultSchema,
+  ReadArtifactRequestSchema,
+  ReadArtifactResultSchema,
+  SaveArtifactRequestSchema,
+  SaveArtifactResultSchema,
+  type ListProjectArtifactsResult,
+  type ReadArtifactResult,
+  type SaveArtifactResult,
+} from '../contracts/artifact-workspace.js';
 import {
   CancelImportRequestSchema,
   ConfirmImportRequestSchema,
@@ -77,77 +80,104 @@ function onboardingFailure(
   };
 }
 
-function manuscriptFailure(
+function artifactFailure(
   requestId: string,
   code: 'INTERNAL_ERROR' | 'INVALID_REQUEST' | 'INVALID_RESPONSE',
-): ActiveManuscriptResult {
+): Extract<ListProjectArtifactsResult | ReadArtifactResult, { ok: false }> {
   return {
-    error: ManuscriptWorkspaceErrorSchema.parse({ code, requestId }),
+    error: ArtifactWorkspaceErrorSchema.parse({ code, requestId }),
     ok: false,
   };
 }
 
-async function validateManuscriptInvoke(
+async function validateArtifactListInvoke(
   ipcRenderer: IpcRendererLike,
   input: unknown,
-): Promise<ActiveManuscriptResult> {
-  const request = ReadActiveManuscriptRequestSchema.safeParse(input);
+): Promise<ListProjectArtifactsResult> {
+  const request = ListProjectArtifactsRequestSchema.safeParse(input);
   const requestId = requestIdFrom(input);
-  if (!request.success) return manuscriptFailure(requestId, 'INVALID_REQUEST');
+  if (!request.success) return artifactFailure(requestId, 'INVALID_REQUEST');
 
   try {
-    const result = ActiveManuscriptResultSchema.safeParse(
-      await ipcRenderer.invoke(DESKTOP_CHANNELS.readActiveManuscript, request.data),
+    const result = ListProjectArtifactsResultSchema.safeParse(
+      await ipcRenderer.invoke(DESKTOP_CHANNELS.listProjectArtifacts, request.data),
     );
-    if (!result.success) return manuscriptFailure(requestId, 'INVALID_RESPONSE');
+    if (!result.success) return artifactFailure(requestId, 'INVALID_RESPONSE');
     const responseRequestId = result.data.ok ? result.data.requestId : result.data.error.requestId;
     const isUncorrelatedUnauthorized =
       !result.data.ok &&
       result.data.error.code === 'UNAUTHORIZED_SENDER' &&
       responseRequestId === undefined;
     if (!isUncorrelatedUnauthorized && responseRequestId !== requestId) {
-      return manuscriptFailure(requestId, 'INVALID_RESPONSE');
+      return artifactFailure(requestId, 'INVALID_RESPONSE');
     }
     return result.data;
   } catch {
-    return manuscriptFailure(requestId, 'INTERNAL_ERROR');
+    return artifactFailure(requestId, 'INTERNAL_ERROR');
   }
 }
 
-function manuscriptSaveFailure(
-  requestId: string,
-  code: 'INTERNAL_ERROR' | 'INVALID_REQUEST' | 'INVALID_RESPONSE',
-): SaveActiveManuscriptResult {
-  return {
-    error: ManuscriptSaveErrorSchema.parse({ code, recoveryAction: 'retry', requestId }),
-    ok: false,
-  };
-}
-
-async function validateManuscriptSaveInvoke(
+async function validateArtifactReadInvoke(
   ipcRenderer: IpcRendererLike,
   input: unknown,
-): Promise<SaveActiveManuscriptResult> {
-  const request = SaveActiveManuscriptRequestSchema.safeParse(input);
+): Promise<ReadArtifactResult> {
+  const request = ReadArtifactRequestSchema.safeParse(input);
   const requestId = requestIdFrom(input);
-  if (!request.success) return manuscriptSaveFailure(requestId, 'INVALID_REQUEST');
+  if (!request.success) return artifactFailure(requestId, 'INVALID_REQUEST');
 
   try {
-    const result = SaveActiveManuscriptResultSchema.safeParse(
-      await ipcRenderer.invoke(DESKTOP_CHANNELS.saveActiveManuscript, request.data),
+    const result = ReadArtifactResultSchema.safeParse(
+      await ipcRenderer.invoke(DESKTOP_CHANNELS.readArtifact, request.data),
     );
-    if (!result.success) return manuscriptSaveFailure(requestId, 'INVALID_RESPONSE');
+    if (!result.success) return artifactFailure(requestId, 'INVALID_RESPONSE');
     const responseRequestId = result.data.ok ? result.data.requestId : result.data.error.requestId;
     const isUncorrelatedUnauthorized =
       !result.data.ok &&
       result.data.error.code === 'UNAUTHORIZED_SENDER' &&
       responseRequestId === undefined;
     if (!isUncorrelatedUnauthorized && responseRequestId !== requestId) {
-      return manuscriptSaveFailure(requestId, 'INVALID_RESPONSE');
+      return artifactFailure(requestId, 'INVALID_RESPONSE');
     }
     return result.data;
   } catch {
-    return manuscriptSaveFailure(requestId, 'INTERNAL_ERROR');
+    return artifactFailure(requestId, 'INTERNAL_ERROR');
+  }
+}
+
+function artifactSaveFailure(
+  requestId: string,
+  code: 'INTERNAL_ERROR' | 'INVALID_REQUEST' | 'INVALID_RESPONSE',
+): SaveArtifactResult {
+  return {
+    error: ArtifactSaveErrorSchema.parse({ code, recoveryAction: 'retry', requestId }),
+    ok: false,
+  };
+}
+
+async function validateArtifactSaveInvoke(
+  ipcRenderer: IpcRendererLike,
+  input: unknown,
+): Promise<SaveArtifactResult> {
+  const request = SaveArtifactRequestSchema.safeParse(input);
+  const requestId = requestIdFrom(input);
+  if (!request.success) return artifactSaveFailure(requestId, 'INVALID_REQUEST');
+
+  try {
+    const result = SaveArtifactResultSchema.safeParse(
+      await ipcRenderer.invoke(DESKTOP_CHANNELS.saveArtifact, request.data),
+    );
+    if (!result.success) return artifactSaveFailure(requestId, 'INVALID_RESPONSE');
+    const responseRequestId = result.data.ok ? result.data.requestId : result.data.error.requestId;
+    const isUncorrelatedUnauthorized =
+      !result.data.ok &&
+      result.data.error.code === 'UNAUTHORIZED_SENDER' &&
+      responseRequestId === undefined;
+    if (!isUncorrelatedUnauthorized && responseRequestId !== requestId) {
+      return artifactSaveFailure(requestId, 'INVALID_RESPONSE');
+    }
+    return result.data;
+  } catch {
+    return artifactSaveFailure(requestId, 'INTERNAL_ERROR');
   }
 }
 
@@ -261,6 +291,9 @@ export function createDesktopBridge(ipcRenderer: IpcRendererLike): DesktopApi {
         });
       }
     },
+    listProjectArtifacts(input) {
+      return validateArtifactListInvoke(ipcRenderer, input);
+    },
     openProject(input) {
       return validateOnboardingInvoke(
         ipcRenderer,
@@ -288,11 +321,11 @@ export function createDesktopBridge(ipcRenderer: IpcRendererLike): DesktopApi {
         ImportPreviewResultSchema,
       );
     },
-    readActiveManuscript(input) {
-      return validateManuscriptInvoke(ipcRenderer, input);
+    readArtifact(input) {
+      return validateArtifactReadInvoke(ipcRenderer, input);
     },
-    saveActiveManuscript(input) {
-      return validateManuscriptSaveInvoke(ipcRenderer, input);
+    saveArtifact(input) {
+      return validateArtifactSaveInvoke(ipcRenderer, input);
     },
     selectDirectory(input) {
       return validateOnboardingInvoke(

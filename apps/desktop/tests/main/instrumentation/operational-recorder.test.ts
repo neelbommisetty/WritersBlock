@@ -138,39 +138,46 @@ describe('desktop operational recorder', () => {
     expect(JSON.stringify(events)).not.toMatch(/path|content|manuscript|requestId|grantId/iu);
   });
 
-  it('records manuscript snapshot state without manuscript content or identity', () => {
+  it('records artifact list and read state without content or identity', () => {
     const { events, recorder } = createHarness();
-    recorder.beginManuscriptSnapshot().succeeded('ready');
-    recorder.beginManuscriptSnapshot().failed('INVALID_RESPONSE');
+    recorder.beginArtifactList().succeeded('ready', 3);
+    recorder.beginArtifactRead().succeeded('too-large');
+    recorder.beginArtifactRead().failed('INVALID_RESPONSE');
 
     expect(events).toEqual([
       expect.objectContaining({
-        event: 'desktop.manuscript.snapshot.succeeded',
-        route: 'workspace:read-active-manuscript',
+        artifactCount: 3,
+        event: 'desktop.artifact.list.succeeded',
+        route: 'workspace:list-artifacts',
         state: 'ready',
       }),
       expect.objectContaining({
+        event: 'desktop.artifact.read.succeeded',
+        route: 'workspace:read-artifact',
+        state: 'too-large',
+      }),
+      expect.objectContaining({
         errorCode: 'INVALID_RESPONSE',
-        event: 'desktop.manuscript.snapshot.failed',
+        event: 'desktop.artifact.read.failed',
       }),
     ]);
     expect(JSON.stringify(events)).not.toMatch(/content|artifactId|projectId|versionId/iu);
   });
 
-  it('records manuscript save status or bounded failure without manuscript identity', () => {
+  it('records artifact save status or bounded failure without artifact identity', () => {
     const { events, recorder } = createHarness();
-    recorder.beginManuscriptSave().succeeded('unchanged');
-    recorder.beginManuscriptSave().failed('SAVE_CONFLICT');
+    recorder.beginArtifactSave().succeeded('unchanged');
+    recorder.beginArtifactSave().failed('SAVE_CONFLICT');
 
     expect(events).toEqual([
       expect.objectContaining({
-        event: 'desktop.manuscript.save.succeeded',
-        route: 'workspace:save-active-manuscript',
+        event: 'desktop.artifact.save.succeeded',
+        route: 'workspace:save-artifact',
         status: 'unchanged',
       }),
       expect.objectContaining({
         errorCode: 'SAVE_CONFLICT',
-        event: 'desktop.manuscript.save.failed',
+        event: 'desktop.artifact.save.failed',
       }),
     ]);
     expect(JSON.stringify(events)).not.toMatch(

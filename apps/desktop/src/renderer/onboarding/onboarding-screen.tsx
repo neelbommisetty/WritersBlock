@@ -1,7 +1,6 @@
 import {
   ArrowDown,
   ArrowUp,
-  BookOpenText,
   Check,
   FileInput,
   FolderOpen,
@@ -583,42 +582,6 @@ function ImportRow({
   );
 }
 
-function ActiveProject({ state }: { readonly state: OnboardingState }) {
-  const project = state.activeProject;
-  if (project === null) return null;
-  return (
-    <div className="active-project">
-      <div className="active-project__mark" aria-hidden="true">
-        <BookOpenText />
-      </div>
-      <div>
-        <p className="onboarding-step">Project open</p>
-        <h3>{project.name}</h3>
-        <p>{project.description ?? 'This project is ready for its first writing artifact.'}</p>
-      </div>
-      <dl className="active-project__facts">
-        <div>
-          <dt>Artifacts</dt>
-          <dd>{project.artifactCount}</dd>
-        </div>
-        <div>
-          <dt>Project state</dt>
-          <dd>{project.reconciliationStatus === 'clean' ? 'Ready' : 'Needs review'}</dd>
-        </div>
-        <div>
-          <dt>Startup</dt>
-          <dd>{project.startupStatus === 'restored' ? 'Restored safely' : 'Normal'}</dd>
-        </div>
-      </dl>
-      <p className="active-project__next">
-        {project.artifactCount > 0
-          ? 'Open Work to edit and save the active manuscript.'
-          : 'Create or import an artifact in the next writing slice.'}
-      </p>
-    </div>
-  );
-}
-
 function FailureNotice({
   controller,
   state,
@@ -681,8 +644,6 @@ export interface OnboardingScreenProps {
 
 export function OnboardingScreen({ controller, state }: OnboardingScreenProps) {
   const pending = pendingLabel(state);
-  if (state.activeProject !== null) return <ActiveProject state={state} />;
-
   return (
     <div className="onboarding-screen">
       <FailureNotice controller={controller} state={state} />

@@ -10,14 +10,25 @@ import {
 } from 'react';
 
 import type { DesktopApi } from '../../contracts/desktop-api.js';
-import { createHealthController } from './health-controller.js';
-import { createManuscriptController, type ManuscriptController } from './manuscript-controller.js';
+import { createArtifactController, type ArtifactController } from './artifact-controller.js';
 import {
-  INITIAL_MANUSCRIPT_WORKSPACE_STATE,
-  manuscriptWorkspaceReducer,
-  type ManuscriptWorkspaceDispatch,
-  type ManuscriptWorkspaceState,
-} from './manuscript-state.js';
+  artifactWorkspaceReducer,
+  INITIAL_ARTIFACT_WORKSPACE_STATE,
+  type ArtifactWorkspaceDispatch,
+  type ArtifactWorkspaceState,
+} from './artifact-state.js';
+import { createHealthController } from './health-controller.js';
+import {
+  createProjectNavigatorController,
+  type ProjectNavigatorController,
+} from './project-navigator-controller.js';
+import {
+  INITIAL_PROJECT_NAVIGATOR_STATE,
+  preferredArtifact,
+  projectNavigatorReducer,
+  type ProjectNavigatorAction,
+  type ProjectNavigatorState,
+} from './project-navigator-state.js';
 import { createOnboardingController, type OnboardingController } from './onboarding-controller.js';
 import {
   INITIAL_ONBOARDING_STATE,
@@ -32,12 +43,15 @@ import {
 } from './workspace-state.js';
 
 export interface WorkspaceContextValue {
+  readonly artifact: ArtifactWorkspaceState;
+  readonly artifactController: ArtifactController;
+  readonly artifactDispatch: ArtifactWorkspaceDispatch;
   readonly checkHealth: () => Promise<void>;
   readonly onboarding: OnboardingState;
   readonly onboardingController: OnboardingController;
-  readonly manuscript: ManuscriptWorkspaceState;
-  readonly manuscriptController: ManuscriptController;
-  readonly manuscriptDispatch: ManuscriptWorkspaceDispatch;
+  readonly projectNavigator: ProjectNavigatorState;
+  readonly projectNavigatorController: ProjectNavigatorController;
+  readonly projectNavigatorDispatch: (action: ProjectNavigatorAction) => void;
   readonly selectSpace: (space: WorkspaceSpace) => void;
   readonly state: WorkspaceState;
 }
@@ -54,12 +68,16 @@ export function WorkspaceStateProvider({
 }: WorkspaceStateProviderProps) {
   const [state, dispatch] = useReducer(workspaceReducer, INITIAL_WORKSPACE_STATE);
   const [onboarding, onboardingDispatch] = useReducer(onboardingReducer, INITIAL_ONBOARDING_STATE);
-  const [manuscript, manuscriptReducerDispatch] = useReducer(
-    manuscriptWorkspaceReducer,
-    INITIAL_MANUSCRIPT_WORKSPACE_STATE,
+  const [artifact, artifactReducerDispatch] = useReducer(
+    artifactWorkspaceReducer,
+    INITIAL_ARTIFACT_WORKSPACE_STATE,
   );
-  const manuscriptRef = useRef(manuscript);
-  manuscriptRef.current = manuscript;
+  const [projectNavigator, projectNavigatorDispatch] = useReducer(
+    projectNavigatorReducer,
+    INITIAL_PROJECT_NAVIGATOR_STATE,
+  );
+  const artifactRef = useRef(artifact);
+  artifactRef.current = artifact;
   const onboardingRef = useRef(onboarding);
   onboardingRef.current = onboarding;
   const healthController = useMemo(() => createHealthController({ api, dispatch }), [api]);
@@ -72,28 +90,36 @@ export function WorkspaceStateProvider({
       }),
     [api],
   );
-  const manuscriptController = useMemo(
+  const artifactController = useMemo(
     () =>
-      createManuscriptController({
+      createArtifactController({
         api,
-        dispatch: manuscriptReducerDispatch,
-        getState: () => manuscriptRef.current,
+        dispatch: artifactReducerDispatch,
+        getState: () => artifactRef.current,
       }),
     [api],
   );
-  const manuscriptDispatch = useCallback<ManuscriptWorkspaceDispatch>(
+  const projectNavigatorController = useMemo(
+    () => createProjectNavigatorController({ api, dispatch: projectNavigatorDispatch }),
+    [api],
+  );
+  const artifactDispatch = useCallback<ArtifactWorkspaceDispatch>(
     (action) => {
-      if (action.type === 'manuscript-save-requested') {
-        void manuscriptController.save();
+      if (action.type === 'artifact-save-requested') {
+        void artifactController.save();
         return;
       }
-      if (action.type === 'manuscript-reload-requested') {
-        void manuscriptController.load();
+      if (action.type === 'artifact-reload-requested') {
+        void artifactController.reload();
         return;
       }
-      manuscriptReducerDispatch(action);
+      if (action.type === 'artifact-open-requested') {
+        void artifactController.load(action.projectId, action.artifactId);
+        return;
+      }
+      artifactReducerDispatch(action);
     },
-    [manuscriptController],
+    [artifactController],
   );
 
   useEffect(() => healthController.start(), [healthController]);
@@ -101,11 +127,27 @@ export function WorkspaceStateProvider({
   const activeProjectId = onboarding.activeProject?.id;
   useEffect(() => {
     if (activeProjectId === undefined) {
-      manuscriptController.clear();
+      artifactController.clear();
+      projectNavigatorController.clear();
       return;
     }
-    void manuscriptController.load();
-  }, [activeProjectId, manuscriptController]);
+    artifactController.clear();
+    void projectNavigatorController.load();
+  }, [activeProjectId, artifactController, projectNavigatorController]);
+
+  useEffect(() => {
+    if (
+      projectNavigator.status !== 'ready' ||
+      projectNavigator.artifacts.length === 0 ||
+      artifact.status !== 'idle'
+    ) {
+      return;
+    }
+    const initial = preferredArtifact(projectNavigator.artifacts);
+    if (initial !== undefined) {
+      void artifactController.load(projectNavigator.projectId, initial.artifactId);
+    }
+  }, [artifact.status, artifactController, projectNavigator]);
 
   const selectSpace = useCallback((space: WorkspaceSpace): void => {
     dispatch({ space, type: 'space-selected' });
@@ -116,21 +158,27 @@ export function WorkspaceStateProvider({
   );
   const value = useMemo(
     () => ({
+      artifact,
+      artifactController,
+      artifactDispatch,
       checkHealth,
-      manuscript,
-      manuscriptController,
-      manuscriptDispatch,
       onboarding,
       onboardingController,
+      projectNavigator,
+      projectNavigatorController,
+      projectNavigatorDispatch,
       selectSpace,
       state,
     }),
     [
       checkHealth,
-      manuscript,
-      manuscriptController,
+      artifact,
+      artifactController,
+      artifactDispatch,
       onboarding,
       onboardingController,
+      projectNavigator,
+      projectNavigatorController,
       selectSpace,
       state,
     ],

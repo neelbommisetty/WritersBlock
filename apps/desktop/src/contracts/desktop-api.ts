@@ -15,11 +15,13 @@ import type {
   SelectDirectoryRequest,
 } from './project-onboarding.js';
 import type {
-  ActiveManuscriptResult,
-  ReadActiveManuscriptRequest,
-  SaveActiveManuscriptRequest,
-  SaveActiveManuscriptResult,
-} from './manuscript-workspace.js';
+  ListProjectArtifactsRequest,
+  ListProjectArtifactsResult,
+  ReadArtifactRequest,
+  ReadArtifactResult,
+  SaveArtifactRequest,
+  SaveArtifactResult,
+} from './artifact-workspace.js';
 
 export const DESKTOP_PROTOCOL_VERSION = 1 as const;
 
@@ -32,8 +34,9 @@ export const DESKTOP_CHANNELS = {
   openProject: 'project:open',
   openRecentProject: 'project:open-recent',
   previewImport: 'project:preview-import',
-  readActiveManuscript: 'workspace:read-active-manuscript',
-  saveActiveManuscript: 'workspace:save-active-manuscript',
+  listProjectArtifacts: 'workspace:list-artifacts',
+  readArtifact: 'workspace:read-artifact',
+  saveArtifact: 'workspace:save-artifact',
   selectDirectory: 'project:select-directory',
 } as const;
 
@@ -101,8 +104,9 @@ export interface DesktopApi {
   openProject(request: OpenProjectRequest): Promise<ProjectOperationResult>;
   openRecentProject(request: OpenRecentProjectRequest): Promise<RecentProjectResult>;
   previewImport(request: PreviewImportRequest): Promise<ImportPreviewResult>;
-  readActiveManuscript(request: ReadActiveManuscriptRequest): Promise<ActiveManuscriptResult>;
-  saveActiveManuscript(request: SaveActiveManuscriptRequest): Promise<SaveActiveManuscriptResult>;
+  listProjectArtifacts(request: ListProjectArtifactsRequest): Promise<ListProjectArtifactsResult>;
+  readArtifact(request: ReadArtifactRequest): Promise<ReadArtifactResult>;
+  saveArtifact(request: SaveArtifactRequest): Promise<SaveArtifactResult>;
   selectDirectory(request: SelectDirectoryRequest): Promise<DirectorySelectionResult>;
   onLifecycleStatus(listener: (event: LifecycleStatusEvent) => void): () => void;
 }

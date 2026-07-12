@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  BUILTIN_ARTIFACT_TYPES,
   createArtifactId,
   createArtifactVersionId,
   createProjectId,
@@ -64,12 +65,13 @@ describe('preload desktop bridge', () => {
       'confirmImport',
       'createProject',
       'health',
+      'listProjectArtifacts',
       'onLifecycleStatus',
       'openProject',
       'openRecentProject',
       'previewImport',
-      'readActiveManuscript',
-      'saveActiveManuscript',
+      'readArtifact',
+      'saveArtifact',
       'selectDirectory',
     ]);
     expect(Object.isFrozen(bridge)).toBe(true);
@@ -100,32 +102,67 @@ describe('preload desktop bridge', () => {
     expect(JSON.stringify(failed)).not.toContain('native transport secret');
   });
 
-  it('validates and correlates the active manuscript invocation', async () => {
+  it('validates and correlates artifact inventory and exact artifact reads', async () => {
     const ipc = new FakeRenderer();
     const bridge = createDesktopBridge(ipc);
     const request = { protocolVersion: 1 as const, requestId: randomUUID() };
-    const value = { status: 'no-manuscript' as const };
-    ipc.invoke.mockResolvedValue({ ok: true, requestId: request.requestId, value });
+    const projectId = createProjectId();
+    const artifactId = createArtifactId();
+    const versionId = createArtifactVersionId();
+    const inventory = {
+      artifacts: [
+        {
+          artifactId,
+          artifactType: { key: 'scene-notes', label: 'Scene notes' },
+          availability: 'present' as const,
+          title: 'Arrival',
+        },
+      ],
+      projectId,
+      projectState: 'ready' as const,
+      status: 'ready' as const,
+    };
+    ipc.invoke.mockResolvedValueOnce({ ok: true, requestId: request.requestId, value: inventory });
 
-    await expect(bridge.readActiveManuscript(request)).resolves.toEqual({
+    await expect(bridge.listProjectArtifacts(request)).resolves.toEqual({
       ok: true,
       requestId: request.requestId,
-      value,
+      value: inventory,
     });
-    expect(ipc.invoke).toHaveBeenCalledWith(DESKTOP_CHANNELS.readActiveManuscript, request);
+    expect(ipc.invoke).toHaveBeenCalledWith(DESKTOP_CHANNELS.listProjectArtifacts, request);
+
+    const readRequest = { ...request, artifactId, projectId };
+    const snapshot = {
+      artifactId,
+      artifactType: BUILTIN_ARTIFACT_TYPES.outline,
+      availability: 'present' as const,
+      content: '# Exact outline',
+      projectId,
+      projectState: 'ready' as const,
+      status: 'ready' as const,
+      title: 'Outline',
+      versionId,
+    };
+    ipc.invoke.mockResolvedValueOnce({ ok: true, requestId: request.requestId, value: snapshot });
+    await expect(bridge.readArtifact(readRequest)).resolves.toEqual({
+      ok: true,
+      requestId: request.requestId,
+      value: snapshot,
+    });
+    expect(ipc.invoke).toHaveBeenLastCalledWith(DESKTOP_CHANNELS.readArtifact, readRequest);
 
     ipc.invoke.mockResolvedValue({
       ok: true,
       requestId: randomUUID(),
-      value,
+      value: snapshot,
     });
-    await expect(bridge.readActiveManuscript(request)).resolves.toMatchObject({
+    await expect(bridge.readArtifact(readRequest)).resolves.toMatchObject({
       error: { code: 'INVALID_RESPONSE', requestId: request.requestId },
       ok: false,
     });
   });
 
-  it('validates and correlates manuscript saves without leaking transport failures', async () => {
+  it('validates and correlates artifact saves without leaking transport failures', async () => {
     const ipc = new FakeRenderer();
     const bridge = createDesktopBridge(ipc);
     const request = {
@@ -145,15 +182,15 @@ describe('preload desktop bridge', () => {
     };
     ipc.invoke.mockResolvedValueOnce({ ok: true, requestId: request.requestId, value });
 
-    await expect(bridge.saveActiveManuscript(request)).resolves.toEqual({
+    await expect(bridge.saveArtifact(request)).resolves.toEqual({
       ok: true,
       requestId: request.requestId,
       value,
     });
-    expect(ipc.invoke).toHaveBeenCalledWith(DESKTOP_CHANNELS.saveActiveManuscript, request);
+    expect(ipc.invoke).toHaveBeenCalledWith(DESKTOP_CHANNELS.saveArtifact, request);
 
     await expect(
-      bridge.saveActiveManuscript({ ...request, localPath: '/private/manuscript.md' } as never),
+      bridge.saveArtifact({ ...request, localPath: '/private/artifact.md' } as never),
     ).resolves.toEqual({
       error: {
         code: 'INVALID_REQUEST',
@@ -165,13 +202,13 @@ describe('preload desktop bridge', () => {
     expect(ipc.invoke).toHaveBeenCalledTimes(1);
 
     ipc.invoke.mockResolvedValueOnce({ ok: true, requestId: randomUUID(), value });
-    await expect(bridge.saveActiveManuscript(request)).resolves.toMatchObject({
+    await expect(bridge.saveArtifact(request)).resolves.toMatchObject({
       error: { code: 'INVALID_RESPONSE', requestId: request.requestId },
       ok: false,
     });
 
-    ipc.invoke.mockRejectedValueOnce(new Error('/private/manuscript.md secret prose'));
-    const failed = await bridge.saveActiveManuscript(request);
+    ipc.invoke.mockRejectedValueOnce(new Error('/private/artifact.md secret prose'));
+    const failed = await bridge.saveArtifact(request);
     expect(failed).toEqual({
       error: {
         code: 'INTERNAL_ERROR',
@@ -425,8 +462,9 @@ describe('preload desktop bridge', () => {
       health(request) {
         return Promise.resolve(validResult(request).value);
       },
-      readActiveManuscript: vi.fn(),
-      saveActiveManuscript: vi.fn(),
+      listProjectArtifacts: vi.fn(),
+      readArtifact: vi.fn(),
+      saveArtifact: vi.fn(),
     };
     registerApplicationIpc({
       ipcMain: {

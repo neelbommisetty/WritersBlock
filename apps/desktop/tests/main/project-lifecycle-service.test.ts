@@ -180,8 +180,9 @@ function emptySession(): ProjectSession {
     close: vi.fn(),
     current: vi.fn(),
     hasPendingSave: vi.fn(() => false),
-    readActiveManuscript: vi.fn(),
-    saveActiveManuscript: vi.fn(),
+    listProjectArtifacts: vi.fn(),
+    readArtifact: vi.fn(),
+    saveArtifact: vi.fn(),
     waitForPendingSaves: vi.fn(() => Promise.resolve()),
   };
 }

@@ -1,9 +1,10 @@
 import React from 'react';
 
 import type { DesktopApi } from '../contracts/desktop-api.js';
-import { ManuscriptWorkspace } from './editor/manuscript-workspace.js';
+import { ArtifactWorkspace } from './editor/artifact-workspace.js';
 import { SelectionContext } from './editor/selection-context.js';
 import { OnboardingScreen } from './onboarding/onboarding-screen.js';
+import { ProjectNavigator } from './project/project-navigator.js';
 import { ThreeSpaceShell, type ShellHealthPresentation } from './shell/index.js';
 import {
   type DesktopHealthState,
@@ -37,26 +38,42 @@ export function createHealthPresentation(
 }
 
 export function WorkspaceView({
+  artifact,
+  artifactDispatch,
   checkHealth,
-  manuscript,
-  manuscriptDispatch,
   onboarding,
   onboardingController,
+  projectNavigator,
+  projectNavigatorController,
+  projectNavigatorDispatch,
   selectSpace,
   state,
 }: WorkspaceContextValue) {
   return (
     <ThreeSpaceShell
       collaborationContent={
-        onboarding.activeProject === null ? undefined : <SelectionContext state={manuscript} />
+        onboarding.activeProject === null ? undefined : <SelectionContext state={artifact} />
       }
       health={createHealthPresentation(state.health, checkHealth)}
       onSelectSpace={selectSpace}
-      projectContent={<OnboardingScreen controller={onboardingController} state={onboarding} />}
+      projectContent={
+        onboarding.activeProject === null ? (
+          <OnboardingScreen controller={onboardingController} state={onboarding} />
+        ) : (
+          <ProjectNavigator
+            artifactDispatch={artifactDispatch}
+            artifactState={artifact}
+            dispatch={projectNavigatorDispatch}
+            onRetry={() => void projectNavigatorController.load()}
+            project={onboarding.activeProject}
+            state={projectNavigator}
+          />
+        )
+      }
       selectedSpace={state.selectedSpace}
       workContent={
         onboarding.activeProject === null ? undefined : (
-          <ManuscriptWorkspace dispatch={manuscriptDispatch} state={manuscript} />
+          <ArtifactWorkspace dispatch={artifactDispatch} state={artifact} />
         )
       }
     />

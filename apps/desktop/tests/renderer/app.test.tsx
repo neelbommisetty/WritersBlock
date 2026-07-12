@@ -9,9 +9,11 @@ import {
 } from '../../src/renderer/recovery-boundary.js';
 import { INITIAL_ONBOARDING_STATE } from '../../src/renderer/state/index.js';
 import {
-  INITIAL_MANUSCRIPT_WORKSPACE_STATE,
-  type ManuscriptController,
+  INITIAL_ARTIFACT_WORKSPACE_STATE,
+  INITIAL_PROJECT_NAVIGATOR_STATE,
+  type ArtifactController,
   type OnboardingController,
+  type ProjectNavigatorController,
   type WorkspaceState,
 } from '../../src/renderer/state/index.js';
 
@@ -30,21 +32,30 @@ const onboardingController: OnboardingController = {
   updateImportItem: vi.fn(),
 };
 
-const manuscriptController: ManuscriptController = {
+const artifactController: ArtifactController = {
   clear: vi.fn(),
   load: vi.fn(),
+  reload: vi.fn(),
   save: vi.fn(),
+};
+
+const projectNavigatorController: ProjectNavigatorController = {
+  clear: vi.fn(),
+  load: vi.fn(),
 };
 
 function renderWorkspace(state: WorkspaceState): string {
   return renderToStaticMarkup(
     <WorkspaceView
+      artifact={INITIAL_ARTIFACT_WORKSPACE_STATE}
+      artifactController={artifactController}
+      artifactDispatch={vi.fn()}
       checkHealth={vi.fn()}
-      manuscript={INITIAL_MANUSCRIPT_WORKSPACE_STATE}
-      manuscriptController={manuscriptController}
-      manuscriptDispatch={vi.fn()}
       onboarding={INITIAL_ONBOARDING_STATE}
       onboardingController={onboardingController}
+      projectNavigator={INITIAL_PROJECT_NAVIGATOR_STATE}
+      projectNavigatorController={projectNavigatorController}
+      projectNavigatorDispatch={vi.fn()}
       selectSpace={vi.fn()}
       state={state}
     />,

@@ -6,7 +6,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import { createApplicationService } from '../../src/main/application-service.js';
-import { ProjectSessionSaveError } from '../../src/main/project-session.js';
+import { ProjectSessionArtifactError } from '../../src/main/project-session.js';
 
 const request = () => ({
   artifactId: createArtifactId(),
@@ -17,11 +17,22 @@ const request = () => ({
   requestId: crypto.randomUUID(),
 });
 
-describe('application service manuscript saves', () => {
-  it('passes only the domain save command to the project session', async () => {
+describe('application service artifact workspace', () => {
+  it('passes exact artifact read and save commands to the project session', async () => {
     const input = request();
     const versionId = createArtifactVersionId();
-    const saveActiveManuscript = vi.fn().mockResolvedValue({
+    const readArtifact = vi.fn().mockReturnValue({
+      artifactId: input.artifactId,
+      artifactType: { key: 'scene-notes', label: 'Scene notes' },
+      availability: 'present',
+      content: '# Revised',
+      projectId: input.projectId,
+      projectState: 'ready',
+      status: 'ready',
+      title: 'Arrival',
+      versionId: input.baseVersionId,
+    });
+    const saveArtifact = vi.fn().mockResolvedValue({
       artifactId: input.artifactId,
       projectId: input.projectId,
       savedAt: '2026-07-12T05:01:00.000Z',
@@ -30,15 +41,28 @@ describe('application service manuscript saves', () => {
     });
     const service = createApplicationService({
       getAppVersion: () => '0.1.0',
-      session: { readActiveManuscript: vi.fn(), saveActiveManuscript },
+      session: { listProjectArtifacts: vi.fn(), readArtifact, saveArtifact },
     });
 
-    await expect(service.saveActiveManuscript(input)).resolves.toMatchObject({
+    await expect(
+      service.readArtifact({
+        artifactId: input.artifactId,
+        projectId: input.projectId,
+        protocolVersion: 1,
+        requestId: input.requestId,
+      }),
+    ).resolves.toMatchObject({ ok: true, value: { artifactId: input.artifactId } });
+    expect(readArtifact).toHaveBeenCalledWith({
+      artifactId: input.artifactId,
+      projectId: input.projectId,
+    });
+
+    await expect(service.saveArtifact(input)).resolves.toMatchObject({
       ok: true,
       requestId: input.requestId,
       value: { versionId },
     });
-    expect(saveActiveManuscript).toHaveBeenCalledWith({
+    expect(saveArtifact).toHaveBeenCalledWith({
       artifactId: input.artifactId,
       baseVersionId: input.baseVersionId,
       content: input.content,
@@ -55,12 +79,13 @@ describe('application service manuscript saves', () => {
     const service = createApplicationService({
       getAppVersion: () => '0.1.0',
       session: {
-        readActiveManuscript: vi.fn(),
-        saveActiveManuscript: vi.fn().mockRejectedValue(new ProjectSessionSaveError(code)),
+        listProjectArtifacts: vi.fn(),
+        readArtifact: vi.fn(),
+        saveArtifact: vi.fn().mockRejectedValue(new ProjectSessionArtifactError(code)),
       },
     });
 
-    await expect(service.saveActiveManuscript(input)).resolves.toEqual({
+    await expect(service.saveArtifact(input)).resolves.toEqual({
       error: { code, recoveryAction, requestId: input.requestId },
       ok: false,
     });

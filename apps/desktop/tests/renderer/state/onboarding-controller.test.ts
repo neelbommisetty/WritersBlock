@@ -19,12 +19,13 @@ function createApi(): DesktopApi {
     confirmImport: vi.fn(),
     createProject: vi.fn(),
     health: vi.fn(),
+    listProjectArtifacts: vi.fn(),
     onLifecycleStatus: vi.fn(() => vi.fn()),
     openProject: vi.fn(),
     openRecentProject: vi.fn(),
     previewImport: vi.fn(),
-    readActiveManuscript: vi.fn(),
-    saveActiveManuscript: vi.fn(),
+    readArtifact: vi.fn(),
+    saveArtifact: vi.fn(),
     selectDirectory: vi.fn(),
   };
 }

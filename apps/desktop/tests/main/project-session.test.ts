@@ -73,54 +73,141 @@ describe('project session', () => {
     expect(JSON.stringify(session.current())).not.toContain('/');
   });
 
-  it('reads the first active manuscript deterministically without exposing privileged metadata', () => {
+  it('lists active artifacts sorted by type, title, and id without exposing private metadata', () => {
     const active = store('Northbound');
-    const firstId = createArtifactId();
-    const secondId = createArtifactId();
-    const firstVersionId = createArtifactVersionId();
-    const secondVersionId = createArtifactVersionId();
-    const first = {
-      artifactType: BUILTIN_ARTIFACT_TYPES.manuscript,
-      currentVersionId: firstVersionId,
-      id: firstId < secondId ? firstId : secondId,
-      lifecycleStatus: 'active',
-      title: 'First chapter',
-    };
-    const second = {
-      artifactType: BUILTIN_ARTIFACT_TYPES.manuscript,
-      currentVersionId: secondVersionId,
-      id: firstId < secondId ? secondId : firstId,
-      lifecycleStatus: 'active',
-      title: 'Second chapter',
-    };
-    const content = '# First\n\nParagraph with **weight**.';
-    (active.artifacts as unknown as { list(): unknown[]; getVersion(id: string): unknown }).list =
-      () => [second, first];
-    (
-      active.artifacts as unknown as { list(): unknown[]; getVersion(id: string): unknown }
-    ).getVersion = (id) => ({ content: id === first.currentVersionId ? content : 'Second', id });
+    const project = active.projects.get();
+    const artifacts = [
+      ArtifactSchema.parse({
+        artifactType: { key: 'scene-notes', label: 'Scene notes' },
+        canonicalStatus: 'canonical',
+        createdAt: updatedAt,
+        currentVersionId: createArtifactVersionId(),
+        id: createArtifactId(),
+        kind: 'artifact',
+        lifecycleStatus: 'active',
+        projectId: project.id,
+        relativePath: 'notes/arrival.md',
+        schemaVersion: 1,
+        title: 'Arrival',
+        updatedAt,
+      }),
+      ArtifactSchema.parse({
+        artifactType: BUILTIN_ARTIFACT_TYPES.outline,
+        canonicalStatus: 'canonical',
+        createdAt: updatedAt,
+        currentVersionId: createArtifactVersionId(),
+        id: createArtifactId(),
+        kind: 'artifact',
+        lifecycleStatus: 'active',
+        projectId: project.id,
+        relativePath: 'outline/beats.md',
+        schemaVersion: 1,
+        title: 'Beats',
+        updatedAt,
+      }),
+      ArtifactSchema.parse({
+        artifactType: BUILTIN_ARTIFACT_TYPES.manuscript,
+        canonicalStatus: 'canonical',
+        createdAt: updatedAt,
+        currentVersionId: createArtifactVersionId(),
+        id: createArtifactId(),
+        kind: 'artifact',
+        lifecycleStatus: 'archived',
+        projectId: project.id,
+        relativePath: 'archive/old.md',
+        schemaVersion: 1,
+        title: 'Old draft',
+        updatedAt,
+      }),
+    ];
+    (active.artifacts as unknown as { list(): unknown[] }).list = () => [
+      artifacts[0],
+      artifacts[2],
+      artifacts[1],
+    ];
     (active.artifactFiles as unknown as { list(): unknown[] }).list = () => [
-      { artifactId: first.id, status: 'present' },
-      { artifactId: second.id, status: 'present' },
+      ...artifacts.map(({ id }) => ({ artifactId: id, status: 'present' })),
     ];
     const session = createProjectSession();
     session.activate(active);
 
-    const snapshot = session.readActiveManuscript();
-    expect(snapshot).toMatchObject({
-      artifactId: first.id,
-      content,
+    const inventory = session.listProjectArtifacts();
+    expect(inventory).toMatchObject({
+      artifacts: [
+        { artifactId: artifacts[1]?.id, artifactType: BUILTIN_ARTIFACT_TYPES.outline },
+        {
+          artifactId: artifacts[0]?.id,
+          artifactType: { key: 'scene-notes', label: 'Scene notes' },
+        },
+      ],
+      projectId: project.id,
       status: 'ready',
-      title: 'First chapter',
     });
-    expect(JSON.stringify(snapshot)).not.toMatch(/relativePath|sourcePath|contentHash/iu);
+    expect(JSON.stringify(inventory)).not.toMatch(/relativePath|sourcePath|contentHash|content/iu);
   });
 
-  it('returns expected empty states for closed projects and projects without manuscripts', () => {
+  it('reads only the requested active artifact with exact identity and content', () => {
+    const active = store('Northbound');
+    const project = active.projects.get();
+    const artifactId = createArtifactId();
+    const versionId = createArtifactVersionId();
+    const artifact = ArtifactSchema.parse({
+      artifactType: { key: 'scene-notes', label: 'Scene notes' },
+      canonicalStatus: 'canonical',
+      createdAt: updatedAt,
+      currentVersionId: versionId,
+      id: artifactId,
+      kind: 'artifact',
+      lifecycleStatus: 'active',
+      projectId: project.id,
+      relativePath: 'notes/arrival.md',
+      schemaVersion: 1,
+      title: 'Arrival',
+      updatedAt,
+    });
+    const version = ArtifactVersionSchema.parse({
+      artifactId,
+      content: 'Exact private scene notes',
+      contentHash: hashContent('Exact private scene notes'),
+      createdAt: updatedAt,
+      id: versionId,
+      kind: 'artifact-version',
+      ordinal: 1,
+      origin: { type: 'writer-edit' },
+      parentVersionId: null,
+      projectId: project.id,
+      schemaVersion: 1,
+    });
+    (
+      active.artifacts as unknown as { get(id: string): unknown; getVersion(id: string): unknown }
+    ).get = (id) => (id === artifactId ? artifact : undefined);
+    (
+      active.artifacts as unknown as { get(id: string): unknown; getVersion(id: string): unknown }
+    ).getVersion = (id) => (id === versionId ? version : undefined);
+    (active.artifactFiles as unknown as { get(id: string): unknown }).get = (id) =>
+      id === artifactId ? { artifactId, status: 'present' } : undefined;
     const session = createProjectSession();
-    expect(session.readActiveManuscript()).toEqual({ status: 'no-project' });
-    session.activate(store('Empty'));
-    expect(session.readActiveManuscript()).toEqual({ status: 'no-manuscript' });
+    session.activate(active);
+
+    expect(session.readArtifact({ artifactId, projectId: project.id })).toEqual({
+      artifactId,
+      artifactType: { key: 'scene-notes', label: 'Scene notes' },
+      availability: 'present',
+      content: 'Exact private scene notes',
+      projectId: project.id,
+      projectState: 'ready',
+      status: 'ready',
+      title: 'Arrival',
+      versionId,
+    });
+    expect(() =>
+      session.readArtifact({ artifactId: createArtifactId(), projectId: project.id }),
+    ).toThrow('ARTIFACT_UNAVAILABLE');
+  });
+
+  it('returns the expected inventory state for a closed project', () => {
+    const session = createProjectSession();
+    expect(session.listProjectArtifacts()).toEqual({ status: 'no-project' });
   });
 
   it('saves through the real coordinator and reopens the immutable version', async () => {
@@ -174,7 +261,7 @@ describe('project session', () => {
     session.activate(store);
 
     await expect(
-      session.saveActiveManuscript({
+      session.saveArtifact({
         artifactId,
         baseVersionId: initialVersion.id,
         content: '# Revised\n\nDurable prose.',
@@ -182,7 +269,7 @@ describe('project session', () => {
       }),
     ).resolves.toMatchObject({ status: 'saved', versionId: savedVersionId });
     await expect(
-      session.saveActiveManuscript({
+      session.saveArtifact({
         artifactId,
         baseVersionId: initialVersion.id,
         content: 'Stale overwrite',
@@ -190,7 +277,7 @@ describe('project session', () => {
       }),
     ).rejects.toMatchObject({ code: 'STALE_VERSION' });
     await expect(
-      session.saveActiveManuscript({
+      session.saveArtifact({
         artifactId,
         baseVersionId: savedVersionId,
         content: '# Revised\n\nDurable prose.',
@@ -202,7 +289,7 @@ describe('project session', () => {
     const reopenedStore = openWritingProjectStore({ projectDirectory: directory });
     const reopened = createProjectSession();
     reopened.activate(reopenedStore);
-    expect(reopened.readActiveManuscript()).toMatchObject({
+    expect(reopened.readArtifact({ artifactId, projectId: project.id })).toMatchObject({
       content: '# Revised\n\nDurable prose.',
       status: 'ready',
       versionId: savedVersionId,
@@ -285,7 +372,7 @@ describe('project session', () => {
       now: () => '2026-07-12T05:01:00.000Z',
     });
     session.activate(pendingStore);
-    const saving = session.saveActiveManuscript({
+    const saving = session.saveArtifact({
       artifactId,
       baseVersionId: versionId,
       content: 'After',

@@ -2,10 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  ImportPreviewSchema,
-  ProjectSummarySchema,
-} from '../../src/contracts/project-onboarding.js';
+import { ImportPreviewSchema } from '../../src/contracts/project-onboarding.js';
 import { OnboardingScreen } from '../../src/renderer/onboarding/onboarding-screen.js';
 import type { OnboardingController, OnboardingState } from '../../src/renderer/state/index.js';
 import { INITIAL_ONBOARDING_STATE } from '../../src/renderer/state/index.js';
@@ -111,25 +108,5 @@ describe('writer-facing onboarding screen', () => {
     expect(markup).toContain('Choose files again');
     expect(markup).not.toContain('/Users/');
     expect(markup).not.toContain('stack');
-  });
-
-  it('transitions to a real project summary without inventing an artifact', () => {
-    const project = ProjectSummarySchema.parse({
-      artifactCount: 12,
-      description: 'A coastal mystery in revision.',
-      id: 'project_018f0000-0000-7000-8000-000000000002',
-      missingArtifactCount: 0,
-      name: 'Salt Harbor',
-      reconciliationStatus: 'clean',
-      startupStatus: 'normal',
-      updatedAt: '2026-07-12T17:00:00.000Z',
-    });
-    const markup = render({ ...INITIAL_ONBOARDING_STATE, activeProject: project });
-
-    expect(markup).toContain('Project open');
-    expect(markup).toContain('Salt Harbor');
-    expect(markup).toContain('<dd>12</dd>');
-    expect(markup).toContain('Open Work to edit and save the active manuscript.');
-    expect(markup).not.toContain('Chapter 1');
   });
 });

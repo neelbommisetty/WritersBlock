@@ -16,7 +16,7 @@ export interface MarkdownEditorProps {
 
 export function MarkdownEditor({
   disabled = false,
-  label = 'Manuscript Markdown',
+  label = 'Artifact Markdown',
   onChange,
   onSelectionChange,
   value,
@@ -46,7 +46,7 @@ export function MarkdownEditor({
         {label}
       </label>
       <p className="markdown-editor__description" id={descriptionId}>
-        Edit the manuscript as raw Markdown. Formatting marks remain part of the text.
+        Edit the artifact as raw Markdown. Formatting marks remain part of the text.
       </p>
       <textarea
         aria-describedby={descriptionId}

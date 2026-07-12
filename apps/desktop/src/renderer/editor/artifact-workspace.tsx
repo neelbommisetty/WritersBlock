@@ -1,54 +1,52 @@
 import React from 'react';
 
-import type {
-  ManuscriptWorkspaceDispatch,
-  ManuscriptWorkspaceState,
-} from '../state/manuscript-state.js';
-import { canEditManuscript, canSaveManuscript } from '../state/manuscript-state.js';
+import {
+  canEditArtifact,
+  canSaveArtifact,
+  type ArtifactWorkspaceDispatch,
+  type ArtifactWorkspaceState,
+} from '../state/artifact-state.js';
 import { MarkdownEditor } from './markdown-editor.js';
 
-export interface ManuscriptWorkspaceProps {
-  readonly dispatch: ManuscriptWorkspaceDispatch;
-  readonly state: ManuscriptWorkspaceState;
+export interface ArtifactWorkspaceProps {
+  readonly dispatch: ArtifactWorkspaceDispatch;
+  readonly state: ArtifactWorkspaceState;
 }
 
-export function ManuscriptWorkspace({ dispatch, state }: ManuscriptWorkspaceProps) {
-  if (state.status === 'idle' || state.status === 'loading') {
-    return <p className="manuscript-workspace__status">Opening the active manuscript…</p>;
+export function ArtifactWorkspace({ dispatch, state }: ArtifactWorkspaceProps) {
+  if (state.status === 'idle') {
+    return <p className="manuscript-workspace__status">Select an artifact in Project to begin.</p>;
   }
-  if (state.status === 'no-project') {
-    return <p className="manuscript-workspace__status">Open a project to begin writing.</p>;
-  }
-  if (state.status === 'no-manuscript') {
-    return (
-      <p className="manuscript-workspace__status">This project has no active manuscript yet.</p>
-    );
+  if (state.status === 'loading') {
+    return <p className="manuscript-workspace__status">Opening the selected artifact…</p>;
   }
   if (state.status === 'too-large') {
     return (
       <p className="manuscript-workspace__status">
-        <strong>{state.manuscript.title}</strong> is too large for this MVP editor.
+        <strong>{state.artifact.title}</strong> is too large for this MVP editor.
       </p>
     );
   }
   if (state.status === 'failed') {
     return (
       <p className="manuscript-workspace__status" role="alert">
-        The manuscript could not be opened. Return to Project and try opening it again.
+        The artifact could not be opened. Return to Project and try again.
       </p>
     );
   }
 
-  const editable = canEditManuscript(state);
+  const editable = canEditArtifact(state);
   const warnings = [
-    state.manuscript.availability === 'missing'
+    state.artifact.availability === 'missing'
       ? 'The Markdown file is missing. This history copy is read-only; restore the file and reopen the project.'
       : null,
-    state.manuscript.projectState === 'needs-review'
+    state.artifact.projectState === 'needs-review'
       ? 'The project files need review. Resolve them, then reopen the project before editing.'
       : null,
+    state.selectionFailure !== undefined
+      ? 'The requested artifact could not be opened. The current artifact remains selected.'
+      : null,
   ].filter((warning): warning is string => warning !== null);
-
   const saveLabel =
     state.save.status === 'saved'
       ? 'Saved'
@@ -70,18 +68,18 @@ export function ManuscriptWorkspace({ dispatch, state }: ManuscriptWorkspaceProp
       : state.save.recoveryAction === 'review-files-and-reopen'
         ? 'The project files changed or need review. Resolve them, then reopen the project.'
         : state.save.recoveryAction === 'reopen-project'
-          ? 'This manuscript changed outside this draft. Reopen the project before saving again.'
+          ? 'This artifact changed outside this draft. Reload its saved version before saving again.'
           : 'The draft could not be saved. Your changes are still here; try saving again.';
 
   return (
     <div className="manuscript-workspace">
       <header className="manuscript-workspace__header">
         <div>
-          <p>Active manuscript</p>
-          <h3>{state.manuscript.title}</h3>
+          <p>{state.artifact.artifactType.label}</p>
+          <h3>{state.artifact.title}</h3>
         </div>
         <span aria-live="polite" role="status">
-          {saveLabel}
+          {state.pendingSelection === undefined ? saveLabel : 'Opening another artifact…'}
         </span>
       </header>
       {warnings.map((warning) => (
@@ -96,25 +94,25 @@ export function ManuscriptWorkspace({ dispatch, state }: ManuscriptWorkspaceProp
       )}
       <MarkdownEditor
         disabled={!editable}
-        label={`${state.manuscript.title} Markdown`}
-        onChange={(markdown) => dispatch({ markdown, type: 'manuscript-draft-changed' })}
+        label={`${state.artifact.title} Markdown`}
+        onChange={(markdown) => dispatch({ markdown, type: 'artifact-draft-changed' })}
         onSelectionChange={(selection) =>
-          dispatch({ selection, type: 'manuscript-selection-changed' })
+          dispatch({ selection, type: 'artifact-selection-changed' })
         }
         value={state.draft}
       />
       <div className="manuscript-workspace__save-controls">
         <p className="manuscript-workspace__note">
-          Saving creates a durable manuscript version in this project.
+          Saving creates a durable version of this artifact in the project.
         </p>
         {requiresProjectReopen ? null : (
           <button
-            disabled={canReloadSavedVersion ? false : !canSaveManuscript(state)}
+            disabled={canReloadSavedVersion ? false : !canSaveArtifact(state)}
             onClick={() =>
               dispatch({
                 type: canReloadSavedVersion
-                  ? 'manuscript-reload-requested'
-                  : 'manuscript-save-requested',
+                  ? 'artifact-reload-requested'
+                  : 'artifact-save-requested',
               })
             }
             type="button"

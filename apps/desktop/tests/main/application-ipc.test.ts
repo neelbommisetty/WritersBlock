@@ -60,8 +60,9 @@ function createService(): ApplicationService {
         status: 'ok' as const,
       }),
     ),
-    readActiveManuscript: vi.fn(),
-    saveActiveManuscript: vi.fn(),
+    listProjectArtifacts: vi.fn(),
+    readArtifact: vi.fn(),
+    saveArtifact: vi.fn(),
   };
 }
 
@@ -184,7 +185,12 @@ describe('main application IPC', () => {
     registerApplicationIpc({
       ipcMain,
       isAuthorizedSender: () => true,
-      service: { health, readActiveManuscript: vi.fn(), saveActiveManuscript: vi.fn() },
+      service: {
+        health,
+        listProjectArtifacts: vi.fn(),
+        readArtifact: vi.fn(),
+        saveArtifact: vi.fn(),
+      },
     });
 
     const invalid = await invoke(ipcMain, { sender: {}, senderFrame: {} }, request);
@@ -239,7 +245,12 @@ describe('main application IPC', () => {
       ipcMain,
       isAuthorizedSender: () => authorized,
       operationalEvents,
-      service: { health, readActiveManuscript: vi.fn(), saveActiveManuscript: vi.fn() },
+      service: {
+        health,
+        listProjectArtifacts: vi.fn(),
+        readArtifact: vi.fn(),
+        saveArtifact: vi.fn(),
+      },
     });
 
     await invoke(ipcMain, { sender: {}, senderFrame: {} }, request);
@@ -298,11 +309,47 @@ describe('main application IPC', () => {
     ).toThrow();
   });
 
-  it('authorizes, validates, correlates, and instruments active manuscript reads', async () => {
+  it('authorizes, validates, correlates, and instruments artifact inventory and reads', async () => {
     const ipcMain = new MultiChannelIpcMain();
     const request = { protocolVersion: 1 as const, requestId: randomUUID() };
-    const readActiveManuscript = vi.fn<ApplicationService['readActiveManuscript']>((input) =>
-      Promise.resolve({ ok: true, requestId: input.requestId, value: { status: 'no-manuscript' } }),
+    const projectId = createProjectId();
+    const artifactId = createArtifactId();
+    const versionId = createArtifactVersionId();
+    const listProjectArtifacts = vi.fn<ApplicationService['listProjectArtifacts']>((input) =>
+      Promise.resolve({
+        ok: true,
+        requestId: input.requestId,
+        value: {
+          artifacts: [
+            {
+              artifactId,
+              artifactType: { key: 'scene-notes', label: 'Scene notes' },
+              availability: 'present',
+              title: 'Arrival',
+            },
+          ],
+          projectId,
+          projectState: 'ready',
+          status: 'ready',
+        },
+      }),
+    );
+    const readArtifact = vi.fn<ApplicationService['readArtifact']>((input) =>
+      Promise.resolve({
+        ok: true,
+        requestId: input.requestId,
+        value: {
+          artifactId,
+          artifactType: { key: 'scene-notes', label: 'Scene notes' },
+          availability: 'present',
+          content: 'Private artifact content',
+          projectId,
+          projectState: 'ready',
+          status: 'ready',
+          title: 'Arrival',
+          versionId,
+        },
+      }),
     );
     const events: unknown[] = [];
     registerApplicationIpc({
@@ -317,45 +364,67 @@ describe('main application IPC', () => {
           },
         },
       }),
-      service: { health: vi.fn(), readActiveManuscript, saveActiveManuscript: vi.fn() },
+      service: {
+        health: vi.fn(),
+        listProjectArtifacts,
+        readArtifact,
+        saveArtifact: vi.fn(),
+      },
     });
 
     await expect(
-      invokeChannel(ipcMain, DESKTOP_CHANNELS.readActiveManuscript, request),
-    ).resolves.toEqual({
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.listProjectArtifacts, request),
+    ).resolves.toMatchObject({
       ok: true,
       requestId: request.requestId,
-      value: { status: 'no-manuscript' },
+      value: { projectId, status: 'ready' },
     });
-    expect(readActiveManuscript).toHaveBeenCalledWith(request);
+    expect(listProjectArtifacts).toHaveBeenCalledWith(request);
+
+    const readRequest = { ...request, artifactId, projectId };
+    await expect(
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.readArtifact, readRequest),
+    ).resolves.toMatchObject({
+      ok: true,
+      requestId: request.requestId,
+      value: { artifactId, content: 'Private artifact content' },
+    });
+    expect(readArtifact).toHaveBeenCalledWith(readRequest);
     expect(events).toEqual([
       expect.objectContaining({
-        event: 'desktop.manuscript.snapshot.succeeded',
-        state: 'no-manuscript',
+        artifactCount: 1,
+        event: 'desktop.artifact.list.succeeded',
+        state: 'ready',
+      }),
+      expect.objectContaining({
+        event: 'desktop.artifact.read.succeeded',
+        state: 'ready',
       }),
     ]);
 
     await expect(
-      invokeChannel(ipcMain, DESKTOP_CHANNELS.readActiveManuscript, {
-        ...request,
-        localPath: '/private/manuscript.md',
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.readArtifact, {
+        ...readRequest,
+        localPath: '/private/artifact.md',
       }),
     ).resolves.toMatchObject({ error: { code: 'INVALID_REQUEST' }, ok: false });
-    expect(JSON.stringify(events)).not.toContain('/private/manuscript.md');
+    expect(JSON.stringify(events)).not.toMatch(
+      /Private artifact content|artifactId|projectId|versionId|localPath/iu,
+    );
   });
 
-  it('authorizes, validates, correlates, and privately instruments manuscript saves', async () => {
+  it('authorizes, validates, correlates, and privately instruments artifact saves', async () => {
     const ipcMain = new MultiChannelIpcMain();
     const request = {
       artifactId: createArtifactId(),
       baseVersionId: createArtifactVersionId(),
-      content: '# Revised\n\nPrivate manuscript prose.',
+      content: '# Revised\n\nPrivate artifact prose.',
       projectId: createProjectId(),
       protocolVersion: 1 as const,
       requestId: randomUUID(),
     };
     const savedVersionId = createArtifactVersionId();
-    const saveActiveManuscript = vi.fn<ApplicationService['saveActiveManuscript']>((input) =>
+    const saveArtifact = vi.fn<ApplicationService['saveArtifact']>((input) =>
       Promise.resolve({
         ok: true,
         requestId: input.requestId,
@@ -382,29 +451,30 @@ describe('main application IPC', () => {
           },
         },
       }),
-      service: { health: vi.fn(), readActiveManuscript: vi.fn(), saveActiveManuscript },
+      service: {
+        health: vi.fn(),
+        listProjectArtifacts: vi.fn(),
+        readArtifact: vi.fn(),
+        saveArtifact,
+      },
     });
 
-    await expect(
-      invokeChannel(ipcMain, DESKTOP_CHANNELS.saveActiveManuscript, request),
-    ).resolves.toEqual({
+    await expect(invokeChannel(ipcMain, DESKTOP_CHANNELS.saveArtifact, request)).resolves.toEqual({
       error: { code: 'UNAUTHORIZED_SENDER', recoveryAction: 'retry' },
       ok: false,
     });
-    expect(saveActiveManuscript).not.toHaveBeenCalled();
+    expect(saveArtifact).not.toHaveBeenCalled();
 
     authorized = true;
     await expect(
-      invokeChannel(ipcMain, DESKTOP_CHANNELS.saveActiveManuscript, {
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.saveArtifact, {
         ...request,
-        localPath: '/private/manuscript.md',
+        localPath: '/private/artifact.md',
       }),
     ).resolves.toMatchObject({ error: { code: 'INVALID_REQUEST' }, ok: false });
-    expect(saveActiveManuscript).not.toHaveBeenCalled();
+    expect(saveArtifact).not.toHaveBeenCalled();
 
-    await expect(
-      invokeChannel(ipcMain, DESKTOP_CHANNELS.saveActiveManuscript, request),
-    ).resolves.toEqual({
+    await expect(invokeChannel(ipcMain, DESKTOP_CHANNELS.saveArtifact, request)).resolves.toEqual({
       ok: true,
       requestId: request.requestId,
       value: {
@@ -415,9 +485,9 @@ describe('main application IPC', () => {
         versionId: savedVersionId,
       },
     });
-    expect(saveActiveManuscript).toHaveBeenCalledWith(request);
+    expect(saveArtifact).toHaveBeenCalledWith(request);
 
-    saveActiveManuscript.mockResolvedValueOnce({
+    saveArtifact.mockResolvedValueOnce({
       error: {
         code: 'SAVE_CONFLICT',
         recoveryAction: 'reopen-project',
@@ -426,7 +496,7 @@ describe('main application IPC', () => {
       ok: false,
     });
     await expect(
-      invokeChannel(ipcMain, DESKTOP_CHANNELS.saveActiveManuscript, request),
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.saveArtifact, request),
     ).resolves.toMatchObject({ error: { code: 'INVALID_RESPONSE' }, ok: false });
 
     expect(
@@ -438,13 +508,13 @@ describe('main application IPC', () => {
             : { errorCode: 'errorCode' in event ? event.errorCode : undefined, event: event.event },
         ),
     ).toEqual([
-      { errorCode: 'UNAUTHORIZED_SENDER', event: 'desktop.manuscript.save.failed' },
-      { errorCode: 'INVALID_REQUEST', event: 'desktop.manuscript.save.failed' },
-      { event: 'desktop.manuscript.save.succeeded', status: 'saved' },
-      { errorCode: 'INVALID_RESPONSE', event: 'desktop.manuscript.save.failed' },
+      { errorCode: 'UNAUTHORIZED_SENDER', event: 'desktop.artifact.save.failed' },
+      { errorCode: 'INVALID_REQUEST', event: 'desktop.artifact.save.failed' },
+      { event: 'desktop.artifact.save.succeeded', status: 'saved' },
+      { errorCode: 'INVALID_RESPONSE', event: 'desktop.artifact.save.failed' },
     ]);
     expect(JSON.stringify(events)).not.toMatch(
-      /Private manuscript prose|artifactId|projectId|versionId|requestId|localPath/iu,
+      /Private artifact prose|artifactId|projectId|versionId|requestId|localPath/iu,
     );
   });
 
@@ -470,11 +540,12 @@ describe('main application IPC', () => {
         DESKTOP_CHANNELS.confirmImport,
         DESKTOP_CHANNELS.createProject,
         DESKTOP_CHANNELS.health,
+        DESKTOP_CHANNELS.listProjectArtifacts,
         DESKTOP_CHANNELS.openProject,
         DESKTOP_CHANNELS.openRecentProject,
         DESKTOP_CHANNELS.previewImport,
-        DESKTOP_CHANNELS.readActiveManuscript,
-        DESKTOP_CHANNELS.saveActiveManuscript,
+        DESKTOP_CHANNELS.readArtifact,
+        DESKTOP_CHANNELS.saveArtifact,
         DESKTOP_CHANNELS.selectDirectory,
       ].sort(),
     );
@@ -513,7 +584,7 @@ describe('main application IPC', () => {
     });
 
     dispose();
-    expect(ipcMain.removeHandler).toHaveBeenCalledTimes(10);
+    expect(ipcMain.removeHandler).toHaveBeenCalledTimes(11);
     for (const channel of ipcMain.handlers.keys()) {
       expect(ipcMain.removeHandler).toHaveBeenCalledWith(channel);
     }

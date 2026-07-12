@@ -3,9 +3,9 @@ import { z } from 'zod';
 
 import { DesktopErrorSchema } from '../../contracts/desktop-api.js';
 import {
-  ManuscriptSaveErrorSchema,
-  ManuscriptWorkspaceErrorSchema,
-} from '../../contracts/manuscript-workspace.js';
+  ArtifactSaveErrorSchema,
+  ArtifactWorkspaceErrorSchema,
+} from '../../contracts/artifact-workspace.js';
 import { OnboardingErrorCodeSchema } from '../../contracts/project-onboarding.js';
 
 const durationMs = z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -70,62 +70,93 @@ const HealthFailedEventSchema = z
   })
   .strict();
 
-const ManuscriptSnapshotSucceededEventSchema = z
+const ArtifactListSucceededEventSchema = z
   .object({
     appVersion,
+    artifactCount: z.number().int().nonnegative().max(100_000),
     durationMs,
-    event: z.literal('desktop.manuscript.snapshot.succeeded'),
+    event: z.literal('desktop.artifact.list.succeeded'),
     method: z.literal('INVOKE'),
     occurredAt,
     outcome: z.literal('success'),
     process: z.literal('main'),
-    route: z.literal('workspace:read-active-manuscript'),
+    route: z.literal('workspace:list-artifacts'),
     schemaVersion: z.literal(1),
-    state: z.enum(['no-project', 'no-manuscript', 'ready', 'too-large']),
+    state: z.enum(['no-project', 'ready']),
   })
   .strict();
 
-const ManuscriptSnapshotFailedEventSchema = z
+const ArtifactListFailedEventSchema = z
   .object({
     appVersion,
     durationMs,
-    errorCode: ManuscriptWorkspaceErrorSchema.shape.code,
-    event: z.literal('desktop.manuscript.snapshot.failed'),
+    errorCode: ArtifactWorkspaceErrorSchema.shape.code,
+    event: z.literal('desktop.artifact.list.failed'),
     method: z.literal('INVOKE'),
     occurredAt,
     outcome: z.literal('failure'),
     process: z.literal('main'),
-    route: z.literal('workspace:read-active-manuscript'),
+    route: z.literal('workspace:list-artifacts'),
     schemaVersion: z.literal(1),
   })
   .strict();
 
-const ManuscriptSaveSucceededEventSchema = z
+const ArtifactReadSucceededEventSchema = z
   .object({
     appVersion,
     durationMs,
-    event: z.literal('desktop.manuscript.save.succeeded'),
+    event: z.literal('desktop.artifact.read.succeeded'),
     method: z.literal('INVOKE'),
     occurredAt,
     outcome: z.literal('success'),
     process: z.literal('main'),
-    route: z.literal('workspace:save-active-manuscript'),
+    route: z.literal('workspace:read-artifact'),
+    schemaVersion: z.literal(1),
+    state: z.enum(['ready', 'too-large']),
+  })
+  .strict();
+
+const ArtifactReadFailedEventSchema = z
+  .object({
+    appVersion,
+    durationMs,
+    errorCode: ArtifactWorkspaceErrorSchema.shape.code,
+    event: z.literal('desktop.artifact.read.failed'),
+    method: z.literal('INVOKE'),
+    occurredAt,
+    outcome: z.literal('failure'),
+    process: z.literal('main'),
+    route: z.literal('workspace:read-artifact'),
+    schemaVersion: z.literal(1),
+  })
+  .strict();
+
+const ArtifactSaveSucceededEventSchema = z
+  .object({
+    appVersion,
+    durationMs,
+    event: z.literal('desktop.artifact.save.succeeded'),
+    method: z.literal('INVOKE'),
+    occurredAt,
+    outcome: z.literal('success'),
+    process: z.literal('main'),
+    route: z.literal('workspace:save-artifact'),
     schemaVersion: z.literal(1),
     status: z.enum(['saved', 'unchanged']),
   })
   .strict();
 
-const ManuscriptSaveFailedEventSchema = z
+const ArtifactSaveFailedEventSchema = z
   .object({
     appVersion,
     durationMs,
-    errorCode: ManuscriptSaveErrorSchema.shape.code,
-    event: z.literal('desktop.manuscript.save.failed'),
+    errorCode: ArtifactSaveErrorSchema.shape.code,
+    event: z.literal('desktop.artifact.save.failed'),
     method: z.literal('INVOKE'),
     occurredAt,
     outcome: z.literal('failure'),
     process: z.literal('main'),
-    route: z.literal('workspace:save-active-manuscript'),
+    route: z.literal('workspace:save-artifact'),
     schemaVersion: z.literal(1),
   })
   .strict();
@@ -320,10 +351,12 @@ export const DesktopOperationalEventSchema = z.union([
   StartupFailedEventSchema,
   HealthSucceededEventSchema,
   HealthFailedEventSchema,
-  ManuscriptSnapshotSucceededEventSchema,
-  ManuscriptSnapshotFailedEventSchema,
-  ManuscriptSaveSucceededEventSchema,
-  ManuscriptSaveFailedEventSchema,
+  ArtifactListSucceededEventSchema,
+  ArtifactListFailedEventSchema,
+  ArtifactReadSucceededEventSchema,
+  ArtifactReadFailedEventSchema,
+  ArtifactSaveSucceededEventSchema,
+  ArtifactSaveFailedEventSchema,
   ProjectSucceededEventSchema,
   ProjectFailedEventSchema,
   DirectorySelectionSucceededEventSchema,

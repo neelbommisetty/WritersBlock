@@ -1,6 +1,6 @@
 # Project onboarding boundary
 
-- Status: Accepted foundation for NEE-10 and NEE-12
+- Status: Accepted foundation for NEE-10 through NEE-13
 - Decision owner: NEE-85
 - Last verified: 2026-07-12
 
@@ -35,15 +35,16 @@ are convenience-only: failure never makes an already-open project unusable.
 Every create/open/recent terminal operation emits duration, fixed route/method,
 bounded error code, and project ID when known—never a path or manuscript text.
 
-## Active manuscript read boundary
+## Project artifact workspace boundary
 
-NEE-12 extends the session with one read-only active-manuscript snapshot. The
-main process deterministically selects the first active manuscript by artifact
-ID and reads its canonical current version from the store. The named
-`workspace:read-active-manuscript` bridge carries only stable project,
-artifact, and version IDs, a bounded title and Markdown body, file availability,
-and whether reconciliation needs review. Paths, hashes, provenance, database
-details, and store handles remain private to main.
+NEE-12 extends the session with one read-only artifact snapshot; NEE-13 adds a
+content-free active-artifact inventory and exact-ID selection for every existing
+Markdown artifact type. The named `workspace:list-artifacts` bridge carries only
+stable artifact identity, bounded type/title, availability, and project review
+state. `workspace:read-artifact` additionally returns the current version and
+bounded Markdown body for one validated artifact in the active project. Paths,
+hashes, provenance, database details, unknown durable fields, and store handles
+remain private to main.
 
 The Work renderer uses a dependency-free raw Markdown adapter. Parsing and
 serialization are currently an exact identity boundary, and selection is a
@@ -51,9 +52,11 @@ half-open UTF-16 code-unit range so browser textarea offsets remain stable.
 Draft text and selection live only in the renderer reducer; this slice does not
 write canonical Markdown or advance a version pointer. Missing-file and
 needs-review projects remain readable with honest warnings, while oversized
-content receives a bounded unavailable state. Snapshot operations emit only
-`desktop.manuscript.snapshot.*`, duration, outcome, fixed route/method, bounded
-state, or error code—never manuscript identity or prose.
+content receives a bounded unavailable state. Selection is ephemeral, stable by
+artifact ID, and cannot silently replace a dirty or saving draft. Inventory and
+read operations emit only `desktop.artifact.list.*` and `desktop.artifact.read.*`,
+duration, outcome, fixed route/method, bounded count/state, or error code—never
+artifact identity, type, title, or prose.
 
 NEE-11 adds an explicit save command using the selected project, artifact, and
 expected base-version IDs plus bounded Markdown content. Main rechecks project,
@@ -68,5 +71,5 @@ The renderer owns only dirty/saving/saved/failed presentation state. Saves are
 explicit in this MVP; autosave and unsaved-draft recovery remain deferred. A
 window close that arrives during the main-owned commit waits for success before
 retrying close, and stays open on failure so the bounded error can be shown.
-Save instrumentation uses `desktop.manuscript.save.*` with no content, paths,
-selection, or manuscript identity.
+Save instrumentation uses `desktop.artifact.save.*` with no content, paths,
+selection, type, title, or artifact identity.
