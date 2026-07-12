@@ -250,9 +250,9 @@ describe('serialized artifact writes', () => {
     let failArtifactCheck = false;
     const fileSystem: ProjectFileSystem = {
       ...base,
-      exists(path) {
+      entryKind(path) {
         if (failArtifactCheck && path.endsWith('.md')) throw new Error('injected');
-        return base.exists(path);
+        return base.entryKind(path);
       },
     };
     const runtime = createProjectStoreRuntime({ ...nodeProjectStoreDependencies, fileSystem });

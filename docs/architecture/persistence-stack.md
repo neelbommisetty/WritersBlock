@@ -79,8 +79,11 @@ store therefore serializes writes through a durable intent protocol: stage and
 sync the Markdown sibling file, record the complete next artifact/version
 intent in SQLite, atomically rename and sync both directories, mark promotion,
 then finalize the immutable version, current pointer, and FTS rows. An
-interrupted durable intent blocks further writes until the bounded reopen replay
-implemented by the following recovery child resolves its filesystem evidence.
+interrupted durable intent blocks further writes until bounded reopen recovery
+uses validated intent records and file hashes to finish the next state or retain
+the prior state. Contradictory filesystem evidence is preserved and fails closed
+instead of being guessed through. Backup selection and corrupt-primary recovery
+remain separate NEE-67 work.
 
 ## Alternatives rejected
 

@@ -13,7 +13,9 @@ atomically promote the file, then finalize immutable history, the current
 pointer, and FTS in SQLite. The checked migration runner and injectable
 Node/SQLite ports remain behind the main-only runtime; tests may access the
 explicit `@writers-block/writing-project-store/testing` subpath. Interrupted
-intent replay is the next NEE-65 child.
+intents are replayed or rolled back on reopen only when validated database and
+filesystem hashes prove a complete outcome; contradictory evidence fails closed
+for explicit recovery.
 
 The authoritative initial schema is
 `src/schema/initial-schema.ts`. Regenerate the statically bundled migration with:

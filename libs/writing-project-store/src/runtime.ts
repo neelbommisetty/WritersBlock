@@ -30,7 +30,9 @@ import type {
 import { ProjectStoreError } from './errors.js';
 import { nodeProjectStoreDependencies } from './internal/node-adapters.js';
 import type { ProjectFileSystem, ProjectStoreDependencies } from './internal/ports.js';
+import type { ArtifactWritePhase } from './internal/ports.js';
 import { executeArtifactWrite } from './internal/writes.js';
+import { recoverArtifactWrite } from './internal/recovery.js';
 import {
   createProjectManifest,
   parseProjectManifestJson,
@@ -155,6 +157,7 @@ class SqliteProjectStore implements WritingProjectStore {
     private readonly db: DatabaseSync,
     private readonly fileSystem: ProjectFileSystem,
     private readonly paths: ProjectPaths,
+    private readonly completedWritePhase?: (phase: ArtifactWritePhase) => void,
   ) {}
 
   readGraph(): WritingProjectGraph {
@@ -213,6 +216,7 @@ class SqliteProjectStore implements WritingProjectStore {
         fileSystem: this.fileSystem,
         projectRoot: this.paths.root,
         stagingDirectory: this.paths.staging,
+        completedPhase: this.completedWritePhase,
       });
     });
   }
@@ -230,6 +234,7 @@ class SqliteProjectStore implements WritingProjectStore {
         fileSystem: this.fileSystem,
         projectRoot: this.paths.root,
         stagingDirectory: this.paths.staging,
+        completedPhase: this.completedWritePhase,
       });
     });
   }
@@ -325,8 +330,6 @@ function verifyOpenedDatabase(db: DatabaseSync, manifest: ProjectManifest): void
   if (!isDeepStrictEqual(loadProject(db), manifest.project)) {
     throw new ProjectStoreError('store-invalid');
   }
-  const intent = db.prepare('SELECT id FROM write_intents LIMIT 1').get();
-  if (intent !== undefined) throw new ProjectStoreError('store-recovery-required');
 }
 
 function closeDatabaseNoThrow(db: DatabaseSync | undefined): void {
@@ -394,7 +397,13 @@ export function createProjectStoreRuntime(
         dependencies.fileSystem.rename(paths.manifestTemporary, paths.manifest);
         manifestPublished = true;
         dependencies.fileSystem.syncDirectory(dirname(paths.manifest));
-        return new SqliteProjectStore(manifest, db, dependencies.fileSystem, paths);
+        return new SqliteProjectStore(
+          manifest,
+          db,
+          dependencies.fileSystem,
+          paths,
+          dependencies.completedWritePhase,
+        );
       } catch (error) {
         closeDatabaseNoThrow(db);
         if (databaseCreated && !manifestPublished) {
@@ -428,9 +437,23 @@ export function createProjectStoreRuntime(
         const manifest = parseProjectManifestJson(dependencies.fileSystem.readUtf8(paths.manifest));
         db = dependencies.databases.open(paths.database);
         verifyOpenedDatabase(db, manifest);
-        const store = new SqliteProjectStore(manifest, db, dependencies.fileSystem, paths);
-        store.readGraph();
+        const store = new SqliteProjectStore(
+          manifest,
+          db,
+          dependencies.fileSystem,
+          paths,
+          dependencies.completedWritePhase,
+        );
+        const graph = store.readGraph();
         configureDatabaseDurability(db);
+        recoverArtifactWrite({
+          database: db,
+          fileSystem: dependencies.fileSystem,
+          graph,
+          projectRoot: paths.root,
+          stagingDirectory: paths.staging,
+        });
+        store.readGraph();
         return store;
       } catch (error) {
         closeDatabaseNoThrow(db);

@@ -40,6 +40,7 @@
 - Use the fixed connection and backup profile in `docs/architecture/persistence-stack.md`. Keep extension loading disabled, bind runtime values, and do not add an ORM or native SQLite addon without a new architecture review.
 - `libs/writing-project-store/src/schema/initial-schema.ts` is the authoritative ordered SQLite schema. Regenerate its statically bundled migration with the package script; never hand-edit `src/migrations/generated.ts` or discover loose migration files at runtime.
 - Artifact mutations use the store's serialized command APIs and durable intent sequence: validate -> stage/fsync -> intent commit -> atomic rename/directory fsync -> promoted state -> immutable version/current pointer/FTS finalize. Never write canonical Markdown or advance a current-version pointer outside that coordinator.
+- On open, replay only the store-owned single write intent whose complete artifact/version JSON, IDs, paths, and file hashes validate against the prior graph. Preserve contradictory evidence and return a bounded recovery error; do not guess, import unrelated external edits, or perform backup/corruption recovery in intent replay.
 - When common behavior is already provided by a well-supported reviewed package, depend on it rather than adding a bespoke helper. Any new cross-cutting runtime, storage, state, IPC, analytics, provider, native, build, or test dependency requires an architecture review first.
 
 ## Toolchain and workspace workflow

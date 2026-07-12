@@ -12,9 +12,9 @@ import {
 } from '@writers-block/writing-project-domain';
 
 import { ProjectStoreError } from '../errors.js';
-import type { ProjectFileSystem } from './ports.js';
+import type { ArtifactWritePhase, ProjectFileSystem } from './ports.js';
 
-type ArtifactWriteOperation = 'create-artifact' | 'commit-version';
+export type ArtifactWriteOperation = 'create-artifact' | 'commit-version';
 
 export interface ArtifactWriteRequest {
   readonly operation: ArtifactWriteOperation;
@@ -25,9 +25,10 @@ export interface ArtifactWriteRequest {
   readonly fileSystem: ProjectFileSystem;
   readonly projectRoot: string;
   readonly stagingDirectory: string;
+  readonly completedPhase?: (phase: ArtifactWritePhase) => void;
 }
 
-function transaction(database: DatabaseSync, work: () => void): void {
+export function transaction(database: DatabaseSync, work: () => void): void {
   database.exec('BEGIN IMMEDIATE');
   try {
     work();
@@ -44,7 +45,7 @@ function sameArtifactBase(current: Artifact, next: Artifact): boolean {
   return isDeepStrictEqual(stableEntries(current), stableEntries(next));
 }
 
-function validateWrite(request: ArtifactWriteRequest): ArtifactVersion | undefined {
+export function validateArtifactWrite(request: ArtifactWriteRequest): ArtifactVersion | undefined {
   const { artifact, graph, operation, version } = request;
   if (
     artifact.projectId !== graph.project.id ||
@@ -107,7 +108,7 @@ function validateWrite(request: ArtifactWriteRequest): ArtifactVersion | undefin
   return currentVersion;
 }
 
-function ensureDirectoryDurable(
+export function ensureDirectoryDurable(
   fileSystem: ProjectFileSystem,
   projectRoot: string,
   targetDirectory: string,
@@ -197,21 +198,52 @@ function updateArtifact(database: DatabaseSync, artifact: Artifact, baseVersionI
   if (result.changes !== 1) throw new ProjectStoreError('write-conflict');
 }
 
+export function promoteWriteIntent(database: DatabaseSync): void {
+  transaction(database, () => {
+    const result = database
+      .prepare("UPDATE write_intents SET state = 'promoted' WHERE write_slot = 1")
+      .run();
+    if (result.changes !== 1) throw new ProjectStoreError('write-conflict');
+  });
+}
+
+export function finalizeArtifactWrite(
+  database: DatabaseSync,
+  operation: ArtifactWriteOperation,
+  artifact: Artifact,
+  version: ArtifactVersion,
+  baseVersionId: string | null,
+): void {
+  transaction(database, () => {
+    if (operation === 'create-artifact') insertArtifact(database, artifact);
+    insertVersion(database, version);
+    if (operation === 'commit-version' && baseVersionId !== null) {
+      updateArtifact(database, artifact, baseVersionId);
+    }
+    database.prepare('DELETE FROM artifact_search WHERE artifact_id = ?').run(artifact.id);
+    database
+      .prepare('INSERT INTO artifact_search (artifact_id, title, content) VALUES (?, ?, ?)')
+      .run(artifact.id, artifact.title, version.content);
+    const deleted = database.prepare('DELETE FROM write_intents WHERE write_slot = 1').run();
+    if (deleted.changes !== 1) throw new ProjectStoreError('write-conflict');
+  });
+}
+
 export function executeArtifactWrite(request: ArtifactWriteRequest): void {
   const { artifact, database, fileSystem, operation, projectRoot, stagingDirectory, version } =
     request;
-  const currentVersion = validateWrite(request);
+  const currentVersion = validateArtifactWrite(request);
   const targetPath = join(projectRoot, artifact.relativePath);
   const stagedRelativePath = `.writersblock/staging/${version.id}.tmp`;
   const stagedPath = join(projectRoot, stagedRelativePath);
   let intentMayBeDurable = false;
   let stagedCreated = false;
   try {
-    const targetExists = fileSystem.exists(targetPath);
+    const targetKind = fileSystem.entryKind(targetPath);
     if (
-      (operation === 'create-artifact' && targetExists) ||
+      (operation === 'create-artifact' && targetKind !== 'missing') ||
       (operation === 'commit-version' &&
-        (!targetExists ||
+        (targetKind !== 'file' ||
           hashContent(fileSystem.readUtf8(targetPath)) !== currentVersion?.contentHash))
     ) {
       throw new ProjectStoreError('write-conflict');
@@ -220,6 +252,7 @@ export function executeArtifactWrite(request: ArtifactWriteRequest): void {
     stagedCreated = true;
     fileSystem.syncFile(stagedPath);
     fileSystem.syncDirectory(stagingDirectory);
+    request.completedPhase?.('staged');
 
     intentMayBeDurable = true;
     transaction(database, () => {
@@ -246,38 +279,27 @@ export function executeArtifactWrite(request: ArtifactWriteRequest): void {
           version.createdAt,
         );
     });
+    request.completedPhase?.('intent-committed');
     ensureDirectoryDurable(fileSystem, projectRoot, dirname(targetPath));
+    const promotedTargetKind = fileSystem.entryKind(targetPath);
     if (
-      (operation === 'create-artifact' && fileSystem.exists(targetPath)) ||
+      (operation === 'create-artifact' && promotedTargetKind !== 'missing') ||
       (operation === 'commit-version' &&
-        hashContent(fileSystem.readUtf8(targetPath)) !== currentVersion?.contentHash)
+        (promotedTargetKind !== 'file' ||
+          hashContent(fileSystem.readUtf8(targetPath)) !== currentVersion?.contentHash))
     ) {
       throw new ProjectStoreError('write-conflict');
     }
     fileSystem.rename(stagedPath, targetPath);
     fileSystem.syncDirectory(dirname(targetPath));
     fileSystem.syncDirectory(stagingDirectory);
+    request.completedPhase?.('markdown-promoted');
 
-    transaction(database, () => {
-      const result = database
-        .prepare("UPDATE write_intents SET state = 'promoted' WHERE write_slot = 1")
-        .run();
-      if (result.changes !== 1) throw new ProjectStoreError('write-conflict');
-    });
+    promoteWriteIntent(database);
+    request.completedPhase?.('intent-promoted');
 
-    transaction(database, () => {
-      if (operation === 'create-artifact') insertArtifact(database, artifact);
-      insertVersion(database, version);
-      if (operation === 'commit-version' && currentVersion !== undefined) {
-        updateArtifact(database, artifact, currentVersion.id);
-      }
-      database.prepare('DELETE FROM artifact_search WHERE artifact_id = ?').run(artifact.id);
-      database
-        .prepare('INSERT INTO artifact_search (artifact_id, title, content) VALUES (?, ?, ?)')
-        .run(artifact.id, artifact.title, version.content);
-      const deleted = database.prepare('DELETE FROM write_intents WHERE write_slot = 1').run();
-      if (deleted.changes !== 1) throw new ProjectStoreError('write-conflict');
-    });
+    finalizeArtifactWrite(database, operation, artifact, version, currentVersion?.id ?? null);
+    request.completedPhase?.('finalized');
   } catch (error) {
     if (!intentMayBeDurable && stagedCreated) {
       try {

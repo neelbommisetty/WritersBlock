@@ -6,6 +6,7 @@ export {
   nodeProjectStoreDependencies,
 } from './internal/node-adapters.js';
 export type {
+  ArtifactWritePhase,
   ProjectDatabaseFactory,
   ProjectFileSystem,
   ProjectStoreDependencies,
