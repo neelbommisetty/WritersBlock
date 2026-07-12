@@ -3,6 +3,7 @@ import React from 'react';
 import {
   MAX_COLLABORATION_INSTRUCTION_CHARACTERS,
   type CollaborationCitation,
+  type CollaborationMode,
 } from '../../contracts/collaboration.js';
 import { canSwitchArtifact, type ArtifactWorkspaceState } from '../state/artifact-state.js';
 import { canStartCollaborationRun, type CollaborationState } from '../state/collaboration-state.js';
@@ -12,6 +13,7 @@ export interface CollaborationPaneProps {
   readonly onCancel: () => void;
   readonly onCitationNavigate: (citation: CollaborationCitation) => void;
   readonly onInstructionChange: (instruction: string) => void;
+  readonly onModeChange: (mode: CollaborationMode) => void;
   readonly onRun: () => void;
   readonly state: CollaborationState;
 }
@@ -60,6 +62,7 @@ export function CollaborationPane({
   onCancel,
   onCitationNavigate,
   onInstructionChange,
+  onModeChange,
   onRun,
   state,
 }: CollaborationPaneProps) {
@@ -86,13 +89,52 @@ export function CollaborationPane({
           onRun();
         }}
       >
-        <label htmlFor="collaboration-instruction">Ask about this writing project</label>
+        <fieldset className="collaboration-mode" disabled={working}>
+          <legend>Request type</legend>
+          <div className="collaboration-mode__choices">
+            <label>
+              <input
+                checked={state.mode === 'ask'}
+                name="collaboration-mode"
+                onChange={() => onModeChange('ask')}
+                type="radio"
+                value="ask"
+              />
+              <span>
+                <strong>Ask</strong>
+                <small>Answer a question using project evidence.</small>
+              </span>
+            </label>
+            <label>
+              <input
+                checked={state.mode === 'review'}
+                name="collaboration-mode"
+                onChange={() => onModeChange('review')}
+                type="radio"
+                value="review"
+              />
+              <span>
+                <strong>Review</strong>
+                <small>Return prioritized findings and next actions.</small>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+        <label htmlFor="collaboration-instruction">
+          {state.mode === 'ask'
+            ? 'Ask about this writing project'
+            : 'Request a focused writing review'}
+        </label>
         <textarea
           disabled={working}
           id="collaboration-instruction"
           maxLength={MAX_COLLABORATION_INSTRUCTION_CHARACTERS}
           onChange={(event) => onInstructionChange(event.currentTarget.value)}
-          placeholder="What should the collaborator investigate?"
+          placeholder={
+            state.mode === 'ask'
+              ? 'What should the collaborator investigate?'
+              : 'What should the collaborator review? Name the passage or concern.'
+          }
           rows={6}
           value={state.instruction}
         />
@@ -104,7 +146,7 @@ export function CollaborationPane({
             </button>
           ) : (
             <button disabled={!active || !canStartCollaborationRun(state)} type="submit">
-              Run
+              {state.mode === 'ask' ? 'Ask' : 'Review'}
             </button>
           )}
         </div>
@@ -123,7 +165,7 @@ export function CollaborationPane({
       {state.lastCompleted === undefined ? null : (
         <article className="collaboration-result">
           <header>
-            <p>Completed result</p>
+            <p>{state.lastCompleted.mode === 'ask' ? 'Answer' : 'Review findings'}</p>
             <h3>{state.lastCompleted.instruction}</h3>
           </header>
           <div className="collaboration-result__answer">{state.lastCompleted.value.text}</div>

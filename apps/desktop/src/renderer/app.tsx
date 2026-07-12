@@ -64,6 +64,9 @@ export function WorkspaceView({
             onInstructionChange={(instruction) =>
               collaborationDispatch({ instruction, type: 'collaboration-instruction-changed' })
             }
+            onModeChange={(mode) =>
+              collaborationDispatch({ mode, type: 'collaboration-mode-changed' })
+            }
             onRun={() => void collaborationController.run()}
             state={collaboration}
           />

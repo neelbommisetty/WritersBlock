@@ -35,9 +35,9 @@ afterEach(() => {
   while (directories.length > 0) rmSync(directories.pop()!, { force: true, recursive: true });
 });
 
-function modelResult(text: string) {
+function modelResult(output: unknown) {
   return {
-    content: [{ text, type: 'text' as const }],
+    content: [{ text: JSON.stringify(output), type: 'text' as const }],
     finishReason: { raw: 'stop', unified: 'stop' as const },
     usage: {
       inputTokens: { cacheRead: 0, cacheWrite: 0, noCache: 9, total: 9 },
@@ -129,15 +129,34 @@ describe('project agent runtime with the real project store', () => {
     const contentBefore = store.artifacts.getVersion(version.id)?.content;
 
     await expect(
-      createRuntime(failedModel).run({ instruction: 'Review the opening.', projectId: project.id }),
+      createRuntime(failedModel).run({
+        instruction: 'Review the opening.',
+        mode: 'review',
+        projectId: project.id,
+      }),
     ).rejects.toEqual(new ProjectAgentRunError('PROVIDER_UNAVAILABLE', false));
     expect(store.readGraph()).toMatchObject({ agentRuns: [], conversations: [], messages: [] });
     expect(store.artifacts.getVersion(version.id)?.content).toBe(contentBefore);
 
     const completed = await createRuntime(
-      new MockLanguageModelV3({ doGenerate: modelResult('The opening is restrained.') }),
+      new MockLanguageModelV3({
+        doGenerate: modelResult({
+          findings: [
+            {
+              importance: 'medium',
+              nextAction: 'Introduce the threat one beat earlier.',
+              priority: 1,
+              rationale: 'The restrained opening delays the first pressure cue.',
+              title: 'Pressure arrives late',
+              uncertainty: 'The intended pacing goal is inferred from the request.',
+            },
+          ],
+          summary: 'The opening is restrained but slow to establish pressure.',
+        }),
+      }),
     ).run({
       instruction: 'Review the opening.',
+      mode: 'review',
       projectId: project.id,
       sources: [
         {
@@ -160,17 +179,14 @@ describe('project agent runtime with the real project store', () => {
     const reopened = openWritingProjectStore({ projectDirectory: directory });
     const reopenedGraph = reopened.readGraph();
     expect(reopenedGraph).toMatchObject({
-      agentRuns: [{ status: 'succeeded' }],
+      agentRuns: [{ status: 'succeeded', workflow: { key: 'review', version: '1' } }],
       artifacts: [{ currentVersionId: version.id }],
       conversations: [{ status: 'active' }],
-      messages: [
-        { role: 'writer' },
-        {
-          content: 'The opening is restrained.',
-          role: 'assistant',
-        },
-      ],
+      messages: [{ role: 'writer' }, { role: 'assistant' }],
     });
+    expect(reopenedGraph.messages[1]?.content).toMatch(
+      /Review summary[\s\S]*Prioritized findings[\s\S]*Next action:/,
+    );
     expect(reopenedGraph.messages[1]?.citations[0]).toMatchObject({
       artifact: { artifactId, versionId },
       artifactTitle: 'Harbor',

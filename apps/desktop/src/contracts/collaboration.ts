@@ -15,6 +15,8 @@ export const MAX_COLLABORATION_INSTRUCTION_CHARACTERS = 12_000;
 export const MAX_COLLABORATION_RESULT_CHARACTERS = 100_000;
 export const MAX_COLLABORATION_CITATIONS = 100;
 
+export const CollaborationModeSchema = z.enum(['ask', 'review']);
+
 const RequestIdSchema = z.uuid();
 const ProtocolVersionSchema = z.literal(DESKTOP_PROTOCOL_VERSION);
 
@@ -36,6 +38,7 @@ export const CollaborationContextSchema = z
 export const RunAgentRequestSchema = RequestBaseSchema.extend({
   context: CollaborationContextSchema.nullable(),
   instruction: z.string().trim().min(1).max(MAX_COLLABORATION_INSTRUCTION_CHARACTERS),
+  mode: CollaborationModeSchema,
   projectId: ProjectIdSchema,
 }).strict();
 
@@ -122,5 +125,6 @@ export type AgentRunError = z.infer<typeof AgentRunErrorSchema>;
 export type CancelAgentRequest = z.infer<typeof CancelAgentRequestSchema>;
 export type CancelAgentResult = z.infer<typeof CancelAgentResultSchema>;
 export type CollaborationCitation = z.infer<typeof CollaborationCitationSchema>;
+export type CollaborationMode = z.infer<typeof CollaborationModeSchema>;
 export type RunAgentRequest = z.infer<typeof RunAgentRequestSchema>;
 export type RunAgentResult = z.infer<typeof RunAgentResultSchema>;

@@ -124,6 +124,7 @@ describe('main application IPC', () => {
     const request = {
       context: null,
       instruction: 'Review this.',
+      mode: 'review' as const,
       projectId,
       protocolVersion: 1 as const,
       requestId: randomUUID(),

@@ -33,13 +33,23 @@ function usage(input = 11, output = 5) {
   };
 }
 
-function textResponse(text: string): MockGenerateResult {
+function structuredResponse(output: unknown): MockGenerateResult {
   return {
-    content: [{ text, type: 'text' as const }],
+    content: [{ text: JSON.stringify(output), type: 'text' as const }],
     finishReason: { raw: 'stop', unified: 'stop' as const },
     usage: usage(),
     warnings: [],
   };
+}
+
+function answeredAsk(answer: string) {
+  return {
+    answer,
+    confirmedFacts: [answer],
+    likelyInterpretations: [],
+    status: 'answered',
+    uncertainties: [],
+  } as const;
 }
 
 function modelWithResponses(...responses: MockGenerateResult[]): MockLanguageModelV3 {
@@ -110,14 +120,16 @@ describe('project-scoped AI SDK runtime', () => {
       recordAgentExchange,
     });
 
-    await expect(runtime.run({ instruction: 'Review this.', projectId })).rejects.toEqual(
-      new ProjectAgentRunError('CONFIGURATION_REQUIRED', false),
-    );
+    await expect(
+      runtime.run({ instruction: 'Review this.', mode: 'review', projectId }),
+    ).rejects.toEqual(new ProjectAgentRunError('CONFIGURATION_REQUIRED', false));
     expect(recordAgentExchange).not.toHaveBeenCalled();
   });
 
   it('persists one successful grounded exchange and returns bounded total usage', async () => {
-    const model = new MockLanguageModelV3({ doGenerate: textResponse('Grounded answer.') });
+    const model = new MockLanguageModelV3({
+      doGenerate: structuredResponse(answeredAsk('Grounded answer.')),
+    });
     const tools = projectTools();
     const recordAgentExchange = exchangeRecorder();
     const runtime = createProjectAgentRuntime({
@@ -129,6 +141,7 @@ describe('project-scoped AI SDK runtime', () => {
 
     const result = await runtime.run({
       instruction: 'What happens at the harbor?',
+      mode: 'ask',
       projectId,
       sources: [
         {
@@ -152,9 +165,9 @@ describe('project-scoped AI SDK runtime', () => {
           excerpt: 'café',
         },
       ],
-      text: 'Grounded answer.',
       usage: { inputTokens: 11, outputTokens: 5, totalTokens: 16 },
     });
+    expect(result.text).toContain('Grounded answer.');
     expect(recordAgentExchange).toHaveBeenCalledOnce();
     const command = recordAgentExchange.mock.calls[0]?.[1];
     if (command === undefined) throw new Error('Expected a recorded exchange.');
@@ -172,9 +185,44 @@ describe('project-scoped AI SDK runtime', () => {
     expect(command?.assistantMessage.provenance).toMatchObject({
       model: { model: 'gpt-5.4-mini', provider: 'openai' },
       runId: command.run.id,
+      workflow: { key: 'ask', version: '1' },
     });
+    expect(command.run.workflow).toEqual({ key: 'ask', version: '1' });
     expect(command?.assistantMessage.citations).toEqual(result.citations);
     expect(JSON.stringify(result)).not.toMatch(/api|prompt|provider|path/iu);
+  });
+
+  it('rejects an answered Ask without collected project evidence but permits clarification', async () => {
+    const recordAgentExchange = exchangeRecorder();
+    const runtime = createProjectAgentRuntime({
+      createProjectReadTools: () => projectTools(),
+      models: modelRegistry(
+        modelWithResponses(
+          structuredResponse(answeredAsk('The harbor is compromised.')),
+          structuredResponse({
+            question: 'Which harbor scene do you mean?',
+            status: 'needs-clarification',
+            uncertainty: 'No source passage was identified.',
+          }),
+        ),
+      ),
+      now: timestamps(),
+      recordAgentExchange,
+    });
+
+    await expect(
+      runtime.run({ instruction: 'What happens?', mode: 'ask', projectId }),
+    ).rejects.toEqual(new ProjectAgentRunError('PROVIDER_RESPONSE_INVALID', true));
+    expect(recordAgentExchange).not.toHaveBeenCalled();
+
+    const clarification = await runtime.run({
+      instruction: 'What happens?',
+      mode: 'ask',
+      projectId,
+    });
+    expect(clarification.citations).toEqual([]);
+    expect(clarification.text).toContain('Clarification needed');
+    expect(recordAgentExchange).toHaveBeenCalledOnce();
   });
 
   it('lets AI SDK own the tool loop and records exact read evidence', async () => {
@@ -192,7 +240,7 @@ describe('project-scoped AI SDK runtime', () => {
         usage: usage(7, 2),
         warnings: [],
       },
-      textResponse('The harbor opens the scene.'),
+      structuredResponse(answeredAsk('The harbor opens the scene.')),
     );
     const tools = projectTools();
     const recordAgentExchange = exchangeRecorder();
@@ -203,9 +251,13 @@ describe('project-scoped AI SDK runtime', () => {
       recordAgentExchange,
     });
 
-    const result = await runtime.run({ instruction: 'Summarize the opening.', projectId });
+    const result = await runtime.run({
+      instruction: 'Summarize the opening.',
+      mode: 'ask',
+      projectId,
+    });
 
-    expect(result.text).toBe('The harbor opens the scene.');
+    expect(result.text).toContain('The harbor opens the scene.');
     expect(tools.readArtifact).toHaveBeenCalledOnce();
     expect(tools.readArtifact.mock.calls[0]?.[0]).toEqual({ artifactId, versionId });
     const toolOptions = tools.readArtifact.mock.calls[0]?.[1];
@@ -241,7 +293,13 @@ describe('project-scoped AI SDK runtime', () => {
             url: 'https://api.openai.com/private',
           });
         }
-        return Promise.resolve(textResponse('Retry succeeded.'));
+        return Promise.resolve(
+          structuredResponse({
+            question: 'Which part should I review?',
+            status: 'needs-clarification',
+            uncertainty: 'No review target was provided.',
+          }),
+        );
       },
     });
     const recordAgentExchange = exchangeRecorder();
@@ -252,14 +310,17 @@ describe('project-scoped AI SDK runtime', () => {
       recordAgentExchange,
     });
 
-    await expect(runtime.run({ instruction: 'Review this.', projectId })).rejects.toEqual(
-      new ProjectAgentRunError('PROVIDER_UNAVAILABLE', false),
-    );
+    await expect(
+      runtime.run({ instruction: 'Review this.', mode: 'ask', projectId }),
+    ).rejects.toEqual(new ProjectAgentRunError('PROVIDER_UNAVAILABLE', false));
     expect(recordAgentExchange).not.toHaveBeenCalled();
 
-    await expect(runtime.run({ instruction: 'Review this.', projectId })).resolves.toMatchObject({
-      text: 'Retry succeeded.',
+    const retried = await runtime.run({
+      instruction: 'Review this.',
+      mode: 'ask',
+      projectId,
     });
+    expect(retried.text).toContain('Clarification needed');
     expect(recordAgentExchange).toHaveBeenCalledOnce();
   });
 
@@ -278,7 +339,19 @@ describe('project-scoped AI SDK runtime', () => {
         usage: usage(),
         warnings: [],
       },
-      textResponse('Should be discarded.'),
+      structuredResponse({
+        findings: [
+          {
+            importance: 'high',
+            nextAction: 'Discard this response.',
+            priority: 1,
+            rationale: 'The project changed while evidence was being gathered.',
+            title: 'Stale evidence',
+            uncertainty: null,
+          },
+        ],
+        summary: 'Should be discarded.',
+      }),
     );
     const tools = projectTools();
     tools.readArtifact.mockImplementation(() => {
@@ -295,13 +368,16 @@ describe('project-scoped AI SDK runtime', () => {
     const controller = new AbortController();
     controller.abort();
     await expect(
-      runtime.run({ instruction: 'Review this.', projectId }, { signal: controller.signal }),
+      runtime.run(
+        { instruction: 'Review this.', mode: 'review', projectId },
+        { signal: controller.signal },
+      ),
     ).rejects.toEqual(new ProjectAgentRunError('CANCELLED', true));
     expect(model.doGenerateCalls).toHaveLength(0);
 
-    await expect(runtime.run({ instruction: 'Review this.', projectId })).rejects.toEqual(
-      new ProjectAgentRunError('STALE_PROJECT', true),
-    );
+    await expect(
+      runtime.run({ instruction: 'Review this.', mode: 'review', projectId }),
+    ).rejects.toEqual(new ProjectAgentRunError('STALE_PROJECT', true));
     expect(recordAgentExchange).not.toHaveBeenCalled();
   });
 });

@@ -31,7 +31,14 @@ describe('collaboration IPC contracts', () => {
     const payloads = [
       [
         RunAgentRequestSchema,
-        { context, instruction: 'Review this range.', projectId, protocolVersion: 1, requestId },
+        {
+          context,
+          instruction: 'Review this range.',
+          mode: 'review',
+          projectId,
+          protocolVersion: 1,
+          requestId,
+        },
       ],
       [
         RunAgentResultSchema,
@@ -68,11 +75,22 @@ describe('collaboration IPC contracts', () => {
     const base = {
       context: null,
       instruction: 'Review this.',
+      mode: 'review',
       projectId: createProjectId(),
       protocolVersion: 1,
       requestId: randomUUID(),
     };
     expect(RunAgentRequestSchema.safeParse({ ...base, model: 'hidden' }).success).toBe(false);
+    expect(RunAgentRequestSchema.safeParse({ ...base, mode: 'rewrite' }).success).toBe(false);
+    expect(
+      RunAgentRequestSchema.safeParse({
+        context: base.context,
+        instruction: base.instruction,
+        projectId: base.projectId,
+        protocolVersion: base.protocolVersion,
+        requestId: base.requestId,
+      }).success,
+    ).toBe(false);
     expect(
       RunAgentRequestSchema.safeParse({
         ...base,

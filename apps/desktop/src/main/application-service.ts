@@ -194,12 +194,12 @@ export function createApplicationService(
         const result = await dependencies.agentRuntime.run(
           {
             instruction: request.instruction,
+            mode: request.mode,
             projectId: request.projectId,
             sources:
               request.context === null
                 ? []
                 : [{ ...request.context, category: 'selected-text' as const }],
-            workflow: { key: 'project-assistant', version: '1' },
           },
           { signal: controller.signal },
         );

@@ -44,7 +44,11 @@ describe('application service artifact workspace', () => {
         saveArtifact: vi.fn(),
       },
     });
-    const input = { instruction: 'Review this.', projectId: createProjectId() };
+    const input = {
+      instruction: 'Review this.',
+      mode: 'review' as const,
+      projectId: createProjectId(),
+    };
 
     await expect(service.runProjectAgent(input)).resolves.toEqual(output);
     expect(run).toHaveBeenCalledWith(input, undefined);
@@ -92,6 +96,7 @@ describe('application service artifact workspace', () => {
     const first = service.runAgent({
       context,
       instruction: 'Review this.',
+      mode: 'review',
       projectId,
       protocolVersion: 1,
       requestId,
@@ -99,9 +104,9 @@ describe('application service artifact workspace', () => {
     expect(run).toHaveBeenCalledWith(
       {
         instruction: 'Review this.',
+        mode: 'review',
         projectId,
         sources: [{ ...context, category: 'selected-text' }],
-        workflow: { key: 'project-assistant', version: '1' },
       },
       { signal: capturedSignal },
     );
@@ -110,6 +115,7 @@ describe('application service artifact workspace', () => {
       service.runAgent({
         context: null,
         instruction: 'Concurrent.',
+        mode: 'ask',
         projectId,
         protocolVersion: 1,
         requestId: crypto.randomUUID(),
@@ -162,6 +168,7 @@ describe('application service artifact workspace', () => {
       service.runAgent({
         context: null,
         instruction: 'Review this.',
+        mode: 'review',
         projectId: createProjectId(),
         protocolVersion: 1,
         requestId,

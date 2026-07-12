@@ -255,6 +255,7 @@ describe('preload desktop bridge', () => {
     const request = {
       context: null,
       instruction: 'Review the opening.',
+      mode: 'review' as const,
       projectId,
       protocolVersion: 1 as const,
       requestId: randomUUID(),

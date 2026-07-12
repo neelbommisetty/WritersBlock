@@ -1,10 +1,15 @@
-import type { AgentRunError, RunAgentResult } from '../../contracts/collaboration.js';
+import type {
+  AgentRunError,
+  CollaborationMode,
+  RunAgentResult,
+} from '../../contracts/collaboration.js';
 
 export type CompletedAgentRunValue = Extract<RunAgentResult, { ok: true }>['value'];
 export type CollaborationFailureReason = AgentRunError['code'] | 'UNEXPECTED_FAILURE';
 
 export interface CompletedCollaborationResult {
   readonly instruction: string;
+  readonly mode: CollaborationMode;
   readonly value: CompletedAgentRunValue;
 }
 
@@ -15,6 +20,7 @@ export type CollaborationRunState =
       readonly requestToken: number;
       readonly status: 'working';
       readonly submittedInstruction: string;
+      readonly submittedMode: CollaborationMode;
     }
   | { readonly status: 'completed' }
   | { readonly status: 'cancelled' }
@@ -27,14 +33,17 @@ export type CollaborationRunState =
 export interface CollaborationState {
   readonly instruction: string;
   readonly lastCompleted?: CompletedCollaborationResult;
+  readonly mode: CollaborationMode;
   readonly run: CollaborationRunState;
 }
 
 export type CollaborationAction =
   | { readonly instruction: string; readonly type: 'collaboration-instruction-changed' }
+  | { readonly mode: CollaborationMode; readonly type: 'collaboration-mode-changed' }
   | {
       readonly requestToken: number;
       readonly submittedInstruction: string;
+      readonly submittedMode: CollaborationMode;
       readonly type: 'collaboration-run-started';
     }
   | { readonly requestToken: number; readonly type: 'collaboration-cancellation-requested' }
@@ -54,6 +63,7 @@ export type CollaborationAction =
 
 export const INITIAL_COLLABORATION_STATE: CollaborationState = {
   instruction: '',
+  mode: 'ask',
   run: { status: 'idle' },
 };
 
@@ -69,6 +79,9 @@ export function collaborationReducer(
     case 'collaboration-instruction-changed':
       if (state.run.status === 'working' || action.instruction === state.instruction) return state;
       return { ...state, instruction: action.instruction };
+    case 'collaboration-mode-changed':
+      if (state.run.status === 'working' || action.mode === state.mode) return state;
+      return { ...state, mode: action.mode };
     case 'collaboration-run-started':
       if (state.run.status === 'working' || action.submittedInstruction.trim().length === 0) {
         return state;
@@ -80,6 +93,7 @@ export function collaborationReducer(
           requestToken: action.requestToken,
           status: 'working',
           submittedInstruction: action.submittedInstruction,
+          submittedMode: action.submittedMode,
         },
       };
     case 'collaboration-cancellation-requested':
@@ -99,6 +113,7 @@ export function collaborationReducer(
         ...state,
         lastCompleted: {
           instruction: state.run.submittedInstruction,
+          mode: state.run.submittedMode,
           value: action.value,
         },
         run: { status: 'completed' },

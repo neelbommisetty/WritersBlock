@@ -6,9 +6,10 @@ import {
   ProjectIdSchema,
   SourceManifestEntrySchema,
   TextRangeSchema,
-  WorkflowRefSchema,
 } from '@writers-block/writing-project-domain';
 import { z } from 'zod';
+
+import { CollaborationModeSchema } from '../../contracts/collaboration.js';
 
 export const MAX_AGENT_INSTRUCTION_CHARACTERS = 12_000;
 export const MAX_AGENT_INITIAL_SOURCES = 8;
@@ -27,9 +28,9 @@ const InitialAgentSourceSchema = z
 export const ProjectAgentRunInputSchema = z
   .object({
     instruction: z.string().trim().min(1).max(MAX_AGENT_INSTRUCTION_CHARACTERS),
+    mode: CollaborationModeSchema,
     projectId: ProjectIdSchema,
     sources: z.array(InitialAgentSourceSchema).max(MAX_AGENT_INITIAL_SOURCES).default([]),
-    workflow: WorkflowRefSchema.default({ key: 'project-assistant', version: '1' }),
   })
   .strict();
 

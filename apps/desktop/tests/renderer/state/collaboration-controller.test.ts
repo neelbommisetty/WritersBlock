@@ -49,6 +49,7 @@ describe('collaboration controller', () => {
   it('submits the saved selected range and accepts only its correlated result', async () => {
     let state: CollaborationState = {
       instruction: '  Explain this warning.  ',
+      mode: 'ask',
       run: { status: 'idle' },
     };
     const requestId = '00000000-0000-4000-8000-000000000001';
@@ -93,12 +94,13 @@ describe('collaboration controller', () => {
         versionId,
       },
       instruction: 'Explain this warning.',
+      mode: 'ask',
       projectId,
       protocolVersion: 1,
       requestId,
     });
     expect(state).toMatchObject({
-      lastCompleted: { instruction: 'Explain this warning.' },
+      lastCompleted: { instruction: 'Explain this warning.', mode: 'ask' },
       run: { status: 'completed' },
     });
   });
@@ -106,6 +108,7 @@ describe('collaboration controller', () => {
   it('requests cancellation and ignores a late completion after cancellation settles', async () => {
     let state: CollaborationState = {
       instruction: 'Review this warning.',
+      mode: 'review',
       run: { status: 'idle' },
     };
     const runRequestId = '00000000-0000-4000-8000-000000000010';
@@ -131,6 +134,7 @@ describe('collaboration controller', () => {
     });
 
     const run = controller.run();
+    expect(api.runAgent).toHaveBeenCalledWith(expect.objectContaining({ mode: 'review' }));
     await controller.cancel();
     expect(state).toMatchObject({ run: { cancellationRequested: true, status: 'working' } });
     expect(api.cancelAgent).toHaveBeenCalledWith(
@@ -146,7 +150,11 @@ describe('collaboration controller', () => {
   });
 
   it('does not run against an unsaved draft', async () => {
-    let state: CollaborationState = { instruction: 'Review it.', run: { status: 'idle' } };
+    let state: CollaborationState = {
+      instruction: 'Review it.',
+      mode: 'review',
+      run: { status: 'idle' },
+    };
     const api = { cancelAgent: vi.fn(), runAgent: vi.fn() };
     const controller = createCollaborationController({
       api,
@@ -162,8 +170,71 @@ describe('collaboration controller', () => {
     expect(state.run.status).toBe('idle');
   });
 
+  it('retries a failed Review without changing its selected mode', async () => {
+    let state: CollaborationState = {
+      instruction: 'Find the continuity risks.',
+      mode: 'review',
+      run: { status: 'idle' },
+    };
+    const requestIds = [
+      '00000000-0000-4000-8000-000000000030',
+      '00000000-0000-4000-8000-000000000031',
+    ];
+    const api = {
+      cancelAgent: vi.fn(),
+      runAgent: vi
+        .fn()
+        .mockResolvedValueOnce({
+          error: {
+            code: 'PROVIDER_UNAVAILABLE',
+            recoveryAction: 'retry',
+            requestId: requestIds[0],
+          },
+          ok: false,
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          requestId: requestIds[1],
+          value: {
+            assistantMessageId: createMessageId(),
+            citations: [],
+            conversationId: createConversationId(),
+            runId: createAgentRunId(),
+            status: 'completed',
+            text: 'The sequence has one continuity risk.',
+          },
+        }),
+    };
+    const controller = createCollaborationController({
+      api,
+      createRequestId: () => requestIds.shift()!,
+      dispatch: (action) => {
+        state = collaborationReducer(state, action);
+      },
+      getArtifactState: () => artifact,
+      getState: () => state,
+    });
+
+    await controller.run();
+    expect(state).toMatchObject({ mode: 'review', run: { retryable: true, status: 'failed' } });
+    await controller.run();
+
+    expect(api.runAgent).toHaveBeenCalledTimes(2);
+    expect(api.runAgent).toHaveBeenNthCalledWith(1, expect.objectContaining({ mode: 'review' }));
+    expect(api.runAgent).toHaveBeenNthCalledWith(2, expect.objectContaining({ mode: 'review' }));
+    expect(state).toMatchObject({
+      lastCompleted: { mode: 'review' },
+      mode: 'review',
+      run: { status: 'completed' },
+    });
+  });
+
   it('cancels an active main run when collaboration state is cleared', async () => {
-    let state: CollaborationState = { instruction: 'Review it.', run: { status: 'idle' } };
+    let state: CollaborationState = {
+      instruction: 'Review it.',
+      mode: 'review',
+      run: { status: 'idle' },
+    };
     const runRequestId = '00000000-0000-4000-8000-000000000020';
     const cancelRequestId = '00000000-0000-4000-8000-000000000021';
     const pending = deferred<RunAgentResult>();
@@ -193,6 +264,6 @@ describe('collaboration controller', () => {
     expect(api.cancelAgent).toHaveBeenCalledWith(
       expect.objectContaining({ targetRequestId: runRequestId }),
     );
-    expect(state).toEqual({ instruction: '', run: { status: 'idle' } });
+    expect(state).toEqual({ instruction: '', mode: 'ask', run: { status: 'idle' } });
   });
 });

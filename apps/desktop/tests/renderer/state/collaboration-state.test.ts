@@ -34,6 +34,7 @@ function completeRun(state: CollaborationState, requestToken: number): Collabora
   const started = collaborationReducer(state, {
     requestToken,
     submittedInstruction: state.instruction,
+    submittedMode: state.mode,
     type: 'collaboration-run-started',
   });
   return collaborationReducer(started, {
@@ -59,6 +60,7 @@ describe('collaboration state', () => {
     state = collaborationReducer(state, {
       requestToken: 2,
       submittedInstruction: state.instruction,
+      submittedMode: state.mode,
       type: 'collaboration-run-started',
     });
     expect(state.lastCompleted).toBe(completed);
@@ -75,6 +77,7 @@ describe('collaboration state', () => {
     state = collaborationReducer(state, {
       requestToken: 3,
       submittedInstruction: state.instruction,
+      submittedMode: state.mode,
       type: 'collaboration-run-started',
     });
     state = collaborationReducer(state, {
@@ -88,10 +91,11 @@ describe('collaboration state', () => {
 
   it('suppresses stale and duplicate terminal actions by request token', () => {
     let state = collaborationReducer(
-      { instruction: 'Inspect this passage.', run: { status: 'idle' } },
+      { instruction: 'Inspect this passage.', mode: 'ask', run: { status: 'idle' } },
       {
         requestToken: 4,
         submittedInstruction: 'Inspect this passage.',
+        submittedMode: 'ask',
         type: 'collaboration-run-started',
       },
     );
@@ -116,5 +120,40 @@ describe('collaboration state', () => {
       type: 'collaboration-run-failed',
     });
     expect(state).toBe(completed);
+  });
+
+  it('defaults to Ask and stores the submitted mode with the completed result', () => {
+    expect(INITIAL_COLLABORATION_STATE.mode).toBe('ask');
+
+    let state = collaborationReducer(INITIAL_COLLABORATION_STATE, {
+      mode: 'review',
+      type: 'collaboration-mode-changed',
+    });
+    state = collaborationReducer(state, {
+      instruction: 'Review this warning.',
+      type: 'collaboration-instruction-changed',
+    });
+    state = collaborationReducer(state, {
+      requestToken: 8,
+      submittedInstruction: state.instruction,
+      submittedMode: state.mode,
+      type: 'collaboration-run-started',
+    });
+    const working = state;
+    state = collaborationReducer(state, {
+      mode: 'ask',
+      type: 'collaboration-mode-changed',
+    });
+    expect(state).toBe(working);
+
+    state = collaborationReducer(state, {
+      requestToken: 8,
+      type: 'collaboration-run-succeeded',
+      value: completedValue,
+    });
+    expect(state.lastCompleted?.mode).toBe('review');
+
+    state = collaborationReducer(state, { type: 'collaboration-cleared' });
+    expect(state).toEqual(INITIAL_COLLABORATION_STATE);
   });
 });

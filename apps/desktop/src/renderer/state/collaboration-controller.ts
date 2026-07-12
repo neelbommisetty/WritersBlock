@@ -57,6 +57,7 @@ export function createCollaborationController({
     const requestToken = latestRequestToken;
     const requestId = createRequestId();
     const submittedInstruction = state.instruction.trim();
+    const submittedMode = state.mode;
     const { end, start } = artifact.selection;
     const request = {
       context:
@@ -68,6 +69,7 @@ export function createCollaborationController({
             }
           : null,
       instruction: submittedInstruction,
+      mode: submittedMode,
       projectId: artifact.artifact.projectId,
       protocolVersion: DESKTOP_PROTOCOL_VERSION,
       requestId,
@@ -78,7 +80,12 @@ export function createCollaborationController({
       requestToken,
     };
     activeRun = runIdentity;
-    dispatch({ requestToken, submittedInstruction, type: 'collaboration-run-started' });
+    dispatch({
+      requestToken,
+      submittedInstruction,
+      submittedMode,
+      type: 'collaboration-run-started',
+    });
 
     try {
       const result = await api.runAgent(request);
