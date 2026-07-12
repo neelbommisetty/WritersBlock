@@ -28,6 +28,13 @@ the platform cannot provide `O_NOFOLLOW`; directory identity is revalidated
 around bounded enumeration, while the operating system remains responsible for
 protecting against adversarial path swaps between individual filesystem calls.
 
+On open, the store recovers durable app writes, scans twice to revalidate a
+stable issue-free plan, and imports external edits, safe moves, additions, and
+availability transitions in one SQLite transaction. It never rewrites project
+files during reconciliation. Unsafe, ambiguous, or changing evidence returns a
+readable `needs-review` store and blocks mutations until the files are resolved
+and the project is reopened.
+
 The authoritative initial schema is
 `src/schema/initial-schema.ts`. Regenerate the statically bundled migration with:
 

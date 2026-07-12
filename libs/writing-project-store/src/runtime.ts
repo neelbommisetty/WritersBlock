@@ -29,6 +29,8 @@ import type {
   CreateArtifactCommand,
   OpenWritingProjectStoreInput,
   ProjectRepository,
+  ProjectReconciliationChange,
+  ProjectReconciliationResult,
   WritingProjectStore,
 } from './contracts.js';
 import { ProjectStoreError } from './errors.js';
@@ -37,6 +39,8 @@ import type { ProjectFileSystem, ProjectStoreDependencies } from './internal/por
 import type { ArtifactWritePhase } from './internal/ports.js';
 import { executeArtifactWrite } from './internal/writes.js';
 import { recoverArtifactWrite } from './internal/recovery.js';
+import { applyProjectFileReconciliation } from './internal/reconciliation-apply.js';
+import { planProjectFileReconciliation } from './internal/reconciliation.js';
 import {
   createProjectManifest,
   parseProjectManifestJson,
@@ -170,7 +174,13 @@ class SqliteProjectStore implements WritingProjectStore {
   #closed = false;
   #pendingWrites = 0;
   #recoveryRequired = false;
+  #reconciliationRequired = false;
+  #reconciliation: ProjectReconciliationResult = { status: 'clean', changes: [], issues: [] };
   #writeTail: Promise<void> = Promise.resolve();
+
+  get reconciliation(): ProjectReconciliationResult {
+    return this.#reconciliation;
+  }
 
   readonly projects: ProjectRepository = {
     get: () => this.readGraph().project,
@@ -251,7 +261,7 @@ class SqliteProjectStore implements WritingProjectStore {
   }
 
   async createArtifact(command: CreateArtifactCommand): Promise<void> {
-    this.assertOpen();
+    this.assertWritable();
     const parsed = this.parseWriteRecords(command.artifact, command.initialVersion);
     await this.enqueueWrite(() => {
       executeArtifactWrite({
@@ -269,7 +279,7 @@ class SqliteProjectStore implements WritingProjectStore {
   }
 
   async commitArtifactVersion(command: CommitArtifactVersionCommand): Promise<void> {
-    this.assertOpen();
+    this.assertWritable();
     const parsed = this.parseWriteRecords(command.artifact, command.version);
     await this.enqueueWrite(() => {
       executeArtifactWrite({
@@ -287,10 +297,10 @@ class SqliteProjectStore implements WritingProjectStore {
   }
 
   private enqueueWrite(write: () => void): Promise<void> {
-    this.assertOpen();
+    this.assertWritable();
     this.#pendingWrites += 1;
     const result = this.#writeTail.then(() => {
-      this.assertOpen();
+      this.assertWritable();
       write();
     });
     const guardedResult = result.catch((error: unknown) => {
@@ -332,6 +342,17 @@ class SqliteProjectStore implements WritingProjectStore {
   private assertOpen(): void {
     if (this.#closed) throw new ProjectStoreError('store-closed');
     if (this.#recoveryRequired) throw new ProjectStoreError('store-recovery-required');
+  }
+
+  private assertWritable(): void {
+    this.assertOpen();
+    if (this.#reconciliationRequired) throw new ProjectStoreError('reconciliation-required');
+  }
+
+  setReconciliation(result: ProjectReconciliationResult): void {
+    this.assertOpen();
+    this.#reconciliation = result;
+    this.#reconciliationRequired = result.status === 'needs-review';
   }
 }
 
@@ -396,6 +417,29 @@ function closeDatabaseNoThrow(db: DatabaseSync | undefined): void {
     // Cleanup must not replace the bounded operation error.
   }
 }
+
+function reconciliationResult(
+  changes: readonly ProjectReconciliationChange[],
+): ProjectReconciliationResult {
+  if (changes.length === 0) return { status: 'clean', changes: [], issues: [] };
+  return {
+    status: 'reconciled',
+    changes: changes as [ProjectReconciliationChange, ...ProjectReconciliationChange[]],
+    issues: [],
+  };
+}
+
+const FILESYSTEM_CHANGED_RESULT: ProjectReconciliationResult = {
+  status: 'needs-review',
+  changes: [],
+  issues: [
+    {
+      code: 'filesystem-changed',
+      artifactIds: [],
+      relativePaths: [],
+    },
+  ],
+};
 
 function mapRuntimeError(error: unknown): never {
   if (error instanceof ProjectStoreError) throw error;
@@ -510,7 +554,74 @@ export function createProjectStoreRuntime(
           projectRoot: paths.root,
           stagingDirectory: paths.staging,
         });
-        store.readGraph();
+        const recoveredGraph = store.readGraph();
+        const fileStates = store.artifactFiles.list();
+        const plan = planProjectFileReconciliation({
+          graph: recoveredGraph,
+          fileStates,
+          scan: dependencies.projectFiles.scan(paths.root),
+        });
+        if (plan.status === 'needs-review') {
+          store.setReconciliation({
+            status: 'needs-review',
+            changes: [],
+            issues: plan.issues,
+          });
+          return store;
+        }
+        if (plan.actions.length === 0) return store;
+
+        const confirmedPlan = planProjectFileReconciliation({
+          graph: recoveredGraph,
+          fileStates,
+          scan: dependencies.projectFiles.scan(paths.root),
+        });
+        if (confirmedPlan.status === 'needs-review') {
+          store.setReconciliation({
+            status: 'needs-review',
+            changes: [],
+            issues: confirmedPlan.issues,
+          });
+          return store;
+        }
+        if (!isDeepStrictEqual(confirmedPlan, plan)) {
+          store.setReconciliation(FILESYSTEM_CHANGED_RESULT);
+          return store;
+        }
+
+        try {
+          const changes = applyProjectFileReconciliation({
+            database: db,
+            plan,
+            graph: recoveredGraph,
+            fileStates,
+            now: dependencies.reconciliation.now,
+            createArtifactId: dependencies.reconciliation.createArtifactId,
+            createArtifactVersionId: dependencies.reconciliation.createArtifactVersionId,
+            confirmFilesystem: () => {
+              try {
+                return isDeepStrictEqual(
+                  planProjectFileReconciliation({
+                    graph: recoveredGraph,
+                    fileStates,
+                    scan: dependencies.projectFiles.scan(paths.root),
+                  }),
+                  plan,
+                );
+              } catch {
+                return false;
+              }
+            },
+          });
+          store.readGraph();
+          store.setReconciliation(reconciliationResult(changes));
+        } catch (error) {
+          if (error instanceof ProjectStoreError && error.code === 'write-conflict') {
+            store.setReconciliation(FILESYSTEM_CHANGED_RESULT);
+            return store;
+          }
+          throw error;
+        }
         return store;
       } catch (error) {
         closeDatabaseNoThrow(db);

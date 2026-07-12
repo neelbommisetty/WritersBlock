@@ -71,6 +71,7 @@ export type ProjectReconciliationChange =
 export type ProjectReconciliationIssueCode =
   | 'ambiguous-rename'
   | 'file-inaccessible'
+  | 'filesystem-changed'
   | 'invalid-utf8'
   | 'portable-path-collision'
   | 'scan-limit-exceeded'
@@ -103,6 +104,7 @@ export type ProjectReconciliationResult =
 
 export interface WritingProjectStore {
   readonly manifest: ProjectManifest;
+  readonly reconciliation: ProjectReconciliationResult;
   readonly projects: ProjectRepository;
   readonly artifacts: ArtifactRepository;
   readonly artifactFiles: ArtifactFileAvailabilityRepository;

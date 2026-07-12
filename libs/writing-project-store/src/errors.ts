@@ -2,6 +2,7 @@ export type ProjectStoreErrorCode =
   | 'project-already-exists'
   | 'project-not-found'
   | 'project-path-invalid'
+  | 'reconciliation-required'
   | 'store-busy'
   | 'store-closed'
   | 'store-invalid'
