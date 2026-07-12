@@ -7,10 +7,12 @@ import {
   ConfirmImportRequestSchema,
   CreateProjectRequestSchema,
   DirectorySelectionResultSchema,
+  OnboardingErrorSchema,
   ImportPreviewResultSchema,
   OpenProjectRequestSchema,
   ProjectOperationResultSchema,
   SelectDirectoryRequestSchema,
+  DestinationDirectoryNameSchema,
 } from '../../src/contracts/project-onboarding.js';
 
 const requestId = randomUUID();
@@ -31,6 +33,10 @@ describe('project onboarding contracts', () => {
     const values = [
       [SelectDirectoryRequestSchema, { protocolVersion: 1, purpose: 'create', requestId }],
       [
+        SelectDirectoryRequestSchema,
+        { protocolVersion: 1, purpose: 'import-destination', requestId },
+      ],
+      [
         CreateProjectRequestSchema,
         {
           description: null,
@@ -43,9 +49,13 @@ describe('project onboarding contracts', () => {
       [OpenProjectRequestSchema, { directoryGrantId, protocolVersion: 1, requestId }],
       [
         DirectorySelectionResultSchema,
-        { ok: true, value: { displayName: 'Northbound', grantId: directoryGrantId } },
+        {
+          ok: true,
+          requestId,
+          value: { displayName: 'Northbound', grantId: directoryGrantId },
+        },
       ],
-      [ProjectOperationResultSchema, { ok: true, value: project }],
+      [ProjectOperationResultSchema, { ok: true, requestId, value: project }],
     ] as const;
 
     for (const [schema, value] of values) {
@@ -117,12 +127,14 @@ describe('project onboarding contracts', () => {
           uncertainties: ['plain-text-conversion'],
         },
       ],
+      issues: [{ code: 'unsupported-file', sourceLabels: ['notes.pages'] }],
       previewId,
       source: { displayName: 'Draft', grantId: directoryGrantId },
     } as const;
 
-    expect(ImportPreviewResultSchema.parse({ ok: true, value: preview })).toEqual({
+    expect(ImportPreviewResultSchema.parse({ ok: true, requestId, value: preview })).toEqual({
       ok: true,
+      requestId,
       value: preview,
     });
     expect(
@@ -147,6 +159,7 @@ describe('project onboarding contracts', () => {
           },
         ],
         destinationGrantId: directoryGrantId,
+        destinationName: 'Imported draft',
         previewId,
         projectDescription: null,
         projectName: 'Draft',
@@ -167,11 +180,69 @@ describe('project onboarding contracts', () => {
           },
         ],
         destinationGrantId: directoryGrantId,
+        destinationName: 'Imported draft',
         previewId,
         projectDescription: null,
         projectName: 'Draft',
         protocolVersion: 1,
         requestId,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      ImportPreviewResultSchema.safeParse({
+        ok: true,
+        requestId,
+        value: {
+          ...preview,
+          issues: [{ code: 'file-inaccessible', sourceLabels: ['/Users/writer/private/draft.md'] }],
+        },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('keeps import destination child names to one safe portable component', () => {
+    expect(DestinationDirectoryNameSchema.parse('Imported Draft')).toBe('Imported Draft');
+    for (const value of [
+      '../Draft',
+      'Draft/Chapter',
+      'Draft\\Chapter',
+      '.',
+      '..',
+      '.writersblock',
+      'CON',
+      'Draft.',
+      'Draft: Final',
+    ]) {
+      expect(DestinationDirectoryNameSchema.safeParse(value).success).toBe(false);
+    }
+  });
+
+  it('requires correlation except when sender authorization precedes request parsing', () => {
+    expect(
+      OnboardingErrorSchema.safeParse({
+        code: 'IMPORT_CANCELLED',
+        recoveryAction: 'retry',
+        requestId,
+      }).success,
+    ).toBe(true);
+    expect(
+      OnboardingErrorSchema.safeParse({
+        code: 'PROJECT_INVALID',
+        recoveryAction: 'choose-another-folder',
+      }).success,
+    ).toBe(false);
+    expect(
+      OnboardingErrorSchema.safeParse({
+        code: 'UNAUTHORIZED_SENDER',
+        recoveryAction: 'retry',
+      }).success,
+    ).toBe(true);
+    expect(
+      OnboardingErrorSchema.safeParse({
+        code: 'UNAUTHORIZED_SENDER',
+        path: '/private/project',
+        recoveryAction: 'retry',
       }).success,
     ).toBe(false);
   });

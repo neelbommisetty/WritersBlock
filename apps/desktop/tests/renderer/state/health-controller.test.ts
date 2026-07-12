@@ -41,7 +41,7 @@ function success(requestId: string, appVersion: string): HealthResult {
 }
 
 function createHarness(): {
-  api: DesktopApi;
+  api: Pick<DesktopApi, 'health' | 'onLifecycleStatus'>;
   emitLifecycle(event: LifecycleStatusEvent): void;
   health: ReturnType<typeof vi.fn<DesktopApi['health']>>;
   onLifecycleStatus: ReturnType<typeof vi.fn<DesktopApi['onLifecycleStatus']>>;

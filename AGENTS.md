@@ -22,6 +22,8 @@
 ## Electron security and data flow
 
 - Preserve the flow `renderer -> typed preload bridge -> validated main IPC handler -> application service`. Do not bypass a layer.
+- Native project onboarding uses window-scoped, purpose-bound, one-shot directory grants. Import sources and destinations are distinct capabilities; an import destination is an existing parent plus a separately validated new directory name so the final project path is absent before atomic publication.
+- Import previews keep source paths, content, hashes, scanner results, and opaque-item mappings in main memory only. The renderer may receive safe basenames, proposed portable Markdown targets, bounded issue codes/counts, and correction IDs.
 - Renderer code and renderer-safe contracts must not import Node, Electron, filesystem, process, main, or preload modules. Do not add ambient Node/Electron types to the renderer TypeScript project.
 - Never expose `ipcRenderer`, a generic `send`/`invoke` API, raw Electron events, or arbitrary channels to the renderer.
 - Validate the sender before parsing a privileged request. Validate requests again in main, and validate responses and events at the receiving boundary.
@@ -90,6 +92,7 @@
 - Manuscripts, prompts, instructions, model output, tool payloads, provider details, credentials, and local paths never enter logs, analytics, crash reports, or error telemetry.
 - PostHog transport remains owned by the dedicated telemetry foundation work. When it lands, reuse its approved provider helpers and map the already-sanitized event union; feature code must not instantiate third-party analytics clients directly.
 - Document new event families or naming conventions so downstream dashboards remain coherent.
+- Desktop onboarding event families are `desktop.directory.selection.*`, `desktop.import.preview.*`, `desktop.import.confirm.*`, and `desktop.import.cancel.*`; their fixed routes are the matching allowlisted onboarding IPC channels.
 
 ## Packaging and release boundaries
 

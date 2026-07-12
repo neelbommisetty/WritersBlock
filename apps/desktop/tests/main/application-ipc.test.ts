@@ -19,6 +19,7 @@ import {
   createDesktopOperationalRecorder,
   DesktopOperationalEventSchema,
 } from '../../src/main/instrumentation/index.js';
+import type { ProjectOnboardingService } from '../../src/main/project-onboarding-service.js';
 
 class FakeIpcMain implements IpcMainLike {
   handler?: (event: IpcInvokeEventLike, input: unknown) => unknown;
@@ -27,6 +28,15 @@ class FakeIpcMain implements IpcMainLike {
   handle(channel: string, listener: (event: IpcInvokeEventLike, input: unknown) => unknown): void {
     expect(channel).toBe(DESKTOP_CHANNELS.health);
     this.handler = listener;
+  }
+}
+
+class MultiChannelIpcMain implements IpcMainLike {
+  readonly handlers = new Map<string, (event: IpcInvokeEventLike, input: unknown) => unknown>();
+  readonly removeHandler = vi.fn();
+
+  handle(channel: string, listener: (event: IpcInvokeEventLike, input: unknown) => unknown): void {
+    this.handlers.set(channel, listener);
   }
 }
 
@@ -55,6 +65,42 @@ async function invoke(
 ): Promise<HealthResult> {
   if (ipcMain.handler === undefined) throw new Error('Expected registered handler');
   return (await ipcMain.handler(event, input)) as HealthResult;
+}
+
+function invokeChannel(
+  ipcMain: MultiChannelIpcMain,
+  channel: string,
+  input: unknown,
+): Promise<unknown> {
+  const handler = ipcMain.handlers.get(channel);
+  if (handler === undefined) throw new Error(`Expected registered handler: ${channel}`);
+  return Promise.resolve(handler({ sender: {}, senderFrame: {} }, input));
+}
+
+function createOnboardingService(): {
+  readonly selectDirectory: ReturnType<typeof vi.fn<ProjectOnboardingService['selectDirectory']>>;
+  readonly service: ProjectOnboardingService;
+} {
+  const selectDirectory = vi.fn<ProjectOnboardingService['selectDirectory']>((request) =>
+    Promise.resolve({
+      ok: true as const,
+      requestId: request.requestId,
+      value: null,
+    }),
+  );
+  return {
+    selectDirectory,
+    service: {
+      cancelImport: vi.fn(),
+      confirmImport: vi.fn(),
+      createProject: vi.fn(),
+      dispose: vi.fn(),
+      openProject: vi.fn(),
+      openRecentProject: vi.fn(),
+      previewImport: vi.fn(),
+      selectDirectory,
+    },
+  };
 }
 
 describe('main application IPC', () => {
@@ -243,5 +289,74 @@ describe('main application IPC', () => {
     expect(() =>
       publishLifecycleStatus(target, { occurredAt: -1, protocolVersion: 1, status: 'ready' }),
     ).toThrow();
+  });
+
+  it('authorizes and correlates every fixed onboarding handler without exposing generic IPC', async () => {
+    const ipcMain = new MultiChannelIpcMain();
+    const onboarding = createOnboardingService();
+    let authorized = false;
+    const dispose = registerApplicationIpc({
+      ipcMain,
+      isAuthorizedSender: () => authorized,
+      onboarding: onboarding.service,
+      service: createService(),
+    });
+    const request = {
+      protocolVersion: DESKTOP_PROTOCOL_VERSION,
+      purpose: 'import' as const,
+      requestId: randomUUID(),
+    };
+
+    expect([...ipcMain.handlers.keys()].sort()).toEqual(
+      [
+        DESKTOP_CHANNELS.cancelImport,
+        DESKTOP_CHANNELS.confirmImport,
+        DESKTOP_CHANNELS.createProject,
+        DESKTOP_CHANNELS.health,
+        DESKTOP_CHANNELS.openProject,
+        DESKTOP_CHANNELS.openRecentProject,
+        DESKTOP_CHANNELS.previewImport,
+        DESKTOP_CHANNELS.selectDirectory,
+      ].sort(),
+    );
+    await expect(
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.selectDirectory, request),
+    ).resolves.toEqual({
+      error: { code: 'UNAUTHORIZED_SENDER', recoveryAction: 'retry' },
+      ok: false,
+    });
+    expect(onboarding.selectDirectory).not.toHaveBeenCalled();
+
+    authorized = true;
+    await expect(
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.selectDirectory, { ...request, path: '/private' }),
+    ).resolves.toMatchObject({
+      error: { code: 'INVALID_REQUEST', requestId: request.requestId },
+      ok: false,
+    });
+    expect(onboarding.selectDirectory).not.toHaveBeenCalled();
+
+    await expect(
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.selectDirectory, request),
+    ).resolves.toEqual({ ok: true, requestId: request.requestId, value: null });
+    expect(onboarding.selectDirectory).toHaveBeenCalledWith(request);
+
+    onboarding.selectDirectory.mockResolvedValueOnce({
+      ok: true,
+      requestId: randomUUID(),
+      value: null,
+    });
+    await expect(
+      invokeChannel(ipcMain, DESKTOP_CHANNELS.selectDirectory, request),
+    ).resolves.toMatchObject({
+      error: { code: 'INVALID_RESPONSE', requestId: request.requestId },
+      ok: false,
+    });
+
+    dispose();
+    expect(ipcMain.removeHandler).toHaveBeenCalledTimes(8);
+    for (const channel of ipcMain.handlers.keys()) {
+      expect(ipcMain.removeHandler).toHaveBeenCalledWith(channel);
+    }
   });
 });

@@ -2,7 +2,7 @@ import { ProjectIdSchema } from '@writers-block/writing-project-domain';
 import { z } from 'zod';
 
 import { DesktopErrorSchema } from '../../contracts/desktop-api.js';
-import { OnboardingErrorSchema } from '../../contracts/project-onboarding.js';
+import { OnboardingErrorCodeSchema } from '../../contracts/project-onboarding.js';
 
 const durationMs = z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const occurredAt = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -101,7 +101,7 @@ const ProjectFailedEventSchema = z
   .object({
     appVersion,
     durationMs,
-    errorCode: OnboardingErrorSchema.shape.code,
+    errorCode: OnboardingErrorCodeSchema,
     event: z.enum([
       'desktop.project.create.failed',
       'desktop.project.open.failed',
@@ -126,6 +126,131 @@ const ProjectFailedEventSchema = z
     }
   });
 
+const directoryPurpose = z.enum(['create', 'import', 'import-destination', 'open']);
+
+const DirectorySelectionSucceededEventSchema = z
+  .object({
+    appVersion,
+    durationMs,
+    event: z.literal('desktop.directory.selection.succeeded'),
+    method: z.literal('INVOKE'),
+    occurredAt,
+    outcome: z.literal('success'),
+    process: z.literal('main'),
+    purpose: directoryPurpose,
+    route: z.literal('project:select-directory'),
+    schemaVersion: z.literal(1),
+    selected: z.boolean(),
+  })
+  .strict();
+
+const DirectorySelectionFailedEventSchema = z
+  .object({
+    appVersion,
+    durationMs,
+    errorCode: OnboardingErrorCodeSchema,
+    event: z.literal('desktop.directory.selection.failed'),
+    method: z.literal('INVOKE'),
+    occurredAt,
+    outcome: z.literal('failure'),
+    process: z.literal('main'),
+    purpose: directoryPurpose,
+    route: z.literal('project:select-directory'),
+    schemaVersion: z.literal(1),
+  })
+  .strict();
+
+const importCounts = {
+  includedCount: z.number().int().nonnegative().max(100_000),
+  issueCount: z.number().int().nonnegative().max(100_000),
+  supportedCount: z.number().int().nonnegative().max(100_000),
+} as const;
+
+const ImportPreviewSucceededEventSchema = z
+  .object({
+    appVersion,
+    durationMs,
+    event: z.literal('desktop.import.preview.succeeded'),
+    importType: z.literal('directory'),
+    ...importCounts,
+    method: z.literal('INVOKE'),
+    occurredAt,
+    outcome: z.literal('success'),
+    process: z.literal('main'),
+    route: z.literal('project:preview-import'),
+    schemaVersion: z.literal(1),
+  })
+  .strict();
+
+const ImportConfirmSucceededEventSchema = z
+  .object({
+    appVersion,
+    durationMs,
+    event: z.literal('desktop.import.confirm.succeeded'),
+    importType: z.literal('directory'),
+    ...importCounts,
+    method: z.literal('INVOKE'),
+    occurredAt,
+    outcome: z.literal('success'),
+    process: z.literal('main'),
+    projectId: ProjectIdSchema,
+    route: z.literal('project:confirm-import'),
+    schemaVersion: z.literal(1),
+  })
+  .strict();
+
+const ImportCancelSucceededEventSchema = z
+  .object({
+    appVersion,
+    cancelled: z.boolean(),
+    durationMs,
+    event: z.literal('desktop.import.cancel.succeeded'),
+    importType: z.literal('directory'),
+    method: z.literal('INVOKE'),
+    occurredAt,
+    outcome: z.literal('success'),
+    process: z.literal('main'),
+    route: z.literal('project:cancel-import'),
+    schemaVersion: z.literal(1),
+  })
+  .strict();
+
+const importOperation = z.enum(['cancel', 'confirm', 'preview']);
+const importRoute = z.enum([
+  'project:cancel-import',
+  'project:confirm-import',
+  'project:preview-import',
+]);
+
+const ImportFailedEventSchema = z
+  .object({
+    appVersion,
+    durationMs,
+    errorCode: OnboardingErrorCodeSchema,
+    event: z.enum([
+      'desktop.import.cancel.failed',
+      'desktop.import.confirm.failed',
+      'desktop.import.preview.failed',
+    ]),
+    importType: z.literal('directory'),
+    method: z.literal('INVOKE'),
+    occurredAt,
+    operation: importOperation,
+    outcome: z.literal('failure'),
+    process: z.literal('main'),
+    route: importRoute,
+    schemaVersion: z.literal(1),
+  })
+  .strict()
+  .superRefine((event, context) => {
+    if (
+      event.event !== `desktop.import.${event.operation}.failed` ||
+      event.route !== `project:${event.operation}-import`
+    ) {
+      context.addIssue({ code: 'custom', message: 'Import operation event mismatch' });
+    }
+  });
+
 export const DesktopOperationalEventSchema = z.union([
   StartupSucceededEventSchema,
   StartupFailedEventSchema,
@@ -133,6 +258,12 @@ export const DesktopOperationalEventSchema = z.union([
   HealthFailedEventSchema,
   ProjectSucceededEventSchema,
   ProjectFailedEventSchema,
+  DirectorySelectionSucceededEventSchema,
+  DirectorySelectionFailedEventSchema,
+  ImportPreviewSucceededEventSchema,
+  ImportConfirmSucceededEventSchema,
+  ImportCancelSucceededEventSchema,
+  ImportFailedEventSchema,
 ]);
 
 export type DesktopOperationalEvent = z.infer<typeof DesktopOperationalEventSchema>;

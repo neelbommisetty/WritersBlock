@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { createProjectId } from '@writers-block/writing-project-domain';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -7,6 +8,7 @@ import {
   DESKTOP_PROTOCOL_VERSION,
   type HealthRequest,
 } from '../../src/contracts/desktop-api.js';
+import type { DesktopApi } from '../../src/contracts/desktop-api.js';
 import type { ApplicationService } from '../../src/main/application-service.js';
 import { registerApplicationIpc, type IpcInvokeEventLike } from '../../src/main/application-ipc.js';
 import { createDesktopBridge, type IpcRendererLike } from '../../src/preload/desktop-bridge.js';
@@ -53,7 +55,17 @@ describe('preload desktop bridge', () => {
     ipc.invoke.mockResolvedValue(validResult(request));
     const bridge = createDesktopBridge(ipc);
 
-    expect(Object.keys(bridge).sort()).toEqual(['health', 'onLifecycleStatus']);
+    expect(Object.keys(bridge).sort()).toEqual([
+      'cancelImport',
+      'confirmImport',
+      'createProject',
+      'health',
+      'onLifecycleStatus',
+      'openProject',
+      'openRecentProject',
+      'previewImport',
+      'selectDirectory',
+    ]);
     expect(Object.isFrozen(bridge)).toBe(true);
     await expect(bridge.health(request)).resolves.toEqual(validResult(request));
     expect(ipc.invoke).toHaveBeenCalledWith(DESKTOP_CHANNELS.health, request);
@@ -145,6 +157,177 @@ describe('preload desktop bridge', () => {
     expect(ipc.listeners.size).toBe(0);
     expect(() => unsubscribe()).not.toThrow();
     expect(ipc.removeListener).not.toHaveBeenCalled();
+  });
+
+  it('validates and correlates every narrow onboarding invocation', async () => {
+    const ipc = new FakeRenderer();
+    const bridge = createDesktopBridge(ipc);
+    const requestId = randomUUID();
+    const grantId = randomUUID();
+    const previewId = randomUUID();
+    const project = {
+      artifactCount: 0,
+      description: null,
+      id: createProjectId(),
+      missingArtifactCount: 0,
+      name: 'Northbound',
+      reconciliationStatus: 'clean',
+      startupStatus: 'normal',
+      updatedAt: '2026-07-12T05:00:00.000Z',
+    } as const;
+    const cases = [
+      {
+        channel: DESKTOP_CHANNELS.selectDirectory,
+        invoke: (api: DesktopApi, request: never) => api.selectDirectory(request),
+        request: { protocolVersion: 1, purpose: 'create', requestId },
+        value: { displayName: 'Northbound', grantId },
+      },
+      {
+        channel: DESKTOP_CHANNELS.createProject,
+        invoke: (api: DesktopApi, request: never) => api.createProject(request),
+        request: {
+          description: null,
+          directoryGrantId: grantId,
+          name: 'Northbound',
+          protocolVersion: 1,
+          requestId,
+        },
+        value: project,
+      },
+      {
+        channel: DESKTOP_CHANNELS.openProject,
+        invoke: (api: DesktopApi, request: never) => api.openProject(request),
+        request: { directoryGrantId: grantId, protocolVersion: 1, requestId },
+        value: project,
+      },
+      {
+        channel: DESKTOP_CHANNELS.openRecentProject,
+        invoke: (api: DesktopApi, request: never) => api.openRecentProject(request),
+        request: { protocolVersion: 1, requestId },
+        value: project,
+      },
+      {
+        channel: DESKTOP_CHANNELS.previewImport,
+        invoke: (api: DesktopApi, request: never) => api.previewImport(request),
+        request: { directoryGrantId: grantId, protocolVersion: 1, requestId },
+        value: {
+          counts: { included: 0, issues: 1, supported: 0 },
+          items: [],
+          issues: [{ code: 'unsupported-file', sourceLabels: ['notes.pages'] }],
+          previewId,
+          source: { displayName: 'Draft', grantId },
+        },
+      },
+      {
+        channel: DESKTOP_CHANNELS.confirmImport,
+        invoke: (api: DesktopApi, request: never) => api.confirmImport(request),
+        request: {
+          corrections: [],
+          destinationGrantId: grantId,
+          destinationName: 'Imported Draft',
+          previewId,
+          projectDescription: null,
+          projectName: 'Imported novel',
+          protocolVersion: 1,
+          requestId,
+        },
+        value: project,
+      },
+      {
+        channel: DESKTOP_CHANNELS.cancelImport,
+        invoke: (api: DesktopApi, request: never) => api.cancelImport(request),
+        request: { protocolVersion: 1, requestId, targetRequestId: randomUUID() },
+        value: { cancelled: true },
+      },
+    ] as const;
+
+    for (const entry of cases) {
+      ipc.invoke.mockResolvedValueOnce({ ok: true, requestId, value: entry.value });
+      await expect(entry.invoke(bridge, entry.request as never)).resolves.toEqual({
+        ok: true,
+        requestId,
+        value: entry.value,
+      });
+      expect(ipc.invoke).toHaveBeenLastCalledWith(entry.channel, entry.request);
+    }
+  });
+
+  it('does not invoke onboarding channels for malformed requests', async () => {
+    const ipc = new FakeRenderer();
+    const bridge = createDesktopBridge(ipc);
+    const requestId = randomUUID();
+    const grantId = randomUUID();
+    const calls = [
+      () =>
+        bridge.selectDirectory({
+          protocolVersion: 1,
+          purpose: 'create',
+          requestId,
+          extra: true,
+        } as never),
+      () => bridge.createProject({ protocolVersion: 1, requestId } as never),
+      () =>
+        bridge.openProject({
+          directoryGrantId: '/private/path',
+          protocolVersion: 1,
+          requestId,
+        } as never),
+      () => bridge.openRecentProject({ protocolVersion: 2, requestId } as never),
+      () => bridge.previewImport({ directoryGrantId: grantId, protocolVersion: 1 } as never),
+      () =>
+        bridge.confirmImport({
+          destinationName: '../unsafe',
+          protocolVersion: 1,
+          requestId,
+        } as never),
+      () =>
+        bridge.cancelImport({ protocolVersion: 1, requestId, targetRequestId: 'invalid' } as never),
+    ];
+
+    for (const call of calls) {
+      await expect(call()).resolves.toMatchObject({
+        error: { code: 'INVALID_REQUEST', recoveryAction: 'retry' },
+        ok: false,
+      });
+    }
+    expect(ipc.invoke).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed and mismatched onboarding results without leaking transport errors', async () => {
+    const ipc = new FakeRenderer();
+    const bridge = createDesktopBridge(ipc);
+    const request = { protocolVersion: 1 as const, requestId: randomUUID() };
+
+    ipc.invoke.mockResolvedValueOnce({ ok: true, requestId: request.requestId, value: {} });
+    await expect(bridge.openRecentProject(request)).resolves.toEqual({
+      error: {
+        code: 'INVALID_RESPONSE',
+        recoveryAction: 'retry',
+        requestId: request.requestId,
+      },
+      ok: false,
+    });
+
+    ipc.invoke.mockResolvedValueOnce({
+      error: {
+        code: 'PROJECT_INVALID',
+        recoveryAction: 'choose-another-folder',
+        requestId: randomUUID(),
+      },
+      ok: false,
+    });
+    await expect(bridge.openRecentProject(request)).resolves.toMatchObject({
+      error: { code: 'INVALID_RESPONSE', requestId: request.requestId },
+      ok: false,
+    });
+
+    ipc.invoke.mockRejectedValueOnce(new Error('/private/manuscript.md'));
+    const failure = await bridge.openRecentProject(request);
+    expect(failure).toEqual({
+      error: { code: 'INTERNAL_ERROR', recoveryAction: 'retry', requestId: request.requestId },
+      ok: false,
+    });
+    expect(JSON.stringify(failure)).not.toContain('manuscript');
   });
 
   it('completes a pure cross-layer health round trip', async () => {

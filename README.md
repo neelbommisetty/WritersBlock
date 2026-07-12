@@ -24,12 +24,25 @@ artifact-type suggestions live in
 [`packages/project-import`](./packages/project-import/README.md). The
 desktop shell now runs through a sandboxed, context-isolated process boundary
 with a traversal-safe custom protocol, restrictive CSP, typed preload bridge,
-and default-deny navigation and permission policy. New reusable code belongs
+default-deny navigation and permission policy, and window-scoped native
+directory grants for create, open, and import onboarding. Renderer requests use
+opaque one-shot grants and import item IDs; local paths, manuscript content,
+hashes, SQLite, and raw Electron capabilities remain main-process only. Import
+destinations use an explicit parent-folder grant plus a validated new directory
+name so atomic publication still targets an absent final directory. New reusable code belongs
 in the workspace layout defined in [AGENTS.md](./AGENTS.md):
 `apps/` for applications, `packages/` for user-facing modules, and `libs/` for
 low-level shared libraries.
 
 The binding behavior for the first vertical slice is in the [revision-first MVP product contract](./docs/revision-first-mvp-contract.md).
+
+Desktop onboarding adds the strict operational event families
+`desktop.directory.selection.*`, `desktop.import.preview.*`,
+`desktop.import.confirm.*`, and `desktop.import.cancel.*`. These events use
+fixed `INVOKE` routes and contain only duration, outcome, bounded error codes,
+directory-import counts, selection state, and a project ID when one exists.
+They never include paths, directory labels, request/grant/preview IDs, hashes,
+project or manuscript prose, raw errors, or credentials.
 
 The reviewed Electron, build, packaging, IPC, renderer-state, and test choices
 for the desktop scaffold are recorded in the

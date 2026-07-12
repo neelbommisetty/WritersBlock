@@ -8,8 +8,25 @@ import {
   type HealthResult,
   type LifecycleStatusEvent,
 } from '../contracts/desktop-api.js';
+import {
+  CancelImportRequestSchema,
+  ConfirmImportRequestSchema,
+  CreateProjectRequestSchema,
+  DirectorySelectionResultSchema,
+  ImportCancellationResultSchema,
+  ImportPreviewResultSchema,
+  OnboardingErrorSchema,
+  OpenProjectRequestSchema,
+  OpenRecentProjectRequestSchema,
+  PreviewImportRequestSchema,
+  ProjectOperationResultSchema,
+  RecentProjectResultSchema,
+  SelectDirectoryRequestSchema,
+} from '../contracts/project-onboarding.js';
+import { z } from 'zod';
 import type { ApplicationService } from './application-service.js';
 import type { DesktopOperationalRecorder } from './instrumentation/index.js';
+import type { ProjectOnboardingService } from './project-onboarding-service.js';
 
 export interface IpcInvokeEventLike {
   sender: unknown;
@@ -28,18 +45,91 @@ export interface StatusTarget {
 export interface RegisterApplicationIpcOptions {
   ipcMain: IpcMainLike;
   isAuthorizedSender(event: IpcInvokeEventLike): boolean;
+  onboarding?: ProjectOnboardingService;
   operationalEvents?: DesktopOperationalRecorder;
   service: ApplicationService;
 }
 
 const NOOP_OPERATIONAL_EVENTS: DesktopOperationalRecorder = Object.freeze({
+  beginDirectorySelection: () =>
+    Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginHealth: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
+  beginImportCancel: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
+  beginImportConfirm: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
+  beginImportPreview: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginProject: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
   beginStartup: () => Object.freeze({ failed: () => undefined, succeeded: () => undefined }),
 });
 
 function failure(error: DesktopError): HealthResult {
   return { error: DesktopErrorSchema.parse(error), ok: false };
+}
+
+const UNKNOWN_REQUEST_ID = '00000000-0000-4000-8000-000000000000';
+
+function safeRequestId(input: unknown): string {
+  if (typeof input !== 'object' || input === null || !('requestId' in input)) {
+    return UNKNOWN_REQUEST_ID;
+  }
+  const parsed = z.uuid().safeParse((input as { readonly requestId?: unknown }).requestId);
+  return parsed.success ? parsed.data : UNKNOWN_REQUEST_ID;
+}
+
+function onboardingFailure(
+  code: 'INTERNAL_ERROR' | 'INVALID_REQUEST' | 'INVALID_RESPONSE' | 'UNAUTHORIZED_SENDER',
+  requestId?: string,
+) {
+  return {
+    error: OnboardingErrorSchema.parse({
+      code,
+      recoveryAction: 'retry',
+      ...(requestId === undefined ? {} : { requestId }),
+    }),
+    ok: false as const,
+  };
+}
+
+type CorrelatedOnboardingResult =
+  | { readonly ok: true; readonly requestId: string }
+  | {
+      readonly error: { readonly requestId?: string };
+      readonly ok: false;
+    };
+
+function registerOnboardingHandler<TRequest, TResult extends CorrelatedOnboardingResult>(
+  options: RegisterApplicationIpcOptions,
+  channel: string,
+  requestSchema: z.ZodType<TRequest>,
+  resultSchema: z.ZodType<TResult>,
+  invoke: (request: TRequest) => Promise<unknown>,
+): void {
+  options.ipcMain.handle(channel, async (event, input): Promise<unknown> => {
+    let authorized = false;
+    try {
+      authorized = options.isAuthorizedSender(event);
+    } catch {
+      authorized = false;
+    }
+    if (!authorized) return onboardingFailure('UNAUTHORIZED_SENDER');
+
+    const request = requestSchema.safeParse(input);
+    if (!request.success) return onboardingFailure('INVALID_REQUEST', safeRequestId(input));
+
+    const requestId = safeRequestId(request.data);
+    try {
+      const result = resultSchema.safeParse(await invoke(request.data));
+      if (!result.success) return onboardingFailure('INVALID_RESPONSE', requestId);
+      const responseRequestId = result.data.ok
+        ? result.data.requestId
+        : result.data.error.requestId;
+      if (responseRequestId !== requestId) {
+        return onboardingFailure('INVALID_RESPONSE', requestId);
+      }
+      return result.data;
+    } catch {
+      return onboardingFailure('INTERNAL_ERROR', requestId);
+    }
+  });
 }
 
 export function registerApplicationIpc(options: RegisterApplicationIpcOptions): () => void {
@@ -96,7 +186,73 @@ export function registerApplicationIpc(options: RegisterApplicationIpcOptions): 
     }
   });
 
-  return () => options.ipcMain.removeHandler(DESKTOP_CHANNELS.health);
+  if (options.onboarding !== undefined) {
+    registerOnboardingHandler(
+      options,
+      DESKTOP_CHANNELS.cancelImport,
+      CancelImportRequestSchema,
+      ImportCancellationResultSchema,
+      (request) => options.onboarding!.cancelImport(request),
+    );
+    registerOnboardingHandler(
+      options,
+      DESKTOP_CHANNELS.confirmImport,
+      ConfirmImportRequestSchema,
+      ProjectOperationResultSchema,
+      (request) => options.onboarding!.confirmImport(request),
+    );
+    registerOnboardingHandler(
+      options,
+      DESKTOP_CHANNELS.createProject,
+      CreateProjectRequestSchema,
+      ProjectOperationResultSchema,
+      (request) => options.onboarding!.createProject(request),
+    );
+    registerOnboardingHandler(
+      options,
+      DESKTOP_CHANNELS.openProject,
+      OpenProjectRequestSchema,
+      ProjectOperationResultSchema,
+      (request) => options.onboarding!.openProject(request),
+    );
+    registerOnboardingHandler(
+      options,
+      DESKTOP_CHANNELS.openRecentProject,
+      OpenRecentProjectRequestSchema,
+      RecentProjectResultSchema,
+      (request) => options.onboarding!.openRecentProject(request),
+    );
+    registerOnboardingHandler(
+      options,
+      DESKTOP_CHANNELS.previewImport,
+      PreviewImportRequestSchema,
+      ImportPreviewResultSchema,
+      (request) => options.onboarding!.previewImport(request),
+    );
+    registerOnboardingHandler(
+      options,
+      DESKTOP_CHANNELS.selectDirectory,
+      SelectDirectoryRequestSchema,
+      DirectorySelectionResultSchema,
+      (request) => options.onboarding!.selectDirectory(request),
+    );
+  }
+
+  return () => {
+    options.ipcMain.removeHandler(DESKTOP_CHANNELS.health);
+    if (options.onboarding === undefined) return;
+    for (const channel of [
+      DESKTOP_CHANNELS.cancelImport,
+      DESKTOP_CHANNELS.confirmImport,
+      DESKTOP_CHANNELS.createProject,
+      DESKTOP_CHANNELS.openProject,
+      DESKTOP_CHANNELS.openRecentProject,
+      DESKTOP_CHANNELS.previewImport,
+      DESKTOP_CHANNELS.selectDirectory,
+    ]) {
+      options.ipcMain.removeHandler(channel);
+    }
+  };
 }
 
 export function publishLifecycleStatus(target: StatusTarget, event: LifecycleStatusEvent): void {

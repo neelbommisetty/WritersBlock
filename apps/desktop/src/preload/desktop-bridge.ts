@@ -9,6 +9,23 @@ import {
   type HealthResult,
   type LifecycleStatusEvent,
 } from '../contracts/desktop-api.js';
+import {
+  CancelImportRequestSchema,
+  ConfirmImportRequestSchema,
+  CreateProjectRequestSchema,
+  DirectorySelectionResultSchema,
+  ImportCancellationResultSchema,
+  ImportPreviewResultSchema,
+  OnboardingErrorSchema,
+  OpenProjectRequestSchema,
+  OpenRecentProjectRequestSchema,
+  PreviewImportRequestSchema,
+  ProjectOperationResultSchema,
+  RecentProjectResultSchema,
+  SelectDirectoryRequestSchema,
+  type OnboardingError,
+} from '../contracts/project-onboarding.js';
+import { z } from 'zod';
 
 type IpcListener = (event: unknown, payload: unknown) => void;
 
@@ -20,6 +37,62 @@ export interface IpcRendererLike {
 
 function failure(error: DesktopError): HealthResult {
   return { error: DesktopErrorSchema.parse(error), ok: false };
+}
+
+type OnboardingFailure = { readonly error: OnboardingError; readonly ok: false };
+type CorrelatedOnboardingResult =
+  | { readonly ok: true; readonly requestId: string }
+  | {
+      readonly error: { readonly code: string; readonly requestId?: string };
+      readonly ok: false;
+    };
+
+const UNKNOWN_REQUEST_ID = '00000000-0000-4000-8000-000000000000';
+
+function requestIdFrom(input: unknown): string {
+  if (typeof input !== 'object' || input === null || !('requestId' in input)) {
+    return UNKNOWN_REQUEST_ID;
+  }
+  const candidate = z.uuid().safeParse((input as { requestId?: unknown }).requestId);
+  return candidate.success ? candidate.data : UNKNOWN_REQUEST_ID;
+}
+
+function onboardingFailure(
+  requestId: string,
+  code: 'INTERNAL_ERROR' | 'INVALID_REQUEST' | 'INVALID_RESPONSE',
+): OnboardingFailure {
+  return {
+    error: OnboardingErrorSchema.parse({ code, recoveryAction: 'retry', requestId }),
+    ok: false,
+  };
+}
+
+async function validateOnboardingInvoke<TRequest, TResult extends CorrelatedOnboardingResult>(
+  ipcRenderer: IpcRendererLike,
+  channel: string,
+  input: unknown,
+  requestSchema: z.ZodType<TRequest>,
+  resultSchema: z.ZodType<TResult>,
+): Promise<TResult | OnboardingFailure> {
+  const request = requestSchema.safeParse(input);
+  if (!request.success) return onboardingFailure(requestIdFrom(input), 'INVALID_REQUEST');
+
+  const requestId = requestIdFrom(request.data);
+  try {
+    const result = resultSchema.safeParse(await ipcRenderer.invoke(channel, request.data));
+    if (!result.success) return onboardingFailure(requestId, 'INVALID_RESPONSE');
+    const responseRequestId = result.data.ok ? result.data.requestId : result.data.error.requestId;
+    const isUncorrelatedUnauthorized =
+      !result.data.ok &&
+      result.data.error.code === 'UNAUTHORIZED_SENDER' &&
+      responseRequestId === undefined;
+    if (!isUncorrelatedUnauthorized && responseRequestId !== requestId) {
+      return onboardingFailure(requestId, 'INVALID_RESPONSE');
+    }
+    return result.data;
+  } catch {
+    return onboardingFailure(requestId, 'INTERNAL_ERROR');
+  }
 }
 
 function subscribeToLifecycleStatus(ipcRenderer: IpcRendererLike, listener: unknown): () => void {
@@ -41,6 +114,33 @@ function subscribeToLifecycleStatus(ipcRenderer: IpcRendererLike, listener: unkn
 
 export function createDesktopBridge(ipcRenderer: IpcRendererLike): DesktopApi {
   const bridge: DesktopApi = {
+    cancelImport(input) {
+      return validateOnboardingInvoke(
+        ipcRenderer,
+        DESKTOP_CHANNELS.cancelImport,
+        input,
+        CancelImportRequestSchema,
+        ImportCancellationResultSchema,
+      );
+    },
+    confirmImport(input) {
+      return validateOnboardingInvoke(
+        ipcRenderer,
+        DESKTOP_CHANNELS.confirmImport,
+        input,
+        ConfirmImportRequestSchema,
+        ProjectOperationResultSchema,
+      );
+    },
+    createProject(input) {
+      return validateOnboardingInvoke(
+        ipcRenderer,
+        DESKTOP_CHANNELS.createProject,
+        input,
+        CreateProjectRequestSchema,
+        ProjectOperationResultSchema,
+      );
+    },
     async health(input) {
       const request = HealthRequestSchema.safeParse(input);
       if (!request.success) {
@@ -76,6 +176,42 @@ export function createDesktopBridge(ipcRenderer: IpcRendererLike): DesktopApi {
           requestId: request.data.requestId,
         });
       }
+    },
+    openProject(input) {
+      return validateOnboardingInvoke(
+        ipcRenderer,
+        DESKTOP_CHANNELS.openProject,
+        input,
+        OpenProjectRequestSchema,
+        ProjectOperationResultSchema,
+      );
+    },
+    openRecentProject(input) {
+      return validateOnboardingInvoke(
+        ipcRenderer,
+        DESKTOP_CHANNELS.openRecentProject,
+        input,
+        OpenRecentProjectRequestSchema,
+        RecentProjectResultSchema,
+      );
+    },
+    previewImport(input) {
+      return validateOnboardingInvoke(
+        ipcRenderer,
+        DESKTOP_CHANNELS.previewImport,
+        input,
+        PreviewImportRequestSchema,
+        ImportPreviewResultSchema,
+      );
+    },
+    selectDirectory(input) {
+      return validateOnboardingInvoke(
+        ipcRenderer,
+        DESKTOP_CHANNELS.selectDirectory,
+        input,
+        SelectDirectoryRequestSchema,
+        DirectorySelectionResultSchema,
+      );
     },
     onLifecycleStatus(listener) {
       return subscribeToLifecycleStatus(ipcRenderer, listener);

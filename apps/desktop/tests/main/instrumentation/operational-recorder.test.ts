@@ -104,6 +104,40 @@ describe('desktop operational recorder', () => {
     ] satisfies DesktopOperationalEvent[]);
   });
 
+  it('records privacy-safe directory and import outcomes with bounded counts only', () => {
+    const { events, recorder } = createHarness();
+    const projectId = createProjectId();
+
+    recorder.beginDirectorySelection('import-destination').succeeded(false);
+    recorder.beginImportPreview().succeeded({ included: 2, issues: 1, supported: 3 });
+    recorder.beginImportConfirm().succeeded(projectId, { included: 2, issues: 1, supported: 3 });
+    recorder.beginImportCancel().failed('IMPORT_CONFLICT');
+
+    expect(events).toEqual([
+      expect.objectContaining({
+        event: 'desktop.directory.selection.succeeded',
+        purpose: 'import-destination',
+        selected: false,
+      }),
+      expect.objectContaining({
+        event: 'desktop.import.preview.succeeded',
+        importType: 'directory',
+        includedCount: 2,
+        issueCount: 1,
+        supportedCount: 3,
+      }),
+      expect.objectContaining({
+        event: 'desktop.import.confirm.succeeded',
+        projectId,
+      }),
+      expect.objectContaining({
+        errorCode: 'IMPORT_CONFLICT',
+        event: 'desktop.import.cancel.failed',
+      }),
+    ]);
+    expect(JSON.stringify(events)).not.toMatch(/path|content|manuscript|requestId|grantId/iu);
+  });
+
   it('contains sink, version, and clock adapter failures', () => {
     let clockCalls = 0;
     const recorder = createDesktopOperationalRecorder({

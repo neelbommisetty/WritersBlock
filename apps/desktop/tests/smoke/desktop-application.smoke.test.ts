@@ -119,7 +119,17 @@ describe('instrumented packaged desktop application', () => {
       });
       expect(isolation).toEqual({
         bridgeFrozen: true,
-        bridgeKeys: ['health', 'onLifecycleStatus'],
+        bridgeKeys: [
+          'cancelImport',
+          'confirmImport',
+          'createProject',
+          'health',
+          'onLifecycleStatus',
+          'openProject',
+          'openRecentProject',
+          'previewImport',
+          'selectDirectory',
+        ],
         bufferType: 'undefined',
         electronType: 'undefined',
         processType: 'undefined',

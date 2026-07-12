@@ -1,10 +1,32 @@
 import { z } from 'zod';
 
+import type {
+  CancelImportRequest,
+  ConfirmImportRequest,
+  CreateProjectRequest,
+  DirectorySelectionResult,
+  ImportCancellationResult,
+  ImportPreviewResult,
+  OpenProjectRequest,
+  OpenRecentProjectRequest,
+  PreviewImportRequest,
+  ProjectOperationResult,
+  RecentProjectResult,
+  SelectDirectoryRequest,
+} from './project-onboarding.js';
+
 export const DESKTOP_PROTOCOL_VERSION = 1 as const;
 
 export const DESKTOP_CHANNELS = {
+  cancelImport: 'project:cancel-import',
+  confirmImport: 'project:confirm-import',
+  createProject: 'project:create',
   health: 'app:health',
   lifecycleStatus: 'app:lifecycle-status',
+  openProject: 'project:open',
+  openRecentProject: 'project:open-recent',
+  previewImport: 'project:preview-import',
+  selectDirectory: 'project:select-directory',
 } as const;
 
 const RequestIdSchema = z.uuid();
@@ -64,6 +86,13 @@ export type HealthResult = z.infer<typeof HealthResultSchema>;
 export type LifecycleStatusEvent = z.infer<typeof LifecycleStatusEventSchema>;
 
 export interface DesktopApi {
+  cancelImport(request: CancelImportRequest): Promise<ImportCancellationResult>;
+  confirmImport(request: ConfirmImportRequest): Promise<ProjectOperationResult>;
+  createProject(request: CreateProjectRequest): Promise<ProjectOperationResult>;
   health(request: HealthRequest): Promise<HealthResult>;
+  openProject(request: OpenProjectRequest): Promise<ProjectOperationResult>;
+  openRecentProject(request: OpenRecentProjectRequest): Promise<RecentProjectResult>;
+  previewImport(request: PreviewImportRequest): Promise<ImportPreviewResult>;
+  selectDirectory(request: SelectDirectoryRequest): Promise<DirectorySelectionResult>;
   onLifecycleStatus(listener: (event: LifecycleStatusEvent) => void): () => void;
 }

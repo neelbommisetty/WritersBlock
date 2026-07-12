@@ -52,6 +52,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@writers-block/project-import':
+        specifier: workspace:*
+        version: link:../../packages/project-import
       '@writers-block/writing-project-domain':
         specifier: workspace:*
         version: link:../../libs/writing-project-domain

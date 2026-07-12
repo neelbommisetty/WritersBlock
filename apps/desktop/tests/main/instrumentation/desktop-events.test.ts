@@ -64,6 +64,48 @@ const EVENTS = [
     outcome: 'failure',
     route: 'app:health',
   },
+  {
+    ...BASE_EVENT,
+    event: 'desktop.directory.selection.succeeded',
+    method: 'INVOKE',
+    outcome: 'success',
+    purpose: 'import-destination',
+    route: 'project:select-directory',
+    selected: false,
+  },
+  {
+    ...BASE_EVENT,
+    event: 'desktop.import.preview.succeeded',
+    importType: 'directory',
+    includedCount: 2,
+    issueCount: 1,
+    method: 'INVOKE',
+    outcome: 'success',
+    route: 'project:preview-import',
+    supportedCount: 3,
+  },
+  {
+    ...BASE_EVENT,
+    event: 'desktop.import.confirm.succeeded',
+    importType: 'directory',
+    includedCount: 2,
+    issueCount: 1,
+    method: 'INVOKE',
+    outcome: 'success',
+    projectId: PROJECT_ID,
+    route: 'project:confirm-import',
+    supportedCount: 3,
+  },
+  {
+    ...BASE_EVENT,
+    errorCode: 'IMPORT_CONFLICT',
+    event: 'desktop.import.cancel.failed',
+    importType: 'directory',
+    method: 'INVOKE',
+    operation: 'cancel',
+    outcome: 'failure',
+    route: 'project:cancel-import',
+  },
 ] as const satisfies readonly DesktopOperationalEvent[];
 
 describe('desktop operational events', () => {
@@ -89,8 +131,10 @@ describe('desktop operational events', () => {
       { ...EVENTS[4], errorCode: 'RAW_PROVIDER_ERROR' },
       { ...EVENTS[3], route: 'project:open' },
       { ...EVENTS[4], event: 'desktop.project.create.failed' },
+      { ...EVENTS[9], route: 'project:confirm-import' },
+      { ...EVENTS[8], content: 'private manuscript prose' },
     ].map((event) => DesktopOperationalEventSchema.safeParse(event).success);
-    expect(results).toEqual([false, false, false, false, false, false, false]);
+    expect(results).toEqual([false, false, false, false, false, false, false, false, false]);
   });
 });
 

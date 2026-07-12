@@ -13,7 +13,7 @@ export interface HealthController {
 }
 
 export interface HealthControllerDependencies {
-  readonly api: DesktopApi;
+  readonly api: Pick<DesktopApi, 'health' | 'onLifecycleStatus'>;
   readonly createRequestId?: () => string;
   readonly dispatch: WorkspaceDispatch;
 }

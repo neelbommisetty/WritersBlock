@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { app, BrowserWindow, ipcMain, net, protocol, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, session } from 'electron';
 
 import { DESKTOP_PROTOCOL_VERSION } from '../contracts/desktop-api.js';
 import { createApplicationService } from './application-service.js';
@@ -11,6 +11,7 @@ import {
   createProjectLifecycleService,
   type ProjectLifecycleService,
 } from './project-lifecycle-service.js';
+import { createProjectOnboardingService } from './project-onboarding-service.js';
 import { createProjectSession } from './project-session.js';
 import { createNodeRecentProjectRepository } from './recent-projects.js';
 import {
@@ -40,6 +41,7 @@ process.once('SIGTERM', () => app.quit());
 async function createMainWindow(
   environment: ActiveRendererEnvironment,
   rendererSession: Electron.Session,
+  lifecycle: ProjectLifecycleService,
 ): Promise<BrowserWindow> {
   const window = new BrowserWindow({
     height: 900,
@@ -57,14 +59,50 @@ async function createMainWindow(
     else window.close();
   });
 
+  const onboarding = createProjectOnboardingService({
+    dialog: {
+      async selectDirectory(purpose) {
+        if (window.isDestroyed()) return undefined;
+        const selection = await dialog.showOpenDialog(window, {
+          buttonLabel:
+            purpose === 'open'
+              ? 'Open project'
+              : purpose === 'import'
+                ? 'Choose import folder'
+                : 'Choose folder',
+          properties:
+            purpose === 'create' || purpose === 'import-destination'
+              ? ['openDirectory', 'createDirectory']
+              : ['openDirectory'],
+          title:
+            purpose === 'import-destination'
+              ? 'Choose where to create the imported project'
+              : purpose === 'import'
+                ? 'Choose a folder to import'
+                : purpose === 'open'
+                  ? 'Choose a WritersBlock project'
+                  : 'Choose an empty project folder',
+        });
+        return selection.canceled || selection.filePaths.length !== 1
+          ? undefined
+          : selection.filePaths[0];
+      },
+    },
+    events: operationalEvents,
+    lifecycle,
+  });
   const unregisterIpc = registerApplicationIpc({
     ipcMain,
     isAuthorizedSender: (event) =>
       isAuthorizedApplicationSender(event, window.webContents, environment.policy),
+    onboarding,
     operationalEvents,
     service: createApplicationService({ getAppVersion: () => app.getVersion() }),
   });
-  window.once('closed', unregisterIpc);
+  window.once('closed', () => {
+    onboarding.dispose();
+    unregisterIpc();
+  });
   const trustedRendererReady = new Promise<void>((resolve, reject) => {
     window.webContents.once('did-finish-load', () => {
       if (!environment.policy.isTrustedMainDocument(window.webContents.getURL())) {
@@ -104,13 +142,14 @@ void runApplicationStartup({
     registerWritersBlockSchemePrivileges(protocol);
     app.enableSandbox();
     await app.whenReady();
-    projectLifecycle = createProjectLifecycleService({
+    const lifecycle = createProjectLifecycleService({
       events: operationalEvents,
       recentProjects: createNodeRecentProjectRepository(join(app.getPath('userData'), 'state')),
       session: createProjectSession(),
     });
+    projectLifecycle = lifecycle;
     try {
-      projectLifecycle.openRecent();
+      lifecycle.openRecent();
     } catch {
       // A stale recent project is a recoverable onboarding state, not an application startup failure.
     }
@@ -144,10 +183,14 @@ void runApplicationStartup({
       contents.once('destroyed', dispose);
     });
 
-    await createMainWindow(environment, rendererSession);
+    await createMainWindow(environment, rendererSession, lifecycle);
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
-        void createMainWindow(environment, rendererSession).catch(() => undefined);
+        if (projectLifecycle !== undefined) {
+          void createMainWindow(environment, rendererSession, projectLifecycle).catch(
+            () => undefined,
+          );
+        }
       }
     });
   },

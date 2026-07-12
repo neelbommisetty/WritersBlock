@@ -147,6 +147,31 @@ describe('project lifecycle service', () => {
     );
     expect(recent.load()).toBe('/tmp/locked-project');
   });
+
+  it('activates and remembers a published import without emitting an open event', () => {
+    const imported = temporaryDirectory('published-import');
+    const recent = memoryRecent();
+    const session = emptySession();
+    const summary = { id: 'project-id' } as never;
+    const activate = vi.fn(() => summary);
+    session.activate = activate;
+    const store = {} as WritingProjectStore;
+    const events = { beginProject: vi.fn() };
+    const service = createProjectLifecycleService({
+      events,
+      recentProjects: recent,
+      session,
+      stores: {
+        create: vi.fn<() => WritingProjectStore>(),
+        open: vi.fn(() => store),
+      },
+    });
+
+    expect(service.activateImported(imported)).toBe(summary);
+    expect(activate).toHaveBeenCalledWith(store);
+    expect(recent.load()).toBe(imported);
+    expect(events.beginProject).not.toHaveBeenCalled();
+  });
 });
 
 function emptySession(): ProjectSession {

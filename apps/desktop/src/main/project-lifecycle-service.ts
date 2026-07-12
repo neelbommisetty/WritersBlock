@@ -35,6 +35,7 @@ export interface CreateProjectInput {
 }
 
 export interface ProjectLifecycleService {
+  activateImported(projectDirectory: string): ProjectSummary;
   close(): void;
   create(input: CreateProjectInput): ProjectSummary;
   open(directoryPath: string): ProjectSummary;
@@ -132,6 +133,15 @@ export function createProjectLifecycleService({
   };
 
   return {
+    activateImported(projectDirectory) {
+      try {
+        const summary = session.activate(stores.open({ projectDirectory }));
+        remember(projectDirectory);
+        return summary;
+      } catch (error) {
+        throw mapStoreError(error);
+      }
+    },
     close() {
       session.close();
     },

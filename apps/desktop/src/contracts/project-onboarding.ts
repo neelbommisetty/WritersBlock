@@ -26,34 +26,65 @@ const SafeDisplayLabelSchema = z
       }),
   );
 
+export const DestinationDirectoryNameSchema = SafeDisplayLabelSchema.refine(
+  (value) =>
+    value !== '.' &&
+    value !== '..' &&
+    value.toLowerCase() !== '.writersblock' &&
+    !/[<>:"|?*]/u.test(value) &&
+    !/[. ]$/u.test(value) &&
+    !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/iu.test(value),
+);
+
 export const DirectoryGrantIdSchema = z.uuid().brand<'DirectoryGrantId'>();
 export const ImportPreviewIdSchema = z.uuid().brand<'ImportPreviewId'>();
 export const ImportItemIdSchema = z.uuid().brand<'ImportItemId'>();
 
 export const OnboardingRecoveryActionSchema = z.enum([
   'choose-another-folder',
+  'open-published-project',
   'retry',
   'review-files',
   'update-app',
 ]);
 
-export const OnboardingErrorSchema = z
+export const OnboardingErrorCodeSchema = z.enum([
+  'DESTINATION_EXISTS',
+  'DIRECTORY_UNAVAILABLE',
+  'IMPORT_CANCELLED',
+  'IMPORT_CONFLICT',
+  'IMPORT_PUBLISHED',
+  'INTERNAL_ERROR',
+  'INVALID_REQUEST',
+  'INVALID_RESPONSE',
+  'PROJECT_CORRUPT',
+  'PROJECT_INVALID',
+  'PROJECT_LOCKED',
+  'PROJECT_NEWER',
+  'SOURCE_INVALID',
+  'UNAUTHORIZED_SENDER',
+]);
+
+const CorrelatedOnboardingErrorSchema = z
   .object({
-    code: z.enum([
-      'DESTINATION_EXISTS',
-      'DIRECTORY_UNAVAILABLE',
-      'IMPORT_CONFLICT',
-      'INTERNAL_ERROR',
-      'PROJECT_CORRUPT',
-      'PROJECT_INVALID',
-      'PROJECT_LOCKED',
-      'PROJECT_NEWER',
-      'SOURCE_INVALID',
-    ]),
+    code: OnboardingErrorCodeSchema.exclude(['UNAUTHORIZED_SENDER']),
     recoveryAction: OnboardingRecoveryActionSchema,
     requestId: RequestIdSchema,
   })
   .strict();
+
+const UnauthorizedOnboardingErrorSchema = z
+  .object({
+    code: z.literal('UNAUTHORIZED_SENDER'),
+    recoveryAction: OnboardingRecoveryActionSchema,
+    requestId: RequestIdSchema.optional(),
+  })
+  .strict();
+
+export const OnboardingErrorSchema = z.union([
+  CorrelatedOnboardingErrorSchema,
+  UnauthorizedOnboardingErrorSchema,
+]);
 
 export const ProjectSummarySchema = z
   .object({
@@ -83,7 +114,7 @@ const OnboardingRequestBaseSchema = z
   .strict();
 
 export const SelectDirectoryRequestSchema = OnboardingRequestBaseSchema.extend({
-  purpose: z.enum(['create', 'import', 'open']),
+  purpose: z.enum(['create', 'import', 'import-destination', 'open']),
 }).strict();
 
 export const CreateProjectRequestSchema = OnboardingRequestBaseSchema.extend({
@@ -133,6 +164,26 @@ export const ImportPreviewItemSchema = z
   })
   .strict();
 
+export const ImportPreviewIssueCodeSchema = z.enum([
+  'duplicate-content',
+  'empty-file',
+  'empty-source',
+  'file-inaccessible',
+  'invalid-utf8',
+  'oversize-file',
+  'portable-path-collision',
+  'scan-limit-exceeded',
+  'unsafe-entry',
+  'unsupported-file',
+]);
+
+export const ImportPreviewIssueSchema = z
+  .object({
+    code: ImportPreviewIssueCodeSchema,
+    sourceLabels: z.array(SafeDisplayLabelSchema).max(8),
+  })
+  .strict();
+
 export const ImportPreviewSchema = z
   .object({
     counts: z
@@ -143,6 +194,7 @@ export const ImportPreviewSchema = z
       })
       .strict(),
     items: z.array(ImportPreviewItemSchema).max(5_000),
+    issues: z.array(ImportPreviewIssueSchema).max(5_000),
     previewId: ImportPreviewIdSchema,
     source: DirectorySelectionSchema,
   })
@@ -159,15 +211,26 @@ export const ImportCorrectionSchema = ImportPreviewItemSchema.pick({
 
 export const ConfirmImportRequestSchema = OnboardingRequestBaseSchema.extend({
   corrections: z.array(ImportCorrectionSchema).max(5_000),
+  destinationName: DestinationDirectoryNameSchema,
   destinationGrantId: DirectoryGrantIdSchema,
   previewId: ImportPreviewIdSchema,
   projectDescription: BoundedDescriptionSchema,
   projectName: BoundedNameSchema,
 }).strict();
 
+export const CancelImportRequestSchema = OnboardingRequestBaseSchema.extend({
+  targetRequestId: RequestIdSchema,
+}).strict();
+
+export const ImportCancellationSchema = z
+  .object({
+    cancelled: z.boolean(),
+  })
+  .strict();
+
 function resultSchema<T extends z.ZodType>(value: T) {
   return z.discriminatedUnion('ok', [
-    z.object({ ok: z.literal(true), value }).strict(),
+    z.object({ ok: z.literal(true), requestId: RequestIdSchema, value }).strict(),
     z.object({ error: OnboardingErrorSchema, ok: z.literal(false) }).strict(),
   ]);
 }
@@ -176,8 +239,21 @@ export const DirectorySelectionResultSchema = resultSchema(DirectorySelectionSch
 export const ProjectOperationResultSchema = resultSchema(ProjectSummarySchema);
 export const RecentProjectResultSchema = resultSchema(ProjectSummarySchema.nullable());
 export const ImportPreviewResultSchema = resultSchema(ImportPreviewSchema);
+export const ImportCancellationResultSchema = resultSchema(ImportCancellationSchema);
 
+export type CancelImportRequest = z.infer<typeof CancelImportRequestSchema>;
+export type ConfirmImportRequest = z.infer<typeof ConfirmImportRequestSchema>;
+export type CreateProjectRequest = z.infer<typeof CreateProjectRequestSchema>;
+export type DirectorySelectionResult = z.infer<typeof DirectorySelectionResultSchema>;
 export type DirectoryGrantId = z.infer<typeof DirectoryGrantIdSchema>;
 export type ImportPreview = z.infer<typeof ImportPreviewSchema>;
+export type ImportPreviewResult = z.infer<typeof ImportPreviewResultSchema>;
+export type ImportCancellationResult = z.infer<typeof ImportCancellationResultSchema>;
 export type OnboardingError = z.infer<typeof OnboardingErrorSchema>;
+export type OpenProjectRequest = z.infer<typeof OpenProjectRequestSchema>;
+export type OpenRecentProjectRequest = z.infer<typeof OpenRecentProjectRequestSchema>;
+export type PreviewImportRequest = z.infer<typeof PreviewImportRequestSchema>;
+export type ProjectOperationResult = z.infer<typeof ProjectOperationResultSchema>;
 export type ProjectSummary = z.infer<typeof ProjectSummarySchema>;
+export type RecentProjectResult = z.infer<typeof RecentProjectResultSchema>;
+export type SelectDirectoryRequest = z.infer<typeof SelectDirectoryRequestSchema>;

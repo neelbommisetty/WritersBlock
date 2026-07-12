@@ -22,6 +22,7 @@
     "node": ">=22.16.0 <23"
   },
   "dependencies": {
+    "@writers-block/project-import": "workspace:*",
     "@writers-block/writing-project-domain": "workspace:*",
     "@writers-block/writing-project-store": "workspace:*",
     "react": "19.2.7",

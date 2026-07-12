@@ -21,8 +21,40 @@ export interface ProjectOperationalAttempt {
   succeeded(projectId: ProjectId): void;
 }
 
+export type DirectorySelectionPurpose = 'create' | 'import' | 'import-destination' | 'open';
+
+export interface DirectorySelectionOperationalAttempt {
+  failed(code: OnboardingError['code']): void;
+  succeeded(selected: boolean): void;
+}
+
+export interface ImportCounts {
+  readonly included: number;
+  readonly issues: number;
+  readonly supported: number;
+}
+
+export interface ImportPreviewOperationalAttempt {
+  failed(code: OnboardingError['code']): void;
+  succeeded(counts: ImportCounts): void;
+}
+
+export interface ImportConfirmOperationalAttempt {
+  failed(code: OnboardingError['code']): void;
+  succeeded(projectId: ProjectId, counts: ImportCounts): void;
+}
+
+export interface ImportCancelOperationalAttempt {
+  failed(code: OnboardingError['code']): void;
+  succeeded(cancelled: boolean): void;
+}
+
 export interface DesktopOperationalRecorder {
+  beginDirectorySelection(purpose: DirectorySelectionPurpose): DirectorySelectionOperationalAttempt;
   beginHealth(): HealthOperationalAttempt;
+  beginImportCancel(): ImportCancelOperationalAttempt;
+  beginImportConfirm(): ImportConfirmOperationalAttempt;
+  beginImportPreview(): ImportPreviewOperationalAttempt;
   beginProject(operation: ProjectOperation): ProjectOperationalAttempt;
   beginStartup(): OperationalAttempt;
 }
@@ -70,6 +102,48 @@ export function createDesktopOperationalRecorder({
   });
 
   return Object.freeze({
+    beginDirectorySelection(
+      purpose: DirectorySelectionPurpose,
+    ): DirectorySelectionOperationalAttempt {
+      const startedAt = readNow();
+      let completed = false;
+      return Object.freeze({
+        failed(errorCode: OnboardingError['code']): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              errorCode,
+              event: 'desktop.directory.selection.failed',
+              method: 'INVOKE',
+              outcome: 'failure',
+              purpose,
+              route: 'project:select-directory',
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+        succeeded(selected: boolean): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              event: 'desktop.directory.selection.succeeded',
+              method: 'INVOKE',
+              outcome: 'success',
+              purpose,
+              route: 'project:select-directory',
+              selected,
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+      });
+    },
     beginHealth(): HealthOperationalAttempt {
       const startedAt = readNow();
       let completed = false;
@@ -100,6 +174,134 @@ export function createDesktopOperationalRecorder({
               method: 'INVOKE',
               outcome: 'success',
               route: 'app:health',
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+      });
+    },
+    beginImportCancel(): ImportCancelOperationalAttempt {
+      const startedAt = readNow();
+      let completed = false;
+      return Object.freeze({
+        failed(errorCode: OnboardingError['code']): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              errorCode,
+              event: 'desktop.import.cancel.failed',
+              importType: 'directory',
+              method: 'INVOKE',
+              operation: 'cancel',
+              outcome: 'failure',
+              route: 'project:cancel-import',
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+        succeeded(cancelled: boolean): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              cancelled,
+              event: 'desktop.import.cancel.succeeded',
+              importType: 'directory',
+              method: 'INVOKE',
+              outcome: 'success',
+              route: 'project:cancel-import',
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+      });
+    },
+    beginImportConfirm(): ImportConfirmOperationalAttempt {
+      const startedAt = readNow();
+      let completed = false;
+      return Object.freeze({
+        failed(errorCode: OnboardingError['code']): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              errorCode,
+              event: 'desktop.import.confirm.failed',
+              importType: 'directory',
+              method: 'INVOKE',
+              operation: 'confirm',
+              outcome: 'failure',
+              route: 'project:confirm-import',
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+        succeeded(projectId: ProjectId, counts: ImportCounts): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              event: 'desktop.import.confirm.succeeded',
+              importType: 'directory',
+              includedCount: counts.included,
+              issueCount: counts.issues,
+              method: 'INVOKE',
+              outcome: 'success',
+              projectId,
+              route: 'project:confirm-import',
+              supportedCount: counts.supported,
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+      });
+    },
+    beginImportPreview(): ImportPreviewOperationalAttempt {
+      const startedAt = readNow();
+      let completed = false;
+      return Object.freeze({
+        failed(errorCode: OnboardingError['code']): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              errorCode,
+              event: 'desktop.import.preview.failed',
+              importType: 'directory',
+              method: 'INVOKE',
+              operation: 'preview',
+              outcome: 'failure',
+              route: 'project:preview-import',
+            });
+          } catch {
+            // Version or clock adapters are contained like sink failures.
+          }
+        },
+        succeeded(counts: ImportCounts): void {
+          if (completed) return;
+          completed = true;
+          try {
+            write({
+              ...commonFields(startedAt),
+              event: 'desktop.import.preview.succeeded',
+              importType: 'directory',
+              includedCount: counts.included,
+              issueCount: counts.issues,
+              method: 'INVOKE',
+              outcome: 'success',
+              route: 'project:preview-import',
+              supportedCount: counts.supported,
             });
           } catch {
             // Version or clock adapters are contained like sink failures.
