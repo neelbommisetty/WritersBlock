@@ -49,8 +49,10 @@ function answeredAsk(answer: string) {
     answer,
     confirmedFacts: [answer],
     likelyInterpretations: [],
+    question: null,
     status: 'answered',
     uncertainties: [],
+    uncertainty: null,
   } as const;
 }
 
@@ -375,8 +377,12 @@ describe('project-scoped AI SDK runtime', () => {
         modelWithResponses(
           structuredResponse(answeredAsk('The harbor is compromised.')),
           structuredResponse({
+            answer: null,
+            confirmedFacts: [],
+            likelyInterpretations: [],
             question: 'Which harbor scene do you mean?',
             status: 'needs-clarification',
+            uncertainties: [],
             uncertainty: 'No source passage was identified.',
           }),
         ),
@@ -452,6 +458,13 @@ describe('project-scoped AI SDK runtime', () => {
       }),
     ]);
     expect(model.doGenerateCalls).toHaveLength(2);
+    expect(model.doGenerateCalls[0]?.tools).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'list_project_artifacts', strict: false }),
+        expect.objectContaining({ name: 'read_project_artifact', strict: false }),
+        expect.objectContaining({ name: 'search_project', strict: false }),
+      ]),
+    );
   });
 
   it('maps provider failure safely, writes no history, and permits a fresh retry', async () => {
@@ -470,8 +483,12 @@ describe('project-scoped AI SDK runtime', () => {
         }
         return Promise.resolve(
           structuredResponse({
+            answer: null,
+            confirmedFacts: [],
+            likelyInterpretations: [],
             question: 'Which part should I review?',
             status: 'needs-clarification',
+            uncertainties: [],
             uncertainty: 'No review target was provided.',
           }),
         );

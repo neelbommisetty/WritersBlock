@@ -315,7 +315,7 @@ export function createProjectAgentRuntime({
               'List bounded active artifact identities in the open WritersBlock project.',
             inputSchema: ListProjectArtifactsToolInputSchema,
             outputSchema: ListProjectArtifactsToolOutputSchema,
-            strict: true,
+            strict: false,
             execute: (toolInput, toolOptions) => {
               try {
                 return projectTools.listArtifacts(toolInput, {
@@ -332,7 +332,7 @@ export function createProjectAgentRuntime({
             description: 'Read one exact retained artifact version or bounded UTF-16 range.',
             inputSchema: ReadProjectArtifactToolInputSchema,
             outputSchema: ReadProjectArtifactToolOutputSchema,
-            strict: true,
+            strict: false,
             execute: (toolInput, toolOptions) => {
               try {
                 const output = projectTools.readArtifact(toolInput, {
@@ -359,7 +359,7 @@ export function createProjectAgentRuntime({
               'Search active current project artifacts and return bounded cited snippets.',
             inputSchema: SearchProjectToolInputSchema,
             outputSchema: SearchProjectToolOutputSchema,
-            strict: true,
+            strict: false,
             execute: (toolInput, toolOptions) => {
               try {
                 const output = projectTools.searchProject(toolInput, {

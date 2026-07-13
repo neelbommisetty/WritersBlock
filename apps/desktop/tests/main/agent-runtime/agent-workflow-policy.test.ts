@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ASK_AGENT_OUTPUT,
+  AskAgentOutputSchema,
   ReviewAgentOutputSchema,
   RevisionAgentOutputSchema,
   agentWorkflowInstructions,
@@ -17,8 +19,10 @@ describe('fixed Ask and Review workflow policy', () => {
         answer: 'Ilya knows before the bell sounds.',
         confirmedFacts: ['Ilya names the compromised harbor.'],
         likelyInterpretations: ['He learned it off-page.'],
+        question: null,
         status: 'answered',
         uncertainties: ['The source of his knowledge is not stated.'],
+        uncertainty: null,
       }),
     ).toEqual({
       requiresGrounding: true,
@@ -29,14 +33,52 @@ describe('fixed Ask and Review workflow policy', () => {
   it('allows only an explicit clarification result to complete without grounding', () => {
     expect(
       formatAskAgentOutput({
+        answer: null,
+        confirmedFacts: [],
+        likelyInterpretations: [],
         question: 'Which chapter should I investigate?',
         status: 'needs-clarification',
+        uncertainties: [],
         uncertainty: 'The requested scope is not identifiable.',
       }),
     ).toEqual({
       requiresGrounding: false,
       text: 'Clarification needed\n\nWhich chapter should I investigate?\n\nUncertainty\n\n- The requested scope is not identifiable.',
     });
+  });
+
+  it('keeps the provider-facing Ask response format rooted at one strict object', async () => {
+    const responseFormat = await ASK_AGENT_OUTPUT.responseFormat;
+
+    expect(responseFormat?.type).toBe('json');
+    if (responseFormat?.type !== 'json') throw new Error('Expected JSON response format');
+
+    expect(responseFormat.schema).toMatchObject({
+      additionalProperties: false,
+      required: [
+        'answer',
+        'confirmedFacts',
+        'likelyInterpretations',
+        'question',
+        'status',
+        'uncertainties',
+        'uncertainty',
+      ],
+      type: 'object',
+    });
+    expect(responseFormat.schema).not.toHaveProperty('anyOf');
+    expect(responseFormat.schema).not.toHaveProperty('oneOf');
+    expect(
+      AskAgentOutputSchema.safeParse({
+        answer: null,
+        confirmedFacts: ['Contradictory field'],
+        likelyInterpretations: [],
+        question: 'Which chapter?',
+        status: 'needs-clarification',
+        uncertainties: [],
+        uncertainty: 'The scope is unclear.',
+      }).success,
+    ).toBe(false);
   });
 
   it('bounds Review to five consecutively prioritized findings and formats next actions', () => {
